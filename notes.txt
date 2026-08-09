@@ -1,0 +1,1 @@
+eski mesh'in bir kopyası bellekte durmalı, nokta silme ve arkasından yapılacak triangulate işleminden sonra oluşacak üçgenler orjinal yüzeyin mesh'leriyle çok dik açılarla kesişmemeli, belli bir miktar hizalama kabul edilebilir.

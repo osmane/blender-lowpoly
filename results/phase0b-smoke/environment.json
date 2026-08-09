@@ -1,0 +1,43 @@
+{
+  "timestamp": "2026-08-10T02:10:46.704187+03:00",
+  "timezone": "Turkey Standard Time",
+  "os": "Windows-10-10.0.26200-SP0",
+  "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "logical_cpu_count": 12,
+  "blender_version": "5.0.1",
+  "blender_build_hash": "a3db93c5b259",
+  "python_version": "3.11.13",
+  "numpy_version": "1.26.4",
+  "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_baseline.py' -- --profile smoke --output '.\\results\\phase0b-smoke\\baseline.csv'",
+  "profile": "smoke",
+  "models": "icosphere,box_with_hole",
+  "methods": [
+    "collapse",
+    "planar"
+  ],
+  "ratios": [
+    0.5
+  ],
+  "sample_count_override": null,
+  "seed": 20260810,
+  "warmup_runs": 0,
+  "measured_repetitions": 1,
+  "render": {
+    "engine": "BLENDER_EEVEE",
+    "views": 8,
+    "resolution": 48,
+    "projection": "ORTHOGRAPHIC",
+    "light": "SUN",
+    "color": [
+      0.8,
+      0.8,
+      0.8
+    ],
+    "sun_energy": 2.0,
+    "world_color": [
+      0.08,
+      0.08,
+      0.08
+    ]
+  }
+}

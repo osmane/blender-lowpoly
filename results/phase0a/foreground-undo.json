@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "runtime": "foreground_blender_manual_ui",
+  "operator_bl_options": [
+    "REGISTER",
+    "UNDO"
+  ],
+  "operator_executions": 1,
+  "undo_baseline": [
+    "FINISHED"
+  ],
+  "undo_calls": 1,
+  "geometry_restored": true,
+  "shared_data_link_restored": true,
+  "sibling_unchanged_during_commit": true
+}

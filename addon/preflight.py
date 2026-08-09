@@ -1,0 +1,63 @@
+from __future__ import annotations
+
+import numpy as np
+
+from addon.bridge import mesh_arrays
+from core.contracts import PreflightIssue
+from core.mesh_validation import topology_preflight
+
+
+MESSAGES = {
+    "object_mode_required": ("Object Mode is required.", "Switch to Object Mode."),
+    "active_mesh_required": ("One active mesh object is required.", "Select one mesh object."),
+    "scale_not_applied": ("Object scale must be (1, 1, 1).", "Apply Scale."),
+    "modifiers_unsupported": ("Modifier stack must be empty.", "Apply or remove modifiers."),
+    "mesh_not_triangulated": ("All faces must be triangles.", "Triangulate the mesh."),
+    "open_mesh_unsupported": ("Open meshes are unsupported in v0.1.", "Close holes before optimization."),
+    "non_manifold_edge": ("Non-manifold edges are unsupported.", "Repair manifold topology."),
+    "non_manifold_vertex": ("Non-manifold vertex fans are unsupported.", "Repair manifold topology."),
+    "inconsistent_winding": ("Face winding is inconsistent.", "Recalculate face orientation."),
+    "multiple_materials_unsupported": ("Only one material is supported.", "Reduce the mesh to one material."),
+    "uv_unsupported": ("UV layers are unsupported in v0.1.", "Remove UV layers or use another workflow."),
+    "shape_keys_unsupported": ("Shape keys are unsupported in v0.1.", "Remove or apply shape keys."),
+    "vertex_groups_unsupported": ("Vertex groups are unsupported in v0.1.", "Remove vertex groups."),
+    "custom_attributes_unsupported": ("Custom mesh attributes are unsupported in v0.1.", "Remove custom attributes."),
+}
+
+
+def _issue(code: str) -> PreflightIssue:
+    message, action = MESSAGES[code]
+    return PreflightIssue(code, message, action)
+
+
+def preflight(context, obj=None) -> PreflightIssue | None:
+    if context.mode != "OBJECT":
+        return _issue("object_mode_required")
+    obj = obj or context.active_object
+    if obj is None or obj.type != "MESH":
+        return _issue("active_mesh_required")
+    if not np.allclose(tuple(obj.scale), (1.0, 1.0, 1.0), rtol=0.0, atol=1e-8):
+        return _issue("scale_not_applied")
+    if len(obj.modifiers):
+        return _issue("modifiers_unsupported")
+    mesh = obj.data
+    if any(len(polygon.vertices) != 3 for polygon in mesh.polygons):
+        return _issue("mesh_not_triangulated")
+    if len(mesh.materials) > 1:
+        return _issue("multiple_materials_unsupported")
+    if len(mesh.uv_layers):
+        return _issue("uv_unsupported")
+    if mesh.shape_keys is not None:
+        return _issue("shape_keys_unsupported")
+    if len(obj.vertex_groups):
+        return _issue("vertex_groups_unsupported")
+    builtin_attributes = {"position", "sharp_face"}
+    custom_attributes = [
+        attribute.name for attribute in mesh.attributes
+        if attribute.name not in builtin_attributes and not attribute.is_internal
+    ]
+    if custom_attributes:
+        return _issue("custom_attributes_unsupported")
+    _verts, tris = mesh_arrays(mesh)
+    topology_code = topology_preflight(tris)
+    return _issue(topology_code) if topology_code else None

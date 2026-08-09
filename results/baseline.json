@@ -1,0 +1,3553 @@
+{
+  "status": "passed",
+  "profile": "full",
+  "runtime_seconds": 118.71826600001077,
+  "environment": {
+    "timestamp": "2026-08-10T02:16:33.033865+03:00",
+    "timezone": "Turkey Standard Time",
+    "os": "Windows-10-10.0.26200-SP0",
+    "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "logical_cpu_count": 12,
+    "total_ram_bytes": 33462296576,
+    "available_ram_bytes": 17530597376,
+    "blender_version": "5.0.1",
+    "blender_build_hash": "a3db93c5b259",
+    "python_version": "3.11.13",
+    "numpy_version": "1.26.4",
+    "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_baseline.py' -- --profile full --output '.\\results\\baseline.csv'",
+    "profile": "full",
+    "models": null,
+    "methods": [
+      "collapse",
+      "planar"
+    ],
+    "ratios": [
+      0.75,
+      0.5,
+      0.25,
+      0.1
+    ],
+    "sample_count_override": null,
+    "seed": 20260810,
+    "warmup_runs": 0,
+    "measured_repetitions": 1,
+    "render": {
+      "engine": "BLENDER_EEVEE",
+      "views": 8,
+      "resolution": 96,
+      "projection": "ORTHOGRAPHIC",
+      "camera_views": "8 azimuths at elevation vector z=0.35",
+      "framing": "bbox diagonal * 1.15 orthographic scale",
+      "light": "SUN",
+      "color": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "sun_energy": 2.0,
+      "world_color": [
+        0.08,
+        0.08,
+        0.08
+      ],
+      "film_transparent": false,
+      "view_transform": "Standard"
+    }
+  },
+  "rows": [
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "collapse",
+      "requested_ratio": 0.75,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.75,
+      "runtime_seconds": 0.05692499998258427,
+      "peak_memory_bytes": 512266240,
+      "parameter": 0.75,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 15360,
+      "vert_count": 7682,
+      "sampled_hausdorff_fwd": 0.0003405083843972534,
+      "sampled_hausdorff_bwd": 0.00033916340908035636,
+      "sampled_surface_distance_mean": 6.77824062937651e-05,
+      "volume_drift": 9.452875361738823e-05,
+      "normal_dev_p50": 0.3914846160035191,
+      "normal_dev_p95": 1.7179158513437354,
+      "normal_dev_max": 2.4903076056732454,
+      "min_tri_angle": 24.680778558474596,
+      "tri_angle_p01": 29.673101361001255,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 5.740940468967892e-05
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.03434379998361692,
+      "peak_memory_bytes": 520949760,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 10240,
+      "vert_count": 5122,
+      "sampled_hausdorff_fwd": 0.0004948393325321376,
+      "sampled_hausdorff_bwd": 0.000500652298796922,
+      "sampled_surface_distance_mean": 0.0001584385589584178,
+      "volume_drift": 0.0002517041506014722,
+      "normal_dev_p50": 1.2121141922442238,
+      "normal_dev_p95": 2.163785037309747,
+      "normal_dev_max": 2.726821177897125,
+      "min_tri_angle": 26.367542975439484,
+      "tri_angle_p01": 29.947431947796687,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.00011210612137801945
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "collapse",
+      "requested_ratio": 0.25,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.0367848000023514,
+      "peak_memory_bytes": 522948608,
+      "parameter": 0.25,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 5120,
+      "vert_count": 2562,
+      "sampled_hausdorff_fwd": 0.0010428535751998425,
+      "sampled_hausdorff_bwd": 0.0010494892485439777,
+      "sampled_surface_distance_mean": 0.00030227593218071675,
+      "volume_drift": 0.0006998322246623679,
+      "normal_dev_p50": 1.4091668898420318,
+      "normal_dev_p95": 2.509128719865099,
+      "normal_dev_max": 3.908066842817897,
+      "min_tri_angle": 17.09881820794474,
+      "tri_angle_p01": 26.74769206924215,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0002186982601415366
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "collapse",
+      "requested_ratio": 0.1,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.1,
+      "runtime_seconds": 0.038432100001955405,
+      "peak_memory_bytes": 522948608,
+      "parameter": 0.1,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 2048,
+      "vert_count": 1026,
+      "sampled_hausdorff_fwd": 0.0027432565111666918,
+      "sampled_hausdorff_bwd": 0.0027442427817732096,
+      "sampled_surface_distance_mean": 0.0008429065417531409,
+      "volume_drift": 0.0021473487402136255,
+      "normal_dev_p50": 2.144629926559784,
+      "normal_dev_p95": 3.963335517868533,
+      "normal_dev_max": 6.631715537361408,
+      "min_tri_angle": 13.644754406124028,
+      "tri_angle_p01": 29.68059963333454,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0006931856041774154
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "planar",
+      "requested_ratio": 0.75,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.7501953125,
+      "runtime_seconds": 1.3288221000111662,
+      "peak_memory_bytes": 524107776,
+      "parameter": 0.044859200862919404,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 20480
+        },
+        {
+          "angle_deg": 1.40625,
+          "triangle_count": 20480
+        },
+        {
+          "angle_deg": 2.109375,
+          "triangle_count": 17064
+        },
+        {
+          "angle_deg": 2.4609375,
+          "triangle_count": 15526
+        },
+        {
+          "angle_deg": 2.548828125,
+          "triangle_count": 15526
+        },
+        {
+          "angle_deg": 2.559814453125,
+          "triangle_count": 15468
+        },
+        {
+          "angle_deg": 2.5653076171875004,
+          "triangle_count": 15468
+        },
+        {
+          "angle_deg": 2.56805419921875,
+          "triangle_count": 15468
+        },
+        {
+          "angle_deg": 2.569427490234375,
+          "triangle_count": 15468
+        },
+        {
+          "angle_deg": 2.5701141357421875,
+          "triangle_count": 15404
+        },
+        {
+          "angle_deg": 2.570199966430664,
+          "triangle_count": 15404
+        },
+        {
+          "angle_deg": 2.5702428817749023,
+          "triangle_count": 15364
+        },
+        {
+          "angle_deg": 2.5702643394470215,
+          "triangle_count": 15364
+        },
+        {
+          "angle_deg": 2.570275068283081,
+          "triangle_count": 15364
+        },
+        {
+          "angle_deg": 2.5702857971191406,
+          "triangle_count": 15260
+        },
+        {
+          "angle_deg": 2.5704574584960938,
+          "triangle_count": 15180
+        },
+        {
+          "angle_deg": 2.57080078125,
+          "triangle_count": 15180
+        },
+        {
+          "angle_deg": 2.5927734375,
+          "triangle_count": 14900
+        },
+        {
+          "angle_deg": 2.63671875,
+          "triangle_count": 14900
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 14598
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 6196
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 3130
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 1560
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 698
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 280
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 15364,
+      "vert_count": 7684,
+      "sampled_hausdorff_fwd": 0.0017219524597749114,
+      "sampled_hausdorff_bwd": 0.0017422864912077785,
+      "sampled_surface_distance_mean": 0.0002872066685569612,
+      "volume_drift": 0.0008618646004035462,
+      "normal_dev_p50": 1.197136526301841,
+      "normal_dev_p95": 2.2930229495280634,
+      "normal_dev_max": 92.240412559725,
+      "min_tri_angle": 0.9917206109836778,
+      "tri_angle_p01": 0.9927343431797623,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0002704163489397615
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.49912109375,
+      "runtime_seconds": 1.2281252999673598,
+      "peak_memory_bytes": 537444352,
+      "parameter": 0.05992299706192432,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 20480
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 14598
+        },
+        {
+          "angle_deg": 3.1640625,
+          "triangle_count": 11496
+        },
+        {
+          "angle_deg": 3.33984375,
+          "triangle_count": 10470
+        },
+        {
+          "angle_deg": 3.427734375,
+          "triangle_count": 10350
+        },
+        {
+          "angle_deg": 3.4332275390625,
+          "triangle_count": 10350
+        },
+        {
+          "angle_deg": 3.4333133697509766,
+          "triangle_count": 10318
+        },
+        {
+          "angle_deg": 3.433324098587036,
+          "triangle_count": 10318
+        },
+        {
+          "angle_deg": 3.4333348274230957,
+          "triangle_count": 10222
+        },
+        {
+          "angle_deg": 3.433356285095215,
+          "triangle_count": 10222
+        },
+        {
+          "angle_deg": 3.433399200439453,
+          "triangle_count": 10192
+        },
+        {
+          "angle_deg": 3.4335708618164067,
+          "triangle_count": 10102
+        },
+        {
+          "angle_deg": 3.4339141845703125,
+          "triangle_count": 10102
+        },
+        {
+          "angle_deg": 3.434600830078125,
+          "triangle_count": 10102
+        },
+        {
+          "angle_deg": 3.43597412109375,
+          "triangle_count": 9910
+        },
+        {
+          "angle_deg": 3.438720703125,
+          "triangle_count": 9910
+        },
+        {
+          "angle_deg": 3.44970703125,
+          "triangle_count": 9910
+        },
+        {
+          "angle_deg": 3.4716796875,
+          "triangle_count": 9832
+        },
+        {
+          "angle_deg": 3.515625,
+          "triangle_count": 9574
+        },
+        {
+          "angle_deg": 4.21875,
+          "triangle_count": 7614
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 6196
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 3130
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 1560
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 698
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 280
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 10222,
+      "vert_count": 5113,
+      "sampled_hausdorff_fwd": 0.0030473696533590555,
+      "sampled_hausdorff_bwd": 0.0029890742152929306,
+      "sampled_surface_distance_mean": 0.0005795679441243037,
+      "volume_drift": 0.0017405254303235653,
+      "normal_dev_p50": 1.3713430580114148,
+      "normal_dev_p95": 3.6707345881798936,
+      "normal_dev_max": 93.48249676756753,
+      "min_tri_angle": 0.9917206109836778,
+      "tri_angle_p01": 0.9942499191976387,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.00041739721200428903
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "planar",
+      "requested_ratio": 0.25,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 1.2186614000238478,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.11344454548924678,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 20480
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 6196
+        },
+        {
+          "angle_deg": 6.328125,
+          "triangle_count": 5374
+        },
+        {
+          "angle_deg": 6.416015625000001,
+          "triangle_count": 5270
+        },
+        {
+          "angle_deg": 6.4599609375,
+          "triangle_count": 5138
+        },
+        {
+          "angle_deg": 6.48193359375,
+          "triangle_count": 5134
+        },
+        {
+          "angle_deg": 6.492919921875001,
+          "triangle_count": 5134
+        },
+        {
+          "angle_deg": 6.4984130859375,
+          "triangle_count": 5128
+        },
+        {
+          "angle_deg": 6.499786376953126,
+          "triangle_count": 5128
+        },
+        {
+          "angle_deg": 6.499872207641602,
+          "triangle_count": 5128
+        },
+        {
+          "angle_deg": 6.499882936477661,
+          "triangle_count": 5128
+        },
+        {
+          "angle_deg": 6.499893665313721,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.49991512298584,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.499958038330078,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.500129699707031,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.5004730224609375,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.50115966796875,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.50390625,
+          "triangle_count": 5120
+        },
+        {
+          "angle_deg": 6.6796875,
+          "triangle_count": 5000
+        },
+        {
+          "angle_deg": 7.03125,
+          "triangle_count": 4812
+        },
+        {
+          "angle_deg": 8.4375,
+          "triangle_count": 3972
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 3130
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 1560
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 698
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 280
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 5120,
+      "vert_count": 2562,
+      "sampled_hausdorff_fwd": 0.008895563893020153,
+      "sampled_hausdorff_bwd": 0.008923246525228024,
+      "sampled_surface_distance_mean": 0.001825321664019966,
+      "volume_drift": 0.005488958947944782,
+      "normal_dev_p50": 2.526368867541946,
+      "normal_dev_p95": 7.304085053703819,
+      "normal_dev_max": 94.9582801951123,
+      "min_tri_angle": 0.9917264344593155,
+      "tri_angle_p01": 1.035619036120545,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0011354401940479875
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 5 icosphere",
+      "method": "planar",
+      "requested_ratio": 0.1,
+      "initial_triangles": 20480,
+      "achieved_ratio": 0.10009765625,
+      "runtime_seconds": 1.2064352999150287,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.31293208072867085,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 20480
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 3130
+        },
+        {
+          "angle_deg": 16.875,
+          "triangle_count": 2142
+        },
+        {
+          "angle_deg": 17.578125,
+          "triangle_count": 2080
+        },
+        {
+          "angle_deg": 17.929687500000004,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.935180664062504,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.937927246093754,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.93930053710938,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.93998718261719,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.940158843994144,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.94024467468262,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.940287590026863,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.940309047698978,
+          "triangle_count": 2050
+        },
+        {
+          "angle_deg": 17.940319776535038,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 17.940330505371097,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 17.940673828125004,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 17.951660156250004,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 17.9736328125,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 18.017578125000004,
+          "triangle_count": 2044
+        },
+        {
+          "angle_deg": 18.105468750000004,
+          "triangle_count": 2042
+        },
+        {
+          "angle_deg": 18.28125,
+          "triangle_count": 2036
+        },
+        {
+          "angle_deg": 19.6875,
+          "triangle_count": 1780
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 1560
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 698
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 280
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 5
+      },
+      "tri_count": 2050,
+      "vert_count": 1027,
+      "sampled_hausdorff_fwd": 0.06433197855949402,
+      "sampled_hausdorff_bwd": 0.06368842720985413,
+      "sampled_surface_distance_mean": 0.010773691350702544,
+      "volume_drift": 0.03239860803190002,
+      "normal_dev_p50": 6.521699051099395,
+      "normal_dev_p95": 25.130248178739972,
+      "normal_dev_max": 102.98176839794228,
+      "min_tri_angle": 0.9919644716759344,
+      "tri_angle_p01": 1.133663808600441,
+      "sample_count": 204800,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.004250919446349144
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "collapse",
+      "requested_ratio": 0.75,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.7407407407407407,
+      "runtime_seconds": 0.000603599997702986,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.75,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 80,
+      "vert_count": 42,
+      "sampled_hausdorff_fwd": 0.02900516986846924,
+      "sampled_hausdorff_bwd": 0.02933172881603241,
+      "sampled_surface_distance_mean": 0.002928030366371603,
+      "volume_drift": 0.007895270443692128,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 9.909423201173563,
+      "normal_dev_max": 51.39154170807356,
+      "min_tri_angle": 3.4419808631790385,
+      "tri_angle_p01": 3.8893443717011147,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0017749395919963717
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.0005932999774813652,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 54,
+      "vert_count": 29,
+      "sampled_hausdorff_fwd": 0.042563557624816895,
+      "sampled_hausdorff_bwd": 0.04297500103712082,
+      "sampled_surface_distance_mean": 0.014269518943880248,
+      "volume_drift": 0.038878873090601666,
+      "normal_dev_p50": 1.350655586100859,
+      "normal_dev_p95": 21.87876373202806,
+      "normal_dev_max": 52.9660264767862,
+      "min_tri_angle": 3.0650272246338215,
+      "tri_angle_p01": 3.169209327493561,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.004419228993356228
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "collapse",
+      "requested_ratio": 0.25,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.24074074074074073,
+      "runtime_seconds": 0.000580100022489205,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.25,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 26,
+      "vert_count": 15,
+      "sampled_hausdorff_fwd": 0.06233644485473633,
+      "sampled_hausdorff_bwd": 0.06271959096193314,
+      "sampled_surface_distance_mean": 0.03971939138972896,
+      "volume_drift": 0.11004219291564798,
+      "normal_dev_p50": 0.6312132365421717,
+      "normal_dev_p95": 22.468654372980353,
+      "normal_dev_max": 68.34773283584647,
+      "min_tri_angle": 1.9688934603934805,
+      "tri_angle_p01": 1.9688934603934805,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.010881454683840275
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "collapse",
+      "requested_ratio": 0.1,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.09259259259259259,
+      "runtime_seconds": 0.0005679999885614961,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.1,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 10,
+      "vert_count": 7,
+      "sampled_hausdorff_fwd": 0.4616844654083252,
+      "sampled_hausdorff_bwd": 0.6053918600082397,
+      "sampled_surface_distance_mean": 0.09728226941323348,
+      "volume_drift": 0.20299986495991854,
+      "normal_dev_p50": 7.774354656767848,
+      "normal_dev_p95": 70.46899638469958,
+      "normal_dev_max": 83.00288612466069,
+      "min_tri_angle": 44.93488647402585,
+      "tri_angle_p01": 44.934887254806696,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.03843614086508751
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "planar",
+      "requested_ratio": 0.75,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.7592592592592593,
+      "runtime_seconds": 0.010332200152333826,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.3911651009108385,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 16.875,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 19.6875,
+          "triangle_count": 92
+        },
+        {
+          "angle_deg": 21.09375,
+          "triangle_count": 92
+        },
+        {
+          "angle_deg": 21.796875,
+          "triangle_count": 92
+        },
+        {
+          "angle_deg": 22.1484375,
+          "triangle_count": 92
+        },
+        {
+          "angle_deg": 22.32421875,
+          "triangle_count": 92
+        },
+        {
+          "angle_deg": 22.412109375,
+          "triangle_count": 82
+        },
+        {
+          "angle_deg": 22.4560546875,
+          "triangle_count": 82
+        },
+        {
+          "angle_deg": 22.456140518188477,
+          "triangle_count": 82
+        },
+        {
+          "angle_deg": 22.45615124702454,
+          "triangle_count": 82
+        },
+        {
+          "angle_deg": 22.4561619758606,
+          "triangle_count": 76
+        },
+        {
+          "angle_deg": 22.45618343353272,
+          "triangle_count": 72
+        },
+        {
+          "angle_deg": 22.456226348876953,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.456398010253906,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.456741333007812,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.45742797851563,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.458801269531254,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.461547851562504,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.467041015625004,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.47802734375,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 2
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 82,
+      "vert_count": 43,
+      "sampled_hausdorff_fwd": 0.07053500413894653,
+      "sampled_hausdorff_bwd": 0.06977574527263641,
+      "sampled_surface_distance_mean": 0.01534528945099274,
+      "volume_drift": 0.04347847596071606,
+      "normal_dev_p50": 1.578558680776239,
+      "normal_dev_p95": 21.139520465518576,
+      "normal_dev_max": 112.49996766596084,
+      "min_tri_angle": 1.0849760677078155,
+      "tri_angle_p01": 1.0849760843909486,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.005099967587739229
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.5185185185185185,
+      "runtime_seconds": 0.009383799944771454,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.4208610739587414,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 23.90625,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.08203125,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.10400390625,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.1094970703125,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11224365234375,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.112930297851562,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11327362060547,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.113445281982422,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.1135311126709,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11355257034302,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11356329917908,
+          "triangle_count": 56
+        },
+        {
+          "angle_deg": 24.11357402801514,
+          "triangle_count": 50
+        },
+        {
+          "angle_deg": 24.113616943359375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.114990234374996,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.1259765625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.169921875,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.2578125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 24.609375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 25.3125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 28.125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 33.75,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 2
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 56,
+      "vert_count": 30,
+      "sampled_hausdorff_fwd": 0.07607489824295044,
+      "sampled_hausdorff_bwd": 0.07607489824295044,
+      "sampled_surface_distance_mean": 0.03952442616487877,
+      "volume_drift": 0.11095601347003316,
+      "normal_dev_p50": 1.7087206146790535,
+      "normal_dev_p95": 23.268767152336903,
+      "normal_dev_max": 112.49996635906105,
+      "min_tri_angle": 1.0849761047814448,
+      "tri_angle_p01": 1.0850440975013311,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.007019051816314459
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "planar",
+      "requested_ratio": 0.25,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.2222222222222222,
+      "runtime_seconds": 0.009968800004571676,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.42086182297279795,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 68
+        },
+        {
+          "angle_deg": 23.90625,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.08203125,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.10400390625,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.1094970703125,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11224365234375,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.112930297851562,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11327362060547,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.113445281982422,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.1135311126709,
+          "triangle_count": 64
+        },
+        {
+          "angle_deg": 24.11357402801514,
+          "triangle_count": 50
+        },
+        {
+          "angle_deg": 24.113595485687256,
+          "triangle_count": 34
+        },
+        {
+          "angle_deg": 24.113606214523315,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.113616943359375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.114990234374996,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.1259765625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.169921875,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 24.2578125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 24.609375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 25.3125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 28.125,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 33.75,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 2
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 24,
+      "vert_count": 14,
+      "sampled_hausdorff_fwd": 0.07607686519622803,
+      "sampled_hausdorff_bwd": 0.0760769248008728,
+      "sampled_surface_distance_mean": 0.061591569636577234,
+      "volume_drift": 0.16924825025127185,
+      "normal_dev_p50": 6.468427150439373e-05,
+      "normal_dev_p95": 22.51242270915563,
+      "normal_dev_max": 112.49996635906105,
+      "min_tri_angle": 1.0849761047814448,
+      "tri_angle_p01": 1.5278347068095042,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.01154831238090992
+    },
+    {
+      "status": "ok",
+      "model": "beveled_cube",
+      "model_label": "Beveled cube",
+      "method": "planar",
+      "requested_ratio": 0.1,
+      "initial_triangles": 108,
+      "achieved_ratio": 0.1111111111111111,
+      "runtime_seconds": 0.008901099965441972,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.7853981633974483,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 108
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 67.5,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 78.75,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 84.375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 87.1875,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 88.59375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.296875,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.6484375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.82421875,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.912109375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.9560546875,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.97802734375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.98901367187499,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.9945068359375,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99725341796875,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99862670898438,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99931335449219,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.9996566772461,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99982833862305,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99991416931152,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99995708465576,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99997854232788,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 89.99998927116394,
+          "triangle_count": 12
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 2
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_cube_blender_bevel",
+        "width": 0.18,
+        "segments": 2
+      },
+      "tri_count": 12,
+      "vert_count": 8,
+      "sampled_hausdorff_fwd": 0.07607686519622803,
+      "sampled_hausdorff_bwd": 0.0760769248008728,
+      "sampled_surface_distance_mean": 0.06960695860568958,
+      "volume_drift": 0.18958967642206176,
+      "normal_dev_p50": 6.468427150439373e-05,
+      "normal_dev_p95": 22.500086771539884,
+      "normal_dev_max": 27.56926456947153,
+      "min_tri_angle": 44.99993531484374,
+      "tri_angle_p01": 44.99993531484374,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.015335098840296268
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "collapse",
+      "requested_ratio": 0.75,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.75,
+      "runtime_seconds": 0.0024651999992784113,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.75,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 960,
+      "vert_count": 482,
+      "sampled_hausdorff_fwd": 0.004100296180695295,
+      "sampled_hausdorff_bwd": 0.00419591786339879,
+      "sampled_surface_distance_mean": 0.0006035086768821956,
+      "volume_drift": 0.0008117263155883492,
+      "normal_dev_p50": 1.0410210379619032,
+      "normal_dev_p95": 5.500684983191008,
+      "normal_dev_max": 23.474542327828033,
+      "min_tri_angle": 8.271881528415793,
+      "tri_angle_p01": 13.977052454927334,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.0005647503421641886
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.002444599987939,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 640,
+      "vert_count": 322,
+      "sampled_hausdorff_fwd": 0.00644820649176836,
+      "sampled_hausdorff_bwd": 0.006456675007939339,
+      "sampled_surface_distance_mean": 0.0015541564731428926,
+      "volume_drift": 0.0031809450242804367,
+      "normal_dev_p50": 2.9456888604789393,
+      "normal_dev_p95": 9.276096196943051,
+      "normal_dev_max": 20.64923627251074,
+      "min_tri_angle": 8.764677863975912,
+      "tri_angle_p01": 14.526636608709566,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.0013119057985022664
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "collapse",
+      "requested_ratio": 0.25,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.0023902999819256365,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.25,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 320,
+      "vert_count": 162,
+      "sampled_hausdorff_fwd": 0.014827968552708626,
+      "sampled_hausdorff_bwd": 0.015612398274242878,
+      "sampled_surface_distance_mean": 0.0034837827627545296,
+      "volume_drift": 0.008880966348355371,
+      "normal_dev_p50": 5.026727614855542,
+      "normal_dev_p95": 12.541392102265927,
+      "normal_dev_max": 30.062058451297812,
+      "min_tri_angle": 6.523387057475243,
+      "tri_angle_p01": 15.478607126740032,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.0023700078018009663
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "collapse",
+      "requested_ratio": 0.1,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.1,
+      "runtime_seconds": 0.0023932000040076673,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.1,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 128,
+      "vert_count": 66,
+      "sampled_hausdorff_fwd": 0.033705130219459534,
+      "sampled_hausdorff_bwd": 0.03279167786240578,
+      "sampled_surface_distance_mean": 0.008382140087205045,
+      "volume_drift": 0.02522014441155318,
+      "normal_dev_p50": 7.417527226174237,
+      "normal_dev_p95": 17.047818326753436,
+      "normal_dev_max": 43.63392567523982,
+      "min_tri_angle": 9.445520043622654,
+      "tri_angle_p01": 15.968639131373683,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.004205105360597372
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "planar",
+      "requested_ratio": 0.75,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.7484375,
+      "runtime_seconds": 0.06266709996270947,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.10590777879837651,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 1006
+        },
+        {
+          "angle_deg": 5.9765625,
+          "triangle_count": 966
+        },
+        {
+          "angle_deg": 6.064453125,
+          "triangle_count": 966
+        },
+        {
+          "angle_deg": 6.06719970703125,
+          "triangle_count": 966
+        },
+        {
+          "angle_deg": 6.0678863525390625,
+          "triangle_count": 966
+        },
+        {
+          "angle_deg": 6.0680580139160165,
+          "triangle_count": 966
+        },
+        {
+          "angle_deg": 6.068068742752075,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.068079471588136,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.068100929260255,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.068143844604492,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.068229675292969,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.068572998046875,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.0699462890625,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.075439453125,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.08642578125,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.1083984375,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.15234375,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 6.328125,
+          "triangle_count": 958
+        },
+        {
+          "angle_deg": 7.03125,
+          "triangle_count": 904
+        },
+        {
+          "angle_deg": 8.4375,
+          "triangle_count": 818
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 624
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 302
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 142
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 48
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 958,
+      "vert_count": 481,
+      "sampled_hausdorff_fwd": 0.014804908074438572,
+      "sampled_hausdorff_bwd": 0.014587163925170898,
+      "sampled_surface_distance_mean": 0.0013718362675071173,
+      "volume_drift": 0.004212703847542613,
+      "normal_dev_p50": 1.8245230672712416,
+      "normal_dev_p95": 7.060807015802744,
+      "normal_dev_max": 82.26046160343839,
+      "min_tri_angle": 1.6708552260440146,
+      "tri_angle_p01": 4.055513803810423,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.0009642579825595021
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.4984375,
+      "runtime_seconds": 0.061238800175487995,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.1924574765578334,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 1006
+        },
+        {
+          "angle_deg": 8.4375,
+          "triangle_count": 818
+        },
+        {
+          "angle_deg": 9.84375,
+          "triangle_count": 716
+        },
+        {
+          "angle_deg": 10.546875,
+          "triangle_count": 690
+        },
+        {
+          "angle_deg": 10.8984375,
+          "triangle_count": 650
+        },
+        {
+          "angle_deg": 10.986328125,
+          "triangle_count": 650
+        },
+        {
+          "angle_deg": 11.00830078125,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.019287109375002,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.024780273437502,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.026153564453127,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.02684020996094,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.026926040649416,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.026968955993654,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.026990413665773,
+          "triangle_count": 646
+        },
+        {
+          "angle_deg": 11.027001142501833,
+          "triangle_count": 638
+        },
+        {
+          "angle_deg": 11.027011871337892,
+          "triangle_count": 638
+        },
+        {
+          "angle_deg": 11.027183532714846,
+          "triangle_count": 638
+        },
+        {
+          "angle_deg": 11.02752685546875,
+          "triangle_count": 638
+        },
+        {
+          "angle_deg": 11.0302734375,
+          "triangle_count": 638
+        },
+        {
+          "angle_deg": 11.07421875,
+          "triangle_count": 634
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 624
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 302
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 142
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 48
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 638,
+      "vert_count": 321,
+      "sampled_hausdorff_fwd": 0.03944889083504677,
+      "sampled_hausdorff_bwd": 0.03956271708011627,
+      "sampled_surface_distance_mean": 0.0066403822248266705,
+      "volume_drift": 0.024222950389372198,
+      "normal_dev_p50": 5.4189237678507975,
+      "normal_dev_p95": 18.412858370999313,
+      "normal_dev_max": 104.05066073745982,
+      "min_tri_angle": 0.15805598185582498,
+      "tri_angle_p01": 3.626279919483215,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.0030393649358302355
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "planar",
+      "requested_ratio": 0.25,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.05657230009092018,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.3620149718566718,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 624
+        },
+        {
+          "angle_deg": 16.875,
+          "triangle_count": 410
+        },
+        {
+          "angle_deg": 19.6875,
+          "triangle_count": 360
+        },
+        {
+          "angle_deg": 20.390625,
+          "triangle_count": 336
+        },
+        {
+          "angle_deg": 20.56640625,
+          "triangle_count": 328
+        },
+        {
+          "angle_deg": 20.654296875,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.6982421875,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.72021484375,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.731201171875,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.7366943359375,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.739440917968746,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.740814208984375,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.741500854492188,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.741844177246094,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.741887092590332,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.741908550262448,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.741919279098507,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 20.74193000793457,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 20.742015838623047,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 20.7421875,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 21.09375,
+          "triangle_count": 312
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 302
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 142
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 48
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 320,
+      "vert_count": 162,
+      "sampled_hausdorff_fwd": 0.10897170007228851,
+      "sampled_hausdorff_bwd": 0.10945244878530502,
+      "sampled_surface_distance_mean": 0.024766367701560103,
+      "volume_drift": 0.09367141088567513,
+      "normal_dev_p50": 10.248969616491456,
+      "normal_dev_p95": 33.46612521873786,
+      "normal_dev_max": 118.0052512243424,
+      "min_tri_angle": 0.538532799110211,
+      "tri_angle_p01": 4.003070066272494,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.006150871980935335
+    },
+    {
+      "status": "ok",
+      "model": "organic_character",
+      "model_label": "Procedural organic character proxy",
+      "method": "planar",
+      "requested_ratio": 0.1,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.1,
+      "runtime_seconds": 0.053480599948670715,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.7956751980143338,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 142
+        },
+        {
+          "angle_deg": 45.3515625,
+          "triangle_count": 142
+        },
+        {
+          "angle_deg": 45.52734375,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.57128906249999,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.582275390625,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.58776855468749,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.588455200195305,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.58879852294921,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.58881998062133,
+          "triangle_count": 136
+        },
+        {
+          "angle_deg": 45.58883070945739,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.58884143829345,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.58888435363769,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.588970184326165,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.58914184570312,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.59051513671875,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.59326171875,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.615234375,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 45.703125,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 46.40625,
+          "triangle_count": 128
+        },
+        {
+          "angle_deg": 47.8125,
+          "triangle_count": 122
+        },
+        {
+          "angle_deg": 50.625,
+          "triangle_count": 104
+        },
+        {
+          "angle_deg": 56.25,
+          "triangle_count": 94
+        },
+        {
+          "angle_deg": 67.5,
+          "triangle_count": 66
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 48
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "deformed_fixed_icosphere",
+        "level": 3
+      },
+      "tri_count": 128,
+      "vert_count": 66,
+      "sampled_hausdorff_fwd": 0.22962962090969086,
+      "sampled_hausdorff_bwd": 0.2279977649450302,
+      "sampled_surface_distance_mean": 0.07707764232667914,
+      "volume_drift": 0.28667527850431485,
+      "normal_dev_p50": 17.655510628734245,
+      "normal_dev_p95": 71.27983967111587,
+      "normal_dev_max": 133.26741202564202,
+      "min_tri_angle": 1.9636383731274216,
+      "tri_angle_p01": 3.1740355342851436,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.064887221046753,
+      "render_diff": 0.013437628746032715
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "collapse",
+      "requested_ratio": 0.75,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.75,
+      "runtime_seconds": 0.001042299991240725,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.75,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 288,
+      "vert_count": 148,
+      "sampled_hausdorff_fwd": 1.0745380052412656e-07,
+      "sampled_hausdorff_bwd": 1.6858739115832577e-07,
+      "sampled_surface_distance_mean": 1.2972568123792716e-08,
+      "volume_drift": 3.730462078399162e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 18.43494882292206,
+      "tri_angle_p01": 28.568344152592456,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.0
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.0013185999996494502,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 192,
+      "vert_count": 100,
+      "sampled_hausdorff_fwd": 1.0745380052412656e-07,
+      "sampled_hausdorff_bwd": 3.699121293720964e-07,
+      "sampled_surface_distance_mean": 1.8052953475188317e-08,
+      "volume_drift": 3.730462078399162e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 12.52880770915155,
+      "tri_angle_p01": 20.79671376491078,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 3.0850012535665883e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "collapse",
+      "requested_ratio": 0.25,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.0009271999879274517,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.25,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 96,
+      "vert_count": 52,
+      "sampled_hausdorff_fwd": 1.192538405803134e-07,
+      "sampled_hausdorff_bwd": 9.88291958492482e-06,
+      "sampled_surface_distance_mean": 2.5281393444695764e-08,
+      "volume_drift": 3.730462078399162e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 1.9791961216373453,
+      "tri_angle_p01": 23.962488974578164,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 3.457328830336337e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "collapse",
+      "requested_ratio": 0.1,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.09895833333333333,
+      "runtime_seconds": 0.001152499986346811,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.1,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 38,
+      "vert_count": 23,
+      "sampled_hausdorff_fwd": 1.2013700256829907e-07,
+      "sampled_hausdorff_bwd": 3.680315217025054e-07,
+      "sampled_surface_distance_mean": 3.138030804901382e-08,
+      "volume_drift": 3.730462094782252e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 39.47245984834382,
+      "tri_angle_p01": 39.985017121812966,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 2.712673449423164e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "planar",
+      "requested_ratio": 0.75,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.53125,
+      "runtime_seconds": 0.019262200075900182,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.0002441785824466402,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.010986328125,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.01373291015625,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.013904571533203127,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.013947486877441406,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.013968944549560549,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.013979673385620119,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.01399040222167969,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.014076232910156252,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0144195556640625,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.015106201171874998,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0164794921875,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.02197265625,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0439453125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.087890625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.17578125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.3515625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.703125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 1.40625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 8
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 204,
+      "vert_count": 106,
+      "sampled_hausdorff_fwd": 1.0745380052412656e-07,
+      "sampled_hausdorff_bwd": 3.816559512870299e-07,
+      "sampled_surface_distance_mean": 2.3836295036712695e-08,
+      "volume_drift": 3.730461898185173e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 45.0,
+      "tri_angle_p01": 45.0,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 4.255174189893296e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.53125,
+      "runtime_seconds": 0.018350000027567148,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.0003834951969714103,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.02197265625,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0274658203125,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030212402343749997,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030899047851562493,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031242370605468743,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031263828277587884,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03127455711364746,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03128528594970703,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031328201293945306,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031414031982421875,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031585693359375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.032958984375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.0439453125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.087890625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.17578125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.3515625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.703125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 1.40625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 8
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 204,
+      "vert_count": 106,
+      "sampled_hausdorff_fwd": 1.0745380052412656e-07,
+      "sampled_hausdorff_bwd": 3.816559512870299e-07,
+      "sampled_surface_distance_mean": 2.3836295036712695e-08,
+      "volume_drift": 3.730461898185173e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 45.0,
+      "tri_angle_p01": 45.0,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 4.255174189893296e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "planar",
+      "requested_ratio": 0.25,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.0625,
+      "runtime_seconds": 0.019104100007098168,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.0005460312472503088,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.02197265625,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0274658203125,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030212402343749997,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030899047851562493,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031242370605468743,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031263828277587884,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03127455711364746,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03128528594970703,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031328201293945306,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031414031982421875,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031585693359375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.032958984375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.0439453125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.087890625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.17578125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.3515625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.703125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 1.40625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 8
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 24,
+      "vert_count": 16,
+      "sampled_hausdorff_fwd": 1.1920928955078125e-07,
+      "sampled_hausdorff_bwd": 3.816559512870299e-07,
+      "sampled_surface_distance_mean": 3.700891055534019e-08,
+      "volume_drift": 3.730462078399162e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 45.0,
+      "tri_angle_p01": 45.0,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 4.255174189893296e-06
+    },
+    {
+      "status": "ok",
+      "model": "thin_walled_shell",
+      "model_label": "Thin-walled watertight shell",
+      "method": "planar",
+      "requested_ratio": 0.1,
+      "initial_triangles": 384,
+      "achieved_ratio": 0.0625,
+      "runtime_seconds": 0.019055699987802655,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.0005460312472503088,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 384
+        },
+        {
+          "angle_deg": 0.02197265625,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.0274658203125,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030212402343749997,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.030899047851562493,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031242370605468743,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.031263828277587884,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03127455711364746,
+          "triangle_count": 204
+        },
+        {
+          "angle_deg": 0.03128528594970703,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031328201293945306,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031414031982421875,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.031585693359375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.032958984375,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.0439453125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.087890625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.17578125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.3515625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 0.703125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 1.40625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 24
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 8
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "subdivided_nested_fixed_cubes",
+        "inner_scale": 0.94,
+        "level": 2
+      },
+      "tri_count": 24,
+      "vert_count": 16,
+      "sampled_hausdorff_fwd": 1.1920928955078125e-07,
+      "sampled_hausdorff_bwd": 3.816559512870299e-07,
+      "sampled_surface_distance_mean": 3.700891055534019e-08,
+      "volume_drift": 3.730462078399162e-08,
+      "normal_dev_p50": 0.0,
+      "normal_dev_p95": 0.019782341029446364,
+      "normal_dev_max": 0.019782341029446364,
+      "min_tri_angle": 45.0,
+      "tri_angle_p01": 45.0,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 4.255174189893296e-06
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "collapse",
+      "requested_ratio": 0.75,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.75,
+      "runtime_seconds": 0.0025533000007271767,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.75,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 960,
+      "vert_count": 482,
+      "sampled_hausdorff_fwd": 0.0035621877759695053,
+      "sampled_hausdorff_bwd": 0.003543689614161849,
+      "sampled_surface_distance_mean": 0.000608651037737848,
+      "volume_drift": 0.0012224216998735153,
+      "normal_dev_p50": 0.9994138761441304,
+      "normal_dev_p95": 5.111228787899113,
+      "normal_dev_max": 12.55112157595767,
+      "min_tri_angle": 9.54858067572386,
+      "tri_angle_p01": 12.0540181398252,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.00033392480690963566
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.0023554000072181225,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 640,
+      "vert_count": 322,
+      "sampled_hausdorff_fwd": 0.00574862165376544,
+      "sampled_hausdorff_bwd": 0.005704511888325214,
+      "sampled_surface_distance_mean": 0.0014562038998259012,
+      "volume_drift": 0.003545477013809785,
+      "normal_dev_p50": 2.7992419920800278,
+      "normal_dev_p95": 8.78039552132018,
+      "normal_dev_max": 18.953571832860053,
+      "min_tri_angle": 6.708481709576966,
+      "tri_angle_p01": 10.37606738714559,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.0007403648924082518
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "collapse",
+      "requested_ratio": 0.25,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.0024476000107824802,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.25,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 320,
+      "vert_count": 162,
+      "sampled_hausdorff_fwd": 0.011522393673658371,
+      "sampled_hausdorff_bwd": 0.01148232351988554,
+      "sampled_surface_distance_mean": 0.003145942030750082,
+      "volume_drift": 0.010385205012001433,
+      "normal_dev_p50": 4.10041349700712,
+      "normal_dev_p95": 12.476210680386574,
+      "normal_dev_max": 29.664930860355522,
+      "min_tri_angle": 6.154875771025609,
+      "tri_angle_p01": 10.905764716217238,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.0015884211752563715
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "collapse",
+      "requested_ratio": 0.1,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.1,
+      "runtime_seconds": 0.0021776999928988516,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.1,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 128,
+      "vert_count": 66,
+      "sampled_hausdorff_fwd": 0.02765536680817604,
+      "sampled_hausdorff_bwd": 0.027759311720728874,
+      "sampled_surface_distance_mean": 0.00824192562986175,
+      "volume_drift": 0.02994170749340414,
+      "normal_dev_p50": 6.303367535169303,
+      "normal_dev_p95": 16.665542087033806,
+      "normal_dev_max": 36.48076674662512,
+      "min_tri_angle": 4.20493674587772,
+      "tri_angle_p01": 7.386138939810303,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.0025907454546540976
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "planar",
+      "requested_ratio": 0.75,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.75,
+      "runtime_seconds": 0.06598869987647049,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.08702082760104872,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 2.8125,
+          "triangle_count": 1182
+        },
+        {
+          "angle_deg": 4.21875,
+          "triangle_count": 1072
+        },
+        {
+          "angle_deg": 4.921875,
+          "triangle_count": 978
+        },
+        {
+          "angle_deg": 4.965820312500001,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.976806640625,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.982299804687501,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.985046386718751,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.985733032226563,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.9859046936035165,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.985915422439576,
+          "triangle_count": 962
+        },
+        {
+          "angle_deg": 4.985926151275636,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 4.985947608947755,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 4.985990524291993,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 4.98607635498047,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 4.986419677734375,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 4.987792968750001,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 5.009765625000001,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 5.09765625,
+          "triangle_count": 960
+        },
+        {
+          "angle_deg": 5.2734375,
+          "triangle_count": 956
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 936
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 598
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 254
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 88
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 32
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 960,
+      "vert_count": 482,
+      "sampled_hausdorff_fwd": 0.029844537377357483,
+      "sampled_hausdorff_bwd": 0.029448943212628365,
+      "sampled_surface_distance_mean": 0.0035871949628421998,
+      "volume_drift": 0.015351655912291137,
+      "normal_dev_p50": 1.722806932397893,
+      "normal_dev_p95": 15.97510383418834,
+      "normal_dev_max": 95.62871547132832,
+      "min_tri_angle": 0.20305827770528015,
+      "tri_angle_p01": 2.1707164494215823,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.0017971197376027703
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.06205279999994673,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.17812621610616836,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 5.625,
+          "triangle_count": 936
+        },
+        {
+          "angle_deg": 8.4375,
+          "triangle_count": 782
+        },
+        {
+          "angle_deg": 9.84375,
+          "triangle_count": 650
+        },
+        {
+          "angle_deg": 10.1953125,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.200805664062502,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.20355224609375,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.204925537109375,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.205612182617188,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.20578384399414,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.205869674682615,
+          "triangle_count": 644
+        },
+        {
+          "angle_deg": 10.205880403518675,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.205891132354735,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.205912590026854,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.205955505371092,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.206298828125,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.21728515625,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.2392578125,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.283203125,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.37109375,
+          "triangle_count": 640
+        },
+        {
+          "angle_deg": 10.546875,
+          "triangle_count": 632
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 598
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 254
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 88
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 32
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 640,
+      "vert_count": 322,
+      "sampled_hausdorff_fwd": 0.05398641899228096,
+      "sampled_hausdorff_bwd": 0.05388334393501282,
+      "sampled_surface_distance_mean": 0.011691195922524203,
+      "volume_drift": 0.05158700009471219,
+      "normal_dev_p50": 5.584580240264833,
+      "normal_dev_p95": 24.573944065207264,
+      "normal_dev_max": 95.62871547132832,
+      "min_tri_angle": 1.1720101743461935,
+      "tri_angle_p01": 2.5240515535101515,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.003607643535360694
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "planar",
+      "requested_ratio": 0.25,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.25,
+      "runtime_seconds": 0.06068069994216785,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.31041726603368747,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 598
+        },
+        {
+          "angle_deg": 16.875,
+          "triangle_count": 348
+        },
+        {
+          "angle_deg": 17.578125,
+          "triangle_count": 332
+        },
+        {
+          "angle_deg": 17.753906250000004,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.775878906250004,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.781372070312504,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.78411865234375,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.78549194335938,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.785577774047855,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.785588502883915,
+          "triangle_count": 326
+        },
+        {
+          "angle_deg": 17.785599231719974,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.785620689392093,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.78566360473633,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.785835266113285,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.786178588867188,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.786865234375,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.7978515625,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.841796875000004,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 17.929687500000004,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 18.28125,
+          "triangle_count": 316
+        },
+        {
+          "angle_deg": 19.6875,
+          "triangle_count": 284
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 254
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 88
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 32
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 320,
+      "vert_count": 162,
+      "sampled_hausdorff_fwd": 0.1059507355093956,
+      "sampled_hausdorff_bwd": 0.10609826445579529,
+      "sampled_surface_distance_mean": 0.027723809372956654,
+      "volume_drift": 0.12103241322421601,
+      "normal_dev_p50": 8.001510119444804,
+      "normal_dev_p95": 37.156800754463056,
+      "normal_dev_max": 112.48592403159417,
+      "min_tri_angle": 1.2040956011956678,
+      "tri_angle_p01": 2.901218440072179,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.005039739888161421
+    },
+    {
+      "status": "ok",
+      "model": "static_prop",
+      "model_label": "UV-free static prop",
+      "method": "planar",
+      "requested_ratio": 0.1,
+      "initial_triangles": 1280,
+      "achieved_ratio": 0.1015625,
+      "runtime_seconds": 0.05650939987390302,
+      "peak_memory_bytes": 538525696,
+      "parameter": 0.6381360077604268,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 1280
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 254
+        },
+        {
+          "angle_deg": 33.75,
+          "triangle_count": 154
+        },
+        {
+          "angle_deg": 36.5625,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.265625,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.353515625,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.37548828125,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.3809814453125,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.382354736328125,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.38304138183594,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.38321304321289,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.38329887390137,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.383320331573486,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.383331060409546,
+          "triangle_count": 130
+        },
+        {
+          "angle_deg": 37.383341789245605,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.383384704589844,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.38372802734375,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.386474609375,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.3974609375,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.44140625,
+          "triangle_count": 124
+        },
+        {
+          "angle_deg": 37.6171875,
+          "triangle_count": 122
+        },
+        {
+          "angle_deg": 37.96875,
+          "triangle_count": 122
+        },
+        {
+          "angle_deg": 39.375,
+          "triangle_count": 104
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 88
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 32
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "anisotropic_icosphere",
+        "level": 3
+      },
+      "tri_count": 130,
+      "vert_count": 67,
+      "sampled_hausdorff_fwd": 0.2935452163219452,
+      "sampled_hausdorff_bwd": 0.28947657346725464,
+      "sampled_surface_distance_mean": 0.0958879137118332,
+      "volume_drift": 0.40648877146109264,
+      "normal_dev_p50": 17.336537243855727,
+      "normal_dev_p95": 63.7960701218266,
+      "normal_dev_max": 164.7353571645765,
+      "min_tri_angle": 1.8636084352776274,
+      "tri_angle_p01": 2.0479375692189192,
+      "sample_count": 100000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.552550818406586,
+      "render_diff": 0.012790433131158352
+    },
+    {
+      "status": "unsupported_input",
+      "model": "box_with_hole",
+      "model_label": "Box with a hole",
+      "preflight_result": "open_mesh_unsupported",
+      "provenance": {
+        "generator": "fixed_cube_remove_one_triangle"
+      }
+    },
+    {
+      "status": "unsupported_input",
+      "model": "bow_tie",
+      "model_label": "Non-manifold bow-tie vertex",
+      "preflight_result": "non_manifold_vertex",
+      "provenance": {
+        "generator": "two_fixed_tetrahedra_share_vertex"
+      }
+    }
+  ]
+}

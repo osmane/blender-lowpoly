@@ -1,0 +1,348 @@
+{
+  "status": "passed",
+  "collapse_probe": {
+    "status": "passed",
+    "preflight": {
+      "tetrahedron": null,
+      "triangulated_cube": null,
+      "low_subdiv_icosphere": null,
+      "box_with_hole": "open_mesh_unsupported",
+      "open_plane": "open_mesh_unsupported",
+      "bow_tie_vertex": "non_manifold_vertex"
+    },
+    "link_condition_counterexample": "topology_link_condition",
+    "procedural_details": {
+      "tetrahedron_signed_volume": 2.6666666666666665,
+      "tetrahedron_collapse_rejection": "duplicate_or_degenerate",
+      "cube_valid_collapse": {
+        "source": 0,
+        "target": 1,
+        "initial_triangles": 12,
+        "final_triangles": 10
+      },
+      "cube_normal_flip_rejection": "normal_flip"
+    },
+    "collapse": {
+      "mesh": "low_subdiv_icosphere",
+      "source": 0,
+      "target": 1,
+      "initial_triangles": 20,
+      "final_triangles": 18,
+      "removed_triangles": 2,
+      "closed_two_manifold_after": true,
+      "euler_before": 2,
+      "euler_after": 2
+    },
+    "volume": {
+      "initial": 2.53615071012041,
+      "full_after": 2.1856633020409877,
+      "incremental_after": 2.1856633020409877,
+      "delta": -0.35048740807942247,
+      "absolute_error": 0.0,
+      "relative_error": 0.0,
+      "absolute_tolerance": 2.5587380428828016e-11,
+      "translation_invariance_error": 6.829037335620569e-12,
+      "translation_invariance_tolerance": 3.5048740807942246e-09
+    },
+    "volume_budget": {
+      "positive_negative_symmetric": true,
+      "exact_threshold_accepted": true,
+      "over_local_rejected": true,
+      "over_total_rejected_without_mutation": true,
+      "accepted_updates_once": true,
+      "near_zero_initial_rejected": true
+    },
+    "minimum_angle_probe": {
+      "valid_candidate_count": 84,
+      "minimum_observed_deg": 35.26438968275466,
+      "candidates_below_5_deg": 0,
+      "decision": "preserve_5_deg_for_phase0b"
+    }
+  },
+  "envelope_probe": {
+    "status": "passed",
+    "distance_threshold": 0.03,
+    "normal_threshold_deg": 45.0,
+    "reference_grid_resolution": 120,
+    "dense_oracle_subdivisions": 180,
+    "patterns": {
+      "vertices_centroid": {
+        "samples_per_triangle": 4,
+        "total_queries": 24,
+        "total_runtime_seconds": 0.0003996000159531832,
+        "missed_known_violations": 3,
+        "false_rejections": 0
+      },
+      "vertices_midpoints_centroid": {
+        "samples_per_triangle": 7,
+        "total_queries": 42,
+        "total_runtime_seconds": 0.0003556999727152288,
+        "missed_known_violations": 3,
+        "false_rejections": 0
+      },
+      "adaptive_barycentric_grid": {
+        "samples_per_triangle": 1225,
+        "total_queries": 7350,
+        "total_runtime_seconds": 0.05765219996101223,
+        "missed_known_violations": 0,
+        "false_rejections": 0
+      }
+    },
+    "cases": [
+      {
+        "case": "thin_protrusion",
+        "label": "Thin protrusion",
+        "expected_violation": true,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.12946460000239313,
+          "max_distance": 0.05197931453585625,
+          "max_normal_deviation_deg": 68.98701696411399,
+          "violation_detected": true
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 5.750000127591193e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 0.0,
+            "violation_detected": false
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 5.629999213851988e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 0.019782341029446364,
+            "violation_detected": false
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.008827999990899116,
+            "max_distance": 0.049317073076963425,
+            "max_normal_deviation_deg": 63.29634693729197,
+            "violation_detected": true
+          }
+        }
+      },
+      {
+        "case": "narrow_groove",
+        "label": "Narrow groove",
+        "expected_violation": true,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.11814289999892935,
+          "max_distance": 0.05567808821797371,
+          "max_normal_deviation_deg": 63.43525843906537,
+          "violation_detected": true
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 5.740000051446259e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 0.0,
+            "violation_detected": false
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 5.6899996707215905e-05,
+            "max_distance": 1.6358008697592297e-14,
+            "max_normal_deviation_deg": 0.019782341029446364,
+            "violation_detected": false
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.009011599991936237,
+            "max_distance": 0.0505862683057785,
+            "max_normal_deviation_deg": 60.752178644045856,
+            "violation_detected": true
+          }
+        }
+      },
+      {
+        "case": "near_reverse_slope",
+        "label": "Near but reverse-sloped surface",
+        "expected_violation": true,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.11857279998366721,
+          "max_distance": 5.960464477539063e-08,
+          "max_normal_deviation_deg": 180.0,
+          "violation_detected": true
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 5.5500015150755644e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 180.0,
+            "violation_detected": true
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 5.390000296756625e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 180.0,
+            "violation_detected": true
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.0088675000006333,
+            "max_distance": 3.725290298461914e-09,
+            "max_normal_deviation_deg": 180.0,
+            "violation_detected": true
+          }
+        }
+      },
+      {
+        "case": "small_detail_under_large_triangle",
+        "label": "Small detail below a large triangle",
+        "expected_violation": true,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.13000750000355765,
+          "max_distance": 0.045391667634248734,
+          "max_normal_deviation_deg": 65.58545559250007,
+          "violation_detected": true
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 5.57999883312732e-05,
+            "max_distance": 7.212183324514787e-14,
+            "max_normal_deviation_deg": 0.0,
+            "violation_detected": false
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 5.649999366141856e-05,
+            "max_distance": 7.212183324514787e-14,
+            "max_normal_deviation_deg": 0.019782341029446364,
+            "violation_detected": false
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.012038699991535395,
+            "max_distance": 0.035948481410741806,
+            "max_normal_deviation_deg": 66.47192117962157,
+            "violation_detected": true
+          }
+        }
+      },
+      {
+        "case": "vertices_near_middle_far",
+        "label": "Vertices near while middle is far",
+        "expected_violation": true,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.1291886999970302,
+          "max_distance": 0.12179095298051834,
+          "max_normal_deviation_deg": 53.8026316821082,
+          "violation_detected": true
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 9.290000889450312e-05,
+            "max_distance": 0.048693496733903885,
+            "max_normal_deviation_deg": 39.661990907570974,
+            "violation_detected": true
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 7.459998596459627e-05,
+            "max_distance": 0.048693496733903885,
+            "max_normal_deviation_deg": 39.661990907570974,
+            "violation_detected": true
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.010260899987770244,
+            "max_distance": 0.11659182608127594,
+            "max_normal_deviation_deg": 51.98898934650503,
+            "violation_detected": true
+          }
+        }
+      },
+      {
+        "case": "valid_flat_control",
+        "label": "Valid flat control",
+        "expected_violation": false,
+        "dense_oracle": {
+          "query_count": 16471,
+          "runtime_seconds": 0.11131369997747242,
+          "max_distance": 5.960464477539063e-08,
+          "max_normal_deviation_deg": 0.019782341029446364,
+          "violation_detected": false
+        },
+        "patterns": {
+          "vertices_centroid": {
+            "query_count": 4,
+            "runtime_seconds": 8.05000017862767e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 0.0,
+            "violation_detected": false
+          },
+          "vertices_midpoints_centroid": {
+            "query_count": 7,
+            "runtime_seconds": 5.750000127591193e-05,
+            "max_distance": 0.0,
+            "max_normal_deviation_deg": 0.019782341029446364,
+            "violation_detected": false
+          },
+          "adaptive_barycentric_grid": {
+            "query_count": 1225,
+            "runtime_seconds": 0.008645499998237938,
+            "max_distance": 3.725290298461914e-09,
+            "max_normal_deviation_deg": 0.019782341029446364,
+            "violation_detected": false
+          }
+        }
+      }
+    ],
+    "selected_pattern": "adaptive_barycentric_grid",
+    "selection_rule": "zero known misses, then fewest BVH queries",
+    "known_limitation": "Finite sampling is not a continuous Hausdorff or self-intersection guarantee."
+  },
+  "transaction_probe": {
+    "status": "passed",
+    "cases": {
+      "success_shared_data": {
+        "passed": true,
+        "commit_count": 1,
+        "active_became_single_user": true,
+        "sibling_unchanged": true
+      },
+      "intentional_exception": {
+        "passed": true,
+        "commit_count": 0,
+        "mesh_and_data_link_unchanged": true
+      },
+      "user_cancel": {
+        "passed": true,
+        "commit_count": 0,
+        "mesh_and_data_link_unchanged": true
+      }
+    },
+    "foreground_undo": {
+      "status": "manual_acceptance_required",
+      "reason": "Background Blender cannot validate the interactive single-step Undo UX."
+    }
+  },
+  "foreground_undo": {
+    "status": "passed",
+    "runtime": "foreground_blender_manual_ui",
+    "operator_bl_options": [
+      "REGISTER",
+      "UNDO"
+    ],
+    "operator_executions": 1,
+    "undo_baseline": [
+      "FINISHED"
+    ],
+    "undo_calls": 1,
+    "geometry_restored": true,
+    "shared_data_link_restored": true,
+    "sibling_unchanged_during_commit": true
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "timestamp": "2026-08-10T02:15:53.875613+03:00",
+  "timezone": "Turkey Standard Time",
+  "os": "Windows-10-10.0.26200-SP0",
+  "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "logical_cpu_count": 12,
+  "total_ram_bytes": 33462296576,
+  "available_ram_bytes": 17613836288,
+  "blender_version": "5.0.1",
+  "blender_build_hash": "a3db93c5b259",
+  "python_version": "3.11.13",
+  "numpy_version": "1.26.4",
+  "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_baseline.py' -- --profile smoke --models icosphere,beveled_cube,organic_character,thin_walled_shell,static_prop,box_with_hole,bow_tie --sample-count 1000 --render-resolution 32 --output '.\\results\\phase0b-smoke-all\\baseline.csv'",
+  "profile": "smoke",
+  "models": "icosphere,beveled_cube,organic_character,thin_walled_shell,static_prop,box_with_hole,bow_tie",
+  "methods": [
+    "collapse",
+    "planar"
+  ],
+  "ratios": [
+    0.5
+  ],
+  "sample_count_override": 1000,
+  "seed": 20260810,
+  "warmup_runs": 0,
+  "measured_repetitions": 1,
+  "render": {
+    "engine": "BLENDER_EEVEE",
+    "views": 8,
+    "resolution": 32,
+    "projection": "ORTHOGRAPHIC",
+    "camera_views": "8 azimuths at elevation vector z=0.35",
+    "framing": "bbox diagonal * 1.15 orthographic scale",
+    "light": "SUN",
+    "color": [
+      0.8,
+      0.8,
+      0.8
+    ],
+    "sun_energy": 2.0,
+    "world_color": [
+      0.08,
+      0.08,
+      0.08
+    ],
+    "film_transparent": false,
+    "view_transform": "Standard"
+  }
+}

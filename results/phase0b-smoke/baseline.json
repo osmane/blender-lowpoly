@@ -1,0 +1,232 @@
+{
+  "status": "passed",
+  "profile": "smoke",
+  "runtime_seconds": 4.559178299998166,
+  "environment": {
+    "timestamp": "2026-08-10T02:10:46.704187+03:00",
+    "timezone": "Turkey Standard Time",
+    "os": "Windows-10-10.0.26200-SP0",
+    "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "logical_cpu_count": 12,
+    "blender_version": "5.0.1",
+    "blender_build_hash": "a3db93c5b259",
+    "python_version": "3.11.13",
+    "numpy_version": "1.26.4",
+    "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_baseline.py' -- --profile smoke --output '.\\results\\phase0b-smoke\\baseline.csv'",
+    "profile": "smoke",
+    "models": "icosphere,box_with_hole",
+    "methods": [
+      "collapse",
+      "planar"
+    ],
+    "ratios": [
+      0.5
+    ],
+    "sample_count_override": null,
+    "seed": 20260810,
+    "warmup_runs": 0,
+    "measured_repetitions": 1,
+    "render": {
+      "engine": "BLENDER_EEVEE",
+      "views": 8,
+      "resolution": 48,
+      "projection": "ORTHOGRAPHIC",
+      "light": "SUN",
+      "color": [
+        0.8,
+        0.8,
+        0.8
+      ],
+      "sun_energy": 2.0,
+      "world_color": [
+        0.08,
+        0.08,
+        0.08
+      ]
+    }
+  },
+  "rows": [
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 2 icosphere",
+      "method": "collapse",
+      "requested_ratio": 0.5,
+      "initial_triangles": 320,
+      "achieved_ratio": 0.5,
+      "runtime_seconds": 0.001407100004144013,
+      "peak_memory_bytes": 0,
+      "parameter": 0.5,
+      "parameter_units": "ratio",
+      "search_mode": "direct_ratio",
+      "search_trace": [],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 2
+      },
+      "tri_count": 160,
+      "vert_count": 82,
+      "sampled_hausdorff_fwd": 0.029195141047239304,
+      "sampled_hausdorff_bwd": 0.025820292532444,
+      "sampled_surface_distance_mean": 0.009356954696374032,
+      "volume_drift": 0.014722163975616884,
+      "normal_dev_p50": 10.313454403821211,
+      "normal_dev_p95": 17.072713775027246,
+      "normal_dev_max": 20.754797242327406,
+      "min_tri_angle": 31.437964040226472,
+      "tri_angle_p01": 35.877405137029875,
+      "sample_count": 3000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 6.9643028837163e-05
+    },
+    {
+      "status": "ok",
+      "model": "icosphere",
+      "model_label": "Subdiv 2 icosphere",
+      "method": "planar",
+      "requested_ratio": 0.5,
+      "initial_triangles": 320,
+      "achieved_ratio": 0.5125,
+      "runtime_seconds": 0.02013830005307682,
+      "peak_memory_bytes": 0,
+      "parameter": 0.3902784555213562,
+      "parameter_units": "radians",
+      "search_mode": "binary_24",
+      "search_trace": [
+        {
+          "angle_deg": 0.0,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 11.25,
+          "triangle_count": 320
+        },
+        {
+          "angle_deg": 16.875,
+          "triangle_count": 230
+        },
+        {
+          "angle_deg": 19.6875,
+          "triangle_count": 174
+        },
+        {
+          "angle_deg": 21.09375,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 21.796875,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.1484375,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.32421875,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.34619140625,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.357177734374996,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.35992431640625,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.36129760742187,
+          "triangle_count": 172
+        },
+        {
+          "angle_deg": 22.36130833625793,
+          "triangle_count": 164
+        },
+        {
+          "angle_deg": 22.36131906509399,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.36134052276611,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.361383438110348,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.361469268798825,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.361640930175778,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.361984252929684,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.362670898437496,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.3681640625,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.412109375,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 22.5,
+          "triangle_count": 152
+        },
+        {
+          "angle_deg": 45.0,
+          "triangle_count": 66
+        },
+        {
+          "angle_deg": 90.0,
+          "triangle_count": 18
+        },
+        {
+          "angle_deg": 180.0,
+          "triangle_count": 0
+        }
+      ],
+      "provenance": {
+        "generator": "fixed_icosahedron_midpoint",
+        "level": 2
+      },
+      "tri_count": 164,
+      "vert_count": 84,
+      "sampled_hausdorff_fwd": 0.11230190843343735,
+      "sampled_hausdorff_bwd": 0.10928431153297424,
+      "sampled_surface_distance_mean": 0.02867870093414018,
+      "volume_drift": 0.08538744887585181,
+      "normal_dev_p50": 10.547231605561674,
+      "normal_dev_p95": 29.068887459982637,
+      "normal_dev_max": 95.72354835390897,
+      "min_tri_angle": 7.929368155253459,
+      "tri_angle_p01": 8.389899159664623,
+      "sample_count": 3000,
+      "seed": 20260810,
+      "bbox_diagonal": 3.4641016151377544,
+      "render_diff": 0.011663150042295456
+    },
+    {
+      "status": "unsupported_input",
+      "model": "box_with_hole",
+      "model_label": "Box with a hole",
+      "preflight_result": "open_mesh_unsupported",
+      "provenance": {
+        "generator": "fixed_cube_remove_one_triangle"
+      }
+    }
+  ]
+}
