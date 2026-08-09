@@ -1,0 +1,208 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from core.reference import ReferenceSurface
+from core.topology import CollapsePlan
+
+
+ANGLE_TOLERANCE_DEG = 1e-10
+
+
+def _mesh_arrays(verts: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    verts = np.asarray(verts, dtype=np.float64)
+    tris = np.asarray(tris, dtype=np.int32)
+    if verts.ndim != 2 or verts.shape[1:] != (3,):
+        raise ValueError("verts must have shape (N, 3)")
+    if tris.ndim != 2 or tris.shape[1:] != (3,):
+        raise ValueError("tris must have shape (M, 3)")
+    if not np.all(np.isfinite(verts)):
+        raise ValueError("verts must be finite")
+    if len(tris) and (int(tris.min()) < 0 or int(tris.max()) >= len(verts)):
+        raise ValueError("triangle index is out of range")
+    return verts, tris
+
+
+def triangle_normals(verts: np.ndarray, tris: np.ndarray) -> np.ndarray:
+    verts, tris = _mesh_arrays(verts, tris)
+    points = verts[tris]
+    normals = np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0])
+    lengths = np.linalg.norm(normals, axis=1)
+    if np.any(lengths <= 1e-14):
+        raise ValueError("triangle is degenerate")
+    return normals / lengths[:, None]
+
+
+def normal_flip_reason(
+    verts: np.ndarray,
+    old_tris: np.ndarray,
+    new_tris: np.ndarray,
+) -> str | None:
+    old_normals = triangle_normals(verts, old_tris)
+    new_normals = triangle_normals(verts, new_tris)
+    if old_normals.shape != new_normals.shape:
+        raise ValueError("old_tris and new_tris must contain paired triangles")
+    dots = np.einsum("ij,ij->i", old_normals, new_normals)
+    return "normal_flip" if np.any(dots <= 0.0) else None
+
+
+def collapse_normal_flip_reason(
+    verts: np.ndarray,
+    original_tris: np.ndarray,
+    plan: CollapsePlan,
+) -> str | None:
+    faces = list(plan.rewired_faces)
+    return normal_flip_reason(verts, np.asarray(original_tris)[faces], plan.tris[faces])
+
+
+def minimum_triangle_angle_deg(verts: np.ndarray, tris: np.ndarray) -> float:
+    verts, tris = _mesh_arrays(verts, tris)
+    if len(tris) == 0:
+        return 180.0
+    points = verts[tris]
+    minimum = 180.0
+    for corner in range(3):
+        first = points[:, (corner + 1) % 3] - points[:, corner]
+        second = points[:, (corner + 2) % 3] - points[:, corner]
+        denominator = np.linalg.norm(first, axis=1) * np.linalg.norm(second, axis=1)
+        if np.any(denominator <= 1e-14):
+            return 0.0
+        cosine = np.einsum("ij,ij->i", first, second) / denominator
+        angles = np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0)))
+        minimum = min(minimum, float(angles.min()))
+    return minimum
+
+
+def triangle_quality_reason(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    min_triangle_angle_deg: float,
+) -> str | None:
+    threshold = float(min_triangle_angle_deg)
+    if not np.isfinite(threshold) or not 0.0 < threshold <= 60.0:
+        raise ValueError("min_triangle_angle_deg must satisfy 0 < value <= 60")
+    minimum = minimum_triangle_angle_deg(verts, tris)
+    return "triangle_quality" if minimum < threshold - ANGLE_TOLERANCE_DEG else None
+
+
+def collapse_triangle_quality_reason(
+    verts: np.ndarray,
+    plan: CollapsePlan,
+    min_triangle_angle_deg: float,
+) -> str | None:
+    return triangle_quality_reason(verts, plan.tris[list(plan.rewired_faces)], min_triangle_angle_deg)
+
+
+def adaptive_barycentric_samples(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    distance_threshold: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    verts, tris = _mesh_arrays(verts, tris)
+    threshold = float(distance_threshold)
+    if not np.isfinite(threshold) or threshold <= 0.0:
+        raise ValueError("distance_threshold must be finite and positive")
+
+    sample_blocks = []
+    normal_blocks = []
+    normals = triangle_normals(verts, tris)
+    for tri, normal in zip(verts[tris], normals):
+        edge_lengths = (
+            np.linalg.norm(tri[1] - tri[0]),
+            np.linalg.norm(tri[2] - tri[1]),
+            np.linalg.norm(tri[0] - tri[2]),
+        )
+        subdivisions = max(1, int(np.ceil(max(edge_lengths) / threshold)))
+        barycentric = np.asarray(
+            [
+                (1.0 - i / subdivisions - j / subdivisions, i / subdivisions, j / subdivisions)
+                for i in range(subdivisions + 1)
+                for j in range(subdivisions + 1 - i)
+            ],
+            dtype=np.float64,
+        )
+        sample_blocks.append(barycentric @ tri)
+        normal_blocks.append(np.repeat(normal[None, :], len(barycentric), axis=0))
+    if not sample_blocks:
+        return np.empty((0, 3), dtype=np.float64), np.empty((0, 3), dtype=np.float64)
+    return np.concatenate(sample_blocks), np.concatenate(normal_blocks)
+
+
+@dataclass(frozen=True)
+class SurfaceEvaluation:
+    rejection_reason: str | None
+    sample_count: int
+    max_surface_distance: float
+    max_normal_deviation_deg: float
+
+
+def evaluate_surface_patch(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    reference: ReferenceSurface,
+    bbox_diagonal: float,
+    max_surface_distance_ratio: float,
+    max_normal_deviation_deg: float,
+) -> SurfaceEvaluation:
+    diagonal = float(bbox_diagonal)
+    distance_ratio = float(max_surface_distance_ratio)
+    normal_limit = float(max_normal_deviation_deg)
+    if not all(np.isfinite(value) for value in (diagonal, distance_ratio, normal_limit)):
+        raise ValueError("surface gate inputs must be finite")
+    if diagonal < 0.0 or not 0.0 <= distance_ratio <= 1.0:
+        raise ValueError("bbox diagonal must be non-negative and distance ratio must be within [0, 1]")
+    if not 0.0 <= normal_limit <= 180.0:
+        raise ValueError("max_normal_deviation_deg must satisfy 0 <= value <= 180")
+    _verts, tris = _mesh_arrays(verts, tris)
+    if len(tris) == 0:
+        return SurfaceEvaluation(None, 0, 0.0, 0.0)
+
+    distance_limit = distance_ratio * diagonal
+    if distance_limit == 0.0:
+        # A finite grid cannot establish exact coincidence over a changed triangle.
+        return SurfaceEvaluation("surface_distance", 0, np.inf, 0.0)
+    points, candidate_normals = adaptive_barycentric_samples(verts, tris, distance_limit)
+    distances, reference_normals = reference.nearest(points)
+    distances = np.asarray(distances, dtype=np.float64)
+    reference_normals = np.asarray(reference_normals, dtype=np.float64)
+    if distances.shape != (len(points),) or reference_normals.shape != points.shape:
+        raise ValueError("reference nearest result has invalid shape")
+    if not np.all(np.isfinite(distances)) or not np.all(np.isfinite(reference_normals)):
+        raise ValueError("reference nearest result must be finite")
+    if np.any(distances < 0.0):
+        raise ValueError("reference distances must be non-negative")
+
+    max_distance = float(distances.max(initial=0.0))
+    distance_tolerance = float(np.finfo(np.float64).eps * 8.0 * max(1.0, diagonal))
+    if max_distance > distance_limit + distance_tolerance:
+        return SurfaceEvaluation("surface_distance", len(points), max_distance, 0.0)
+
+    reference_lengths = np.linalg.norm(reference_normals, axis=1)
+    if np.any(reference_lengths <= 1e-14):
+        raise ValueError("reference normals must be non-zero")
+    reference_normals = reference_normals / reference_lengths[:, None]
+    cosines = np.einsum("ij,ij->i", candidate_normals, reference_normals)
+    angles = np.degrees(np.arccos(np.clip(cosines, -1.0, 1.0)))
+    max_normal = float(angles.max(initial=0.0))
+    reason = "normal_deviation" if max_normal > normal_limit + ANGLE_TOLERANCE_DEG else None
+    return SurfaceEvaluation(reason, len(points), max_distance, max_normal)
+
+
+def evaluate_collapse_surface(
+    verts: np.ndarray,
+    plan: CollapsePlan,
+    reference: ReferenceSurface,
+    bbox_diagonal: float,
+    max_surface_distance_ratio: float,
+    max_normal_deviation_deg: float,
+) -> SurfaceEvaluation:
+    return evaluate_surface_patch(
+        verts,
+        plan.tris[list(plan.rewired_faces)],
+        reference,
+        bbox_diagonal,
+        max_surface_distance_ratio,
+        max_normal_deviation_deg,
+    )

@@ -1,6 +1,6 @@
 # Faz 1 — v0.1 Uygulama Planı
 
-> Statü: **Faz 0 tamamlandı; Dilim 1–4 tamamlandı, sıradaki Dilim 5**
+> Statü: **Faz 0 tamamlandı; Dilim 1–5 tamamlandı, sıradaki Dilim 6**
 >
 > Önkoşul: `PHASE0-VALIDATION-PLAN.md` içindeki Faz 0A ve Faz 0B bitiş
 > kapıları tamamlanmış, açık eşik/default kararları sonuçlarla dondurulmuş
@@ -24,7 +24,11 @@ Gezinme: [`HANDOFF.md`](../HANDOFF.md) · [`Mimari`](ARCHITECTURE.md) ·
   patch delta, başlangıç/current volume durumu ve yerel/toplam mutlak bütçeler
   `6` çekirdek vakasında geçti; sıfıra yakın başlangıç hacmi Blender preflight'a
   eklendi.
-- Sıradaki çalışma **Dilim 5 — Geometrik kalite kapıları**.
+- **Dilim 5 tamamlandı:** normal flip, minimum açı, bbox oranlı yüzey mesafesi,
+  geometrik normal sapması, adaptif barycentric grid ve değişmeyen Blender BVH
+  referansı `5` çekirdek sınır vakası ile `7` Blender BVH/adversarial vakasında
+  geçti.
+- Sıradaki çalışma **Dilim 6 — Ana simplifier ve durma davranışı**.
 
 Gerçek test komutları:
 
@@ -44,6 +48,14 @@ Gerçek test komutları:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
   --python .\tests\test_core_volume.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_core_gates.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_blender_geometry.py
 ```
 
 ## 1. v0.1 ürün sözleşmesi

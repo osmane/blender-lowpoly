@@ -76,21 +76,15 @@ class Topology:
         candidate_tris = self.tris.copy()
         candidate_alive = self.t_alive.copy()
         removed, rewired = [], []
-        old_normals, new_normals = [], []
         for face_index in sorted(self.v_tris[source]):
             tri = candidate_tris[face_index]
             if target in tri:
                 candidate_alive[face_index] = False
                 removed.append(face_index)
                 continue
-            original = tri.copy()
             tri[tri == source] = target
             candidate_tris[face_index] = tri
             rewired.append(face_index)
-            old_points = self.verts[original]
-            new_points = self.verts[tri]
-            old_normals.append(np.cross(old_points[1] - old_points[0], old_points[2] - old_points[0]))
-            new_normals.append(np.cross(new_points[1] - new_points[0], new_points[2] - new_points[0]))
 
         live = candidate_tris[candidate_alive]
         if any(len(set(map(int, tri))) != 3 for tri in live):
@@ -101,11 +95,6 @@ class Topology:
         keys = [tuple(sorted(map(int, tri))) for tri in live]
         if len(keys) != len(set(keys)):
             return None, "duplicate_or_degenerate"
-        if old_normals:
-            old_array = np.asarray(old_normals)
-            new_array = np.asarray(new_normals)
-            if np.any(np.einsum("ij,ij->i", old_array, new_array) <= 0.0):
-                return None, "normal_flip"
         topology_reason = topology_preflight(live)
         if topology_reason is not None:
             return None, "topology_postcondition"

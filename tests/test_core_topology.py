@@ -45,8 +45,6 @@ def main() -> None:
 
     verts, tris = triangulated_cube()
     cube = Topology(verts, tris)
-    _plan, reason = cube.simulate(0, 2)
-    assert reason == "normal_flip"
     (_source, _target), cube_plan = _first_valid(cube)
     before = cube.compact_tris()
     cube.apply(cube_plan)
