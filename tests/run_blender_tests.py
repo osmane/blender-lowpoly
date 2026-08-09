@@ -67,7 +67,12 @@ def main() -> None:
     _expect_code(_object("open_plane", verts, tris), "open_mesh_unsupported")
     verts, tris = bow_tie_vertex()
     _expect_code(_object("bow_tie", verts, tris), "non_manifold_vertex")
-    passed.extend(("open_mesh", "bow_tie"))
+    flat_verts = np.asarray(
+        ((1.0, 1.0, 0.0), (-1.0, -1.0, 0.0), (-1.0, 1.0, 0.0), (1.0, -1.0, 0.0))
+    )
+    flat_tris = np.asarray(((0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)))
+    _expect_code(_object("zero_volume", flat_verts, flat_tris), "initial_volume_too_small")
+    passed.extend(("open_mesh", "bow_tie", "zero_volume"))
 
     scaled = _fresh_cube("scaled")
     scaled.scale = (2.0, 1.0, 1.0)

@@ -1,6 +1,6 @@
 # Faz 1 — v0.1 Uygulama Planı
 
-> Statü: **Faz 0 tamamlandı; Dilim 1–3 tamamlandı, sıradaki Dilim 4**
+> Statü: **Faz 0 tamamlandı; Dilim 1–4 tamamlandı, sıradaki Dilim 5**
 >
 > Önkoşul: `PHASE0-VALIDATION-PLAN.md` içindeki Faz 0A ve Faz 0B bitiş
 > kapıları tamamlanmış, açık eşik/default kararları sonuçlarla dondurulmuş
@@ -20,7 +20,11 @@ Gezinme: [`HANDOFF.md`](../HANDOFF.md) · [`Mimari`](ARCHITECTURE.md) ·
 - **Dilim 3 tamamlandı:** triangle plane quadrics, vertex başına 10 elemanlı
   simetrik depolama, yönlü endpoint maliyetleri ve versioned lazy heap `5`
   çekirdek vakasında geçti.
-- Sıradaki çalışma **Dilim 4 — Kapalı mesh hacim kapıları**.
+- **Dilim 4 tamamlandı:** signed volume, ortak yerel origin ile incremental
+  patch delta, başlangıç/current volume durumu ve yerel/toplam mutlak bütçeler
+  `6` çekirdek vakasında geçti; sıfıra yakın başlangıç hacmi Blender preflight'a
+  eklendi.
+- Sıradaki çalışma **Dilim 5 — Geometrik kalite kapıları**.
 
 Gerçek test komutları:
 
@@ -36,6 +40,10 @@ Gerçek test komutları:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
   --python .\tests\test_core_qem.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_core_volume.py
 ```
 
 ## 1. v0.1 ürün sözleşmesi

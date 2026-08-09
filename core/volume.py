@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from core.mesh_validation import topology_preflight
+from core.topology import CollapsePlan
+
+
+VOLUME_EPSILON_SCALE = 1e-12
+THRESHOLD_TOLERANCE = float(np.finfo(np.float64).eps * 8.0)
+
+
+def _mesh_arrays(verts: np.ndarray, tris: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    verts = np.asarray(verts, dtype=np.float64)
+    tris = np.asarray(tris, dtype=np.int32)
+    if verts.ndim != 2 or verts.shape[1:] != (3,):
+        raise ValueError("verts must have shape (N, 3)")
+    if tris.ndim != 2 or tris.shape[1:] != (3,):
+        raise ValueError("tris must have shape (M, 3)")
+    if not np.all(np.isfinite(verts)):
+        raise ValueError("verts must be finite")
+    if len(tris) and (int(tris.min()) < 0 or int(tris.max()) >= len(verts)):
+        raise ValueError("triangle index is out of range")
+    return verts, tris
+
+
+def bbox_diagonal(verts: np.ndarray) -> float:
+    verts = np.asarray(verts, dtype=np.float64)
+    if verts.ndim != 2 or verts.shape[1:] != (3,) or len(verts) == 0:
+        raise ValueError("verts must have non-empty shape (N, 3)")
+    if not np.all(np.isfinite(verts)):
+        raise ValueError("verts must be finite")
+    return float(np.linalg.norm(verts.max(axis=0) - verts.min(axis=0)))
+
+
+def signed_volume(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    origin: np.ndarray | None = None,
+) -> float:
+    verts, tris = _mesh_arrays(verts, tris)
+    points = verts[tris]
+    if origin is not None:
+        origin = np.asarray(origin, dtype=np.float64)
+        if origin.shape != (3,) or not np.all(np.isfinite(origin)):
+            raise ValueError("origin must be a finite shape-(3,) point")
+        points = points - origin
+    terms = np.einsum("ij,ij->i", points[:, 0], np.cross(points[:, 1], points[:, 2]))
+    return float(terms.sum(dtype=np.float64) / 6.0)
+
+
+def patch_volume_delta(
+    verts: np.ndarray,
+    old_tris: np.ndarray,
+    new_tris: np.ndarray,
+) -> float:
+    verts, old_tris = _mesh_arrays(verts, old_tris)
+    _new_verts, new_tris = _mesh_arrays(verts, new_tris)
+    indices = np.concatenate((old_tris.ravel(), new_tris.ravel()))
+    if len(indices) == 0:
+        return 0.0
+    origin = verts[np.unique(indices)].mean(axis=0, dtype=np.float64)
+    return signed_volume(verts, new_tris, origin) - signed_volume(verts, old_tris, origin)
+
+
+def collapse_volume_delta(
+    verts: np.ndarray,
+    original_tris: np.ndarray,
+    plan: CollapsePlan,
+) -> float:
+    old_faces = tuple(sorted(plan.removed_faces + plan.rewired_faces))
+    new_faces = tuple(sorted(plan.rewired_faces))
+    old_patch = np.asarray(original_tris, dtype=np.int32)[list(old_faces)]
+    new_patch = plan.tris[list(new_faces)]
+    return patch_volume_delta(verts, old_patch, new_patch)
+
+
+@dataclass(frozen=True)
+class VolumeEvaluation:
+    rejection_reason: str | None
+    delta_volume: float
+    candidate_closed_volume: float
+    local_drift: float
+    total_drift: float
+
+
+@dataclass
+class VolumeState:
+    initial_closed_volume: float
+    current_closed_volume: float
+    denominator: float
+    volume_epsilon: float
+
+    @classmethod
+    def create(cls, initial_closed_volume: float, diagonal: float) -> VolumeState:
+        initial_closed_volume = float(initial_closed_volume)
+        diagonal = float(diagonal)
+        if not np.isfinite(initial_closed_volume) or not np.isfinite(diagonal) or diagonal < 0.0:
+            raise ValueError("volume inputs must be finite and diagonal must be non-negative")
+        volume_epsilon = VOLUME_EPSILON_SCALE * diagonal**3
+        if abs(initial_closed_volume) <= volume_epsilon:
+            raise ValueError("initial_volume_too_small")
+        return cls(
+            initial_closed_volume=initial_closed_volume,
+            current_closed_volume=initial_closed_volume,
+            denominator=abs(initial_closed_volume),
+            volume_epsilon=volume_epsilon,
+        )
+
+    @classmethod
+    def from_mesh(cls, verts: np.ndarray, tris: np.ndarray) -> VolumeState:
+        verts, tris = _mesh_arrays(verts, tris)
+        topology_reason = topology_preflight(tris)
+        if topology_reason is not None:
+            raise ValueError(topology_reason)
+        diagonal = bbox_diagonal(verts) if len(verts) else 0.0
+        return cls.create(signed_volume(verts, tris), diagonal)
+
+    @property
+    def total_drift(self) -> float:
+        return abs(self.current_closed_volume - self.initial_closed_volume) / self.denominator
+
+    def evaluate(
+        self,
+        delta_volume: float,
+        max_local_volume_drift: float,
+        max_total_volume_drift: float,
+    ) -> VolumeEvaluation:
+        delta_volume = float(delta_volume)
+        local_limit = float(max_local_volume_drift)
+        total_limit = float(max_total_volume_drift)
+        if not all(np.isfinite(value) for value in (delta_volume, local_limit, total_limit)):
+            raise ValueError("volume evaluation inputs must be finite")
+        if not 0.0 <= local_limit <= 1.0 or not 0.0 <= total_limit <= 1.0:
+            raise ValueError("volume drift limits must satisfy 0 <= value <= 1")
+
+        local_drift = abs(delta_volume) / self.denominator
+        candidate = self.current_closed_volume + delta_volume
+        total_drift = abs(candidate - self.initial_closed_volume) / self.denominator
+        reason = None
+        if local_drift > local_limit + THRESHOLD_TOLERANCE:
+            reason = "local_volume_drift"
+        elif total_drift > total_limit + THRESHOLD_TOLERANCE:
+            reason = "total_volume_drift"
+        return VolumeEvaluation(reason, delta_volume, candidate, local_drift, total_drift)
+
+    def accept(self, delta_volume: float) -> None:
+        delta_volume = float(delta_volume)
+        if not np.isfinite(delta_volume):
+            raise ValueError("delta_volume must be finite")
+        self.current_closed_volume += delta_volume

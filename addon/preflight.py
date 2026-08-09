@@ -5,6 +5,7 @@ import numpy as np
 from addon.bridge import mesh_arrays
 from core.contracts import PreflightIssue
 from core.mesh_validation import topology_preflight
+from core.volume import VolumeState
 
 
 MESSAGES = {
@@ -22,6 +23,10 @@ MESSAGES = {
     "shape_keys_unsupported": ("Shape keys are unsupported in v0.1.", "Remove or apply shape keys."),
     "vertex_groups_unsupported": ("Vertex groups are unsupported in v0.1.", "Remove vertex groups."),
     "custom_attributes_unsupported": ("Custom mesh attributes are unsupported in v0.1.", "Remove custom attributes."),
+    "initial_volume_too_small": (
+        "Closed mesh volume is too small for percentage-based limits.",
+        "Use a closed mesh with a numerically meaningful volume.",
+    ),
 }
 
 
@@ -58,6 +63,14 @@ def preflight(context, obj=None) -> PreflightIssue | None:
     ]
     if custom_attributes:
         return _issue("custom_attributes_unsupported")
-    _verts, tris = mesh_arrays(mesh)
+    verts, tris = mesh_arrays(mesh)
     topology_code = topology_preflight(tris)
-    return _issue(topology_code) if topology_code else None
+    if topology_code is not None:
+        return _issue(topology_code)
+    try:
+        VolumeState.from_mesh(verts, tris)
+    except ValueError as exc:
+        if str(exc) == "initial_volume_too_small":
+            return _issue("initial_volume_too_small")
+        raise
+    return None
