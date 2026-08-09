@@ -1,6 +1,6 @@
 # Faz 1 — v0.1 Uygulama Planı
 
-> Statü: **Faz 0 tamamlandı; Dilim 1–2 tamamlandı, sıradaki Dilim 3**
+> Statü: **Faz 0 tamamlandı; Dilim 1–3 tamamlandı, sıradaki Dilim 4**
 >
 > Önkoşul: `PHASE0-VALIDATION-PLAN.md` içindeki Faz 0A ve Faz 0B bitiş
 > kapıları tamamlanmış, açık eşik/default kararları sonuçlarla dondurulmuş
@@ -17,7 +17,10 @@ Gezinme: [`HANDOFF.md`](../HANDOFF.md) · [`Mimari`](ARCHITECTURE.md) ·
 - **Dilim 2 tamamlandı:** canlılık maskeleri, adjacency, link condition, yönlü
   collapse simülasyonu/apply ve manifold invariantları `4` çekirdek vakasında
   geçti.
-- Sıradaki çalışma **Dilim 3 — Yönlü QEM ve lazy heap**.
+- **Dilim 3 tamamlandı:** triangle plane quadrics, vertex başına 10 elemanlı
+  simetrik depolama, yönlü endpoint maliyetleri ve versioned lazy heap `5`
+  çekirdek vakasında geçti.
+- Sıradaki çalışma **Dilim 4 — Kapalı mesh hacim kapıları**.
 
 Gerçek test komutları:
 
@@ -29,6 +32,10 @@ Gerçek test komutları:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
   --python .\tests\test_core_topology.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_core_qem.py
 ```
 
 ## 1. v0.1 ürün sözleşmesi

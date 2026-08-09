@@ -10,11 +10,11 @@
 
 | Alan | Durum |
 |---|---|
-| Proje | **Faz 0 tamamlandı; Faz 1 Dilim 1–2 tamamlandı** |
-| Uygulama kodu | **Preflight/transaction ve tek-collapse topoloji çekirdeği var; QEM/UI henüz yok** |
-| Otomatik test | **Faz 0, full baseline validator ve Faz 1 Dilim 1–2 testleri geçti** |
+| Proje | **Faz 0 tamamlandı; Faz 1 Dilim 1–3 tamamlandı** |
+| Uygulama kodu | **Preflight/transaction, tek-collapse topolojisi, yönlü QEM ve lazy heap var; kalite kapıları/UI henüz yok** |
+| Otomatik test | **Faz 0, full baseline validator ve Faz 1 Dilim 1–3 testleri geçti** |
 | Benchmark sonucu | **Faz 0B full Blender Decimate baseline var** |
-| Git deposu/geçmişi | **Yok** |
+| Git deposu/geçmişi | **Var; bootstrap commit `6e7dacf`, Dilim 3 çalışma ağacında** |
 | Blender ortamı | **Doğrulandı** |
 | Mimari kararlar | Aşağıdaki v0.1 kararları kabul edildi |
 
@@ -211,8 +211,8 @@ Kalite kapıları nedeniyle hedefe ulaşılamadığında durma nedeni
 4. ~~Sonuçları kaydet ve açık örnekleme/default kararlarını dondur.~~
    **Tamamlandı.**
 5. [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md)
-   içindeki dikey dilimleri sırayla uygula. **Dilim 1–2 tamamlandı; sıradaki
-   Dilim 3 yönlü QEM ve lazy heap.**
+   içindeki dikey dilimleri sırayla uygula. **Dilim 1–3 tamamlandı; sıradaki
+   Dilim 4 kapalı mesh hacim kapıları.**
 
 Bu sıra değiştirilecekse gerekçe ve yeni karar önce belgelerde güncellenmelidir.
 
