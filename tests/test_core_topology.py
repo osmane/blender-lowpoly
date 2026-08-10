@@ -47,10 +47,14 @@ def main() -> None:
     cube = Topology(verts, tris)
     (_source, _target), cube_plan = _first_valid(cube)
     before = cube.compact_tris()
+    tris_identity = id(cube.tris)
+    alive_identity = id(cube.t_alive)
     cube.apply(cube_plan)
+    assert id(cube.tris) == tris_identity and id(cube.t_alive) == alive_identity
     assert cube.alive_triangle_count == len(before) - 2
+    cube.validate_invariants()
     assert euler_characteristic(int(cube.v_alive.sum()), cube.compact_tris()) == 2
-    cases.append("cube_apply_invariants")
+    cases.append("cube_local_delta_apply_invariants")
 
     verts, tris = icosahedron()
     sphere = Topology(verts, tris)
@@ -59,10 +63,14 @@ def main() -> None:
     original_alive = sphere.t_alive.copy()
     assert sphere.v_alive[source] and sphere.v_alive[target]
     assert len(plan.removed_faces) == 2
+    assert not hasattr(plan, "tris") and not hasattr(plan, "t_alive")
+    assert len(plan.rewired_tris) == len(plan.rewired_faces)
+    assert len(plan.removed_faces) + len(plan.rewired_faces) == len(sphere.v_tris[source])
     # Simulation is transactional and cannot mutate the live topology.
     assert np.array_equal(sphere.tris, original_tris)
     assert np.array_equal(sphere.t_alive, original_alive)
     sphere.apply(plan)
+    sphere.validate_invariants()
     assert not sphere.v_alive[source] and sphere.v_alive[target]
     assert source not in set(map(int, sphere.compact_tris().ravel()))
     assert sphere.alive_triangle_count == len(tris) - 2

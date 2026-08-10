@@ -13,6 +13,8 @@ if str(ROOT) not in sys.path:
 
 from addon.bvh_ref import BlenderBVHReference
 from core.gates import evaluate_surface_patch
+from core.volume import bbox_diagonal
+from spike.phase0a_common import triangulated_cube
 from spike.envelope_probe import (
     CANDIDATE,
     CASES,
@@ -36,6 +38,21 @@ def main() -> None:
     )
     assert original_result.rejection_reason is None
     cases.append("original_mesh_bvh")
+
+    cube_verts, cube_tris = triangulated_cube()
+    cube_reference = BlenderBVHReference.from_mesh(cube_verts, cube_tris)
+    cube_diagonal = bbox_diagonal(cube_verts)
+    for tri in cube_tris:
+        sharp_edge_result = evaluate_surface_patch(
+            cube_verts,
+            np.asarray((tri,), dtype=np.int32),
+            cube_reference,
+            bbox_diagonal=cube_diagonal,
+            max_surface_distance_ratio=0.01,
+            max_normal_deviation_deg=25.0,
+        )
+        assert sharp_edge_result.rejection_reason is None, sharp_edge_result
+    cases.append("sharp_edge_normal_ties_match_incident_face")
     for case in CASES:
         reference = BlenderBVHReference(_grid_bvh(case))
         result = evaluate_surface_patch(

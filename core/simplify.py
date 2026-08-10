@@ -91,20 +91,19 @@ class DirectionalCandidateHeap:
         topo: Topology,
         quadrics: np.ndarray,
         affected_vertices: Iterable[int],
+        previous_edges: Iterable[tuple[int, int]] = (),
     ) -> None:
         """Invalidate and reinsert every direction touching a changed one-ring."""
 
         self._validate_locked(topo)
         affected = {int(vertex) for vertex in affected_vertices}
         current_edges = {
-            edge for edge in topo.edge_tris if edge[0] in affected or edge[1] in affected
+            tuple(sorted((vertex, neighbor)))
+            for vertex in affected
+            for neighbor in topo.v_neighbors.get(vertex, ())
         }
-        known_edges = {
-            tuple(sorted((source, target)))
-            for source, target in self.edge_ver
-            if source in affected or target in affected
-        }
-        for a, b in sorted(current_edges | known_edges):
+        old_edges = {tuple(sorted(map(int, edge))) for edge in previous_edges}
+        for a, b in sorted(current_edges | old_edges):
             self._refresh_direction(topo, quadrics, a, b)
             self._refresh_direction(topo, quadrics, b, a)
 
@@ -133,6 +132,16 @@ def collapse_affected_vertices(topo: Topology, source: int, target: int) -> set[
     return affected
 
 
+def incident_edges(topo: Topology, vertices: Iterable[int]) -> set[tuple[int, int]]:
+    """Capture current edges touching vertices without scanning the global edge map."""
+
+    return {
+        tuple(sorted((int(vertex), int(neighbor))))
+        for vertex in vertices
+        for neighbor in topo.v_neighbors.get(int(vertex), ())
+    }
+
+
 def compact_mesh(topo: Topology) -> tuple[np.ndarray, np.ndarray]:
     live_tris = topo.compact_tris()
     used_vertices = np.unique(live_tris.ravel())
@@ -145,7 +154,7 @@ def simplify(
     verts: np.ndarray,
     tris: np.ndarray,
     locked: np.ndarray | None,
-    reference: ReferenceSurface,
+    reference: ReferenceSurface | None,
     volume_state: VolumeState,
     options: SimplifyOptions,
 ) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
@@ -153,11 +162,23 @@ def simplify(
     topo.validate_invariants()
     quadrics = compute_initial_quadrics(topo.verts, topo.tris)
     queue = DirectionalCandidateHeap.build(topo, quadrics, locked)
-    report = SimplifyReport.initial(topo.alive_triangle_count, options.target_ratio)
+    report = SimplifyReport.initial(topo.alive_triangle_count, options)
     target_triangles = int(topo.alive_triangle_count * options.target_ratio)
-    initial_bbox_diagonal = bbox_diagonal(topo.verts)
+    if options.optimization_mode == "TARGET_RATIO" and reference is None:
+        raise ValueError("target-ratio mode requires a reference surface")
+    initial_bbox_diagonal = (
+        bbox_diagonal(topo.verts)
+        if options.optimization_mode == "TARGET_RATIO"
+        else 0.0
+    )
 
-    while topo.alive_triangle_count > target_triangles:
+    def should_continue() -> bool:
+        return (
+            options.optimization_mode == "VOLUME_LIMIT"
+            or topo.alive_triangle_count > target_triangles
+        )
+
+    while should_continue():
         record = queue.pop_valid(topo)
         if record is None:
             break
@@ -172,53 +193,80 @@ def simplify(
             report.reject(topology_reason or "topology_postcondition")
             continue
 
-        reason = collapse_normal_flip_reason(topo.verts, topo.tris, plan)
-        if reason is not None:
-            report.reject(reason)
-            continue
-        reason = collapse_triangle_quality_reason(
-            topo.verts,
-            plan,
-            options.min_triangle_angle_deg,
-        )
-        if reason is not None:
-            report.reject(reason)
-            continue
+        if options.optimization_mode == "TARGET_RATIO":
+            reason = collapse_normal_flip_reason(topo.verts, topo.tris, plan)
+            if reason is not None:
+                report.reject(reason)
+                continue
+            reason = collapse_triangle_quality_reason(
+                topo.verts,
+                plan,
+                options.min_triangle_angle_deg,
+            )
+            if reason is not None:
+                report.reject(reason)
+                continue
 
         delta_volume = collapse_volume_delta(topo.verts, topo.tris, plan)
-        volume_evaluation = volume_state.evaluate(
-            delta_volume,
-            options.max_local_volume_drift,
-            options.max_total_volume_drift,
-        )
+        if options.optimization_mode == "VOLUME_LIMIT":
+            volume_evaluation = volume_state.evaluate_minimum_retained_volume(
+                delta_volume,
+                options.minimum_retained_volume_ratio,
+            )
+        else:
+            volume_evaluation = volume_state.evaluate(
+                delta_volume,
+                options.max_local_volume_drift,
+                options.max_total_volume_drift,
+            )
         if volume_evaluation.rejection_reason is not None:
             report.reject(volume_evaluation.rejection_reason)
             continue
 
-        surface_evaluation = evaluate_collapse_surface(
-            topo.verts,
-            plan,
-            reference,
-            initial_bbox_diagonal,
-            options.max_surface_distance_ratio,
-            options.max_normal_deviation_deg,
-        )
-        if surface_evaluation.rejection_reason is not None:
-            report.reject(surface_evaluation.rejection_reason)
-            continue
+        if options.optimization_mode == "TARGET_RATIO":
+            assert reference is not None
+            surface_evaluation = evaluate_collapse_surface(
+                topo.verts,
+                plan,
+                reference,
+                initial_bbox_diagonal,
+                options.max_surface_distance_ratio,
+                options.max_normal_deviation_deg,
+            )
+            if surface_evaluation.rejection_reason is not None:
+                report.reject(surface_evaluation.rejection_reason)
+                continue
 
         affected = collapse_affected_vertices(topo, source, target)
+        previous_edges = incident_edges(topo, affected)
         topo.apply(plan)
         volume_state.accept(delta_volume)
         merge_vertex_quadrics(quadrics, source, target)
         affected.update(topo.v_neighbors[target])
-        queue.refresh_one_ring(topo, quadrics, affected)
+        queue.refresh_one_ring(
+            topo,
+            quadrics,
+            affected,
+            previous_edges=previous_edges,
+        )
         report.accept()
 
-    stop_reason = (
-        "target_reached"
-        if topo.alive_triangle_count <= target_triangles
-        else "quality_budget_exhausted"
+    if options.optimization_mode == "VOLUME_LIMIT":
+        stop_reason = (
+            "volume_limit_reached"
+            if report.rejected_by_reason.get("minimum_retained_volume", 0) > 0
+            else "quality_budget_exhausted"
+        )
+    else:
+        stop_reason = (
+            "target_reached"
+            if topo.alive_triangle_count <= target_triangles
+            else "quality_budget_exhausted"
+        )
+    report.finish(
+        topo.alive_triangle_count,
+        volume_state.total_drift,
+        volume_state.retained_volume_ratio,
+        stop_reason,
     )
-    report.finish(topo.alive_triangle_count, volume_state.total_drift, stop_reason)
     return compact_mesh(topo), report

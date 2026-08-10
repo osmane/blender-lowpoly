@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from core.reference import ReferenceSurface
-from core.topology import CollapsePlan
+from core.topology import CollapseDelta
 
 
 ANGLE_TOLERANCE_DEG = 1e-10
@@ -51,10 +51,10 @@ def normal_flip_reason(
 def collapse_normal_flip_reason(
     verts: np.ndarray,
     original_tris: np.ndarray,
-    plan: CollapsePlan,
+    plan: CollapseDelta,
 ) -> str | None:
     faces = list(plan.rewired_faces)
-    return normal_flip_reason(verts, np.asarray(original_tris)[faces], plan.tris[faces])
+    return normal_flip_reason(verts, np.asarray(original_tris)[faces], plan.rewired_tris)
 
 
 def minimum_triangle_angle_deg(verts: np.ndarray, tris: np.ndarray) -> float:
@@ -89,10 +89,10 @@ def triangle_quality_reason(
 
 def collapse_triangle_quality_reason(
     verts: np.ndarray,
-    plan: CollapsePlan,
+    plan: CollapseDelta,
     min_triangle_angle_deg: float,
 ) -> str | None:
-    return triangle_quality_reason(verts, plan.tris[list(plan.rewired_faces)], min_triangle_angle_deg)
+    return triangle_quality_reason(verts, plan.rewired_tris, min_triangle_angle_deg)
 
 
 def adaptive_barycentric_samples(
@@ -164,7 +164,18 @@ def evaluate_surface_patch(
         # A finite grid cannot establish exact coincidence over a changed triangle.
         return SurfaceEvaluation("surface_distance", 0, np.inf, 0.0)
     points, candidate_normals = adaptive_barycentric_samples(verts, tris, distance_limit)
-    distances, reference_normals = reference.nearest(points)
+    nearest_matching_normals = getattr(reference, "nearest_matching_normals", None)
+    if callable(nearest_matching_normals):
+        normal_tie_tolerance = float(
+            8.0 * np.finfo(np.float32).eps * max(diagonal, 1e-3)
+        )
+        distances, reference_normals = nearest_matching_normals(
+            points,
+            candidate_normals,
+            normal_tie_tolerance,
+        )
+    else:
+        distances, reference_normals = reference.nearest(points)
     distances = np.asarray(distances, dtype=np.float64)
     reference_normals = np.asarray(reference_normals, dtype=np.float64)
     if distances.shape != (len(points),) or reference_normals.shape != points.shape:
@@ -192,7 +203,7 @@ def evaluate_surface_patch(
 
 def evaluate_collapse_surface(
     verts: np.ndarray,
-    plan: CollapsePlan,
+    plan: CollapseDelta,
     reference: ReferenceSurface,
     bbox_diagonal: float,
     max_surface_distance_ratio: float,
@@ -200,7 +211,7 @@ def evaluate_collapse_surface(
 ) -> SurfaceEvaluation:
     return evaluate_surface_patch(
         verts,
-        plan.tris[list(plan.rewired_faces)],
+        plan.rewired_tris,
         reference,
         bbox_diagonal,
         max_surface_distance_ratio,

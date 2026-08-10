@@ -18,7 +18,11 @@ from core.quadric import (
     merge_vertex_quadrics,
     triangle_plane_quadric,
 )
-from core.simplify import DirectionalCandidateHeap, collapse_affected_vertices
+from core.simplify import (
+    DirectionalCandidateHeap,
+    collapse_affected_vertices,
+    incident_edges,
+)
 from core.topology import Topology
 from spike.phase0a_common import icosahedron
 
@@ -38,10 +42,11 @@ def _collapse_sequence(limit: int) -> list[tuple[int, int]]:
         if plan is None:
             continue
         affected = collapse_affected_vertices(topo, source, target)
+        previous_edges = incident_edges(topo, affected)
         topo.apply(plan)
         merge_vertex_quadrics(quadrics, source, target)
         affected.update(topo.v_neighbors[target])
-        queue.refresh_one_ring(topo, quadrics, affected)
+        queue.refresh_one_ring(topo, quadrics, affected, previous_edges)
         accepted.append((source, target))
     return accepted
 

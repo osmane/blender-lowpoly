@@ -247,6 +247,24 @@ Patch hesabında bütün koordinatlardan ortak bir yerel orijin çıkarılır. E
 yeni yerel patch aynı dış sınırı paylaştığı için fark ötelemeden bağımsızdır;
 yerel koordinatlar float64 hassasiyet kaybını azaltır.
 
+### 8.3 Minimum korunan hacim modu
+
+`VOLUME_LIMIT` modu üçgen hedefini döngü sonlandırma koşulu olarak kullanmaz.
+Her aday için:
+
+```text
+candidate_volume = current_closed_volume + delta_volume
+retained_ratio = abs(candidate_volume) / abs(initial_closed_volume)
+retained_ratio >= minimum_retained_volume_ratio
+```
+
+şartı aranır. Varsayılan minimum oran `0.90` değeridir. Bu tek yönlü bir alt
+sınırdır: hacim artışı bu kapı tarafından engellenmez. Bu mod yerel/toplam
+mutlak drift, normal flip, minimum üçgen açısı, yüzey mesafesi ve normal sapması
+kapılarını uygulamaz. Manifold topoloji, link condition ve duplicate/dejenere
+yüz kontrolleri yapısal güvenlik şartı olarak korunur. Kuyrukta kabul edilebilir
+aday kalmayınca işlem durur.
+
 ## 9. Geometrik kabul kapıları
 
 Topoloji kapısından sonra kontroller ucuzdan pahalıya şu sırada uygulanır:
@@ -344,7 +362,9 @@ kenarları da yeni sürümle tekrar kuyruğa ekler.
 ```python
 @dataclass(frozen=True)
 class SimplifyOptions:
+    optimization_mode: Literal["TARGET_RATIO", "VOLUME_LIMIT"]
     target_ratio: float                 # 0 < value <= 1
+    minimum_retained_volume_ratio: float # 0 <= value <= 1
     max_local_volume_drift: float       # 0 <= value <= 1
     max_total_volume_drift: float       # 0 <= value <= 1
     max_surface_distance_ratio: float   # 0 <= value <= 1, bbox diagonal oranı
@@ -360,7 +380,10 @@ class SimplifyReport:
     accepted_collapses: int
     rejected_by_reason: dict[str, int]
     final_volume_drift: float
-    stop_reason: Literal["target_reached", "quality_budget_exhausted"]
+    final_retained_volume_ratio: float
+    stop_reason: Literal[
+        "target_reached", "volume_limit_reached", "quality_budget_exhausted"
+    ]
     warnings: list[str]
 ```
 
@@ -373,6 +396,7 @@ normal_flip
 triangle_quality
 local_volume_drift
 total_volume_drift
+minimum_retained_volume
 surface_distance
 normal_deviation
 ```

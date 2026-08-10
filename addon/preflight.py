@@ -14,15 +14,15 @@ MESSAGES = {
     "scale_not_applied": ("Object scale must be (1, 1, 1).", "Apply Scale."),
     "modifiers_unsupported": ("Modifier stack must be empty.", "Apply or remove modifiers."),
     "mesh_not_triangulated": ("All faces must be triangles.", "Triangulate the mesh."),
-    "open_mesh_unsupported": ("Open meshes are unsupported in v0.1.", "Close holes before optimization."),
+    "open_mesh_unsupported": ("Open meshes are unsupported in this version.", "Close holes before optimization."),
     "non_manifold_edge": ("Non-manifold edges are unsupported.", "Repair manifold topology."),
     "non_manifold_vertex": ("Non-manifold vertex fans are unsupported.", "Repair manifold topology."),
     "inconsistent_winding": ("Face winding is inconsistent.", "Recalculate face orientation."),
     "multiple_materials_unsupported": ("Only one material is supported.", "Reduce the mesh to one material."),
-    "uv_unsupported": ("UV layers are unsupported in v0.1.", "Remove UV layers or use another workflow."),
-    "shape_keys_unsupported": ("Shape keys are unsupported in v0.1.", "Remove or apply shape keys."),
-    "vertex_groups_unsupported": ("Vertex groups are unsupported in v0.1.", "Remove vertex groups."),
-    "custom_attributes_unsupported": ("Custom mesh attributes are unsupported in v0.1.", "Remove custom attributes."),
+    "uv_unsupported": ("UV layers are unsupported in this version.", "Remove UV layers or use another workflow."),
+    "shape_keys_unsupported": ("Shape keys are unsupported in this version.", "Remove or apply shape keys."),
+    "vertex_groups_unsupported": ("Vertex groups are unsupported in this version.", "Remove vertex groups."),
+    "custom_attributes_unsupported": ("Custom mesh attributes are unsupported in this version.", "Remove custom attributes."),
     "initial_volume_too_small": (
         "Closed mesh volume is too small for percentage-based limits.",
         "Use a closed mesh with a numerically meaningful volume.",
@@ -56,7 +56,11 @@ def preflight(context, obj=None) -> PreflightIssue | None:
         return _issue("shape_keys_unsupported")
     if len(obj.vertex_groups):
         return _issue("vertex_groups_unsupported")
-    builtin_attributes = {"position", "sharp_face"}
+    # Blender's OBJ importer creates ``material_index`` even when the source
+    # has no material assignments.  It is a built-in face attribute, not
+    # user-authored custom data, and is harmless under the single-material
+    # input contract checked above.
+    builtin_attributes = {"position", "material_index", "sharp_face"}
     custom_attributes = [
         attribute.name for attribute in mesh.attributes
         if attribute.name not in builtin_attributes and not attribute.is_internal

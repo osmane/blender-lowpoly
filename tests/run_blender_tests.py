@@ -153,7 +153,9 @@ def main() -> None:
     passed.append("cancel_no_commit")
 
     options = SimplifyOptions()
+    assert options.optimization_mode == "TARGET_RATIO"
     assert options.target_ratio == 0.50 and options.max_normal_deviation_deg == 25.0
+    assert options.minimum_retained_volume_ratio == 0.90
     try:
         SimplifyOptions(target_ratio=0.0)
         raise AssertionError("Expected option validation")

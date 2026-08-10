@@ -33,3 +33,47 @@ class BlenderBVHReference:
             distances[index] = float(distance)
             normals[index] = normal
         return distances, normals
+
+    def nearest_matching_normals(
+        self,
+        points: np.ndarray,
+        candidate_normals: np.ndarray,
+        tie_tolerance: float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Resolve sharp-edge nearest-face ties toward the candidate face normal."""
+
+        points = np.asarray(points, dtype=np.float64)
+        candidate_normals = np.asarray(candidate_normals, dtype=np.float64)
+        tolerance = float(tie_tolerance)
+        if points.ndim != 2 or points.shape[1:] != (3,):
+            raise ValueError("points must have shape (N, 3)")
+        if candidate_normals.shape != points.shape:
+            raise ValueError("candidate_normals must match points")
+        if not np.isfinite(tolerance) or tolerance < 0.0:
+            raise ValueError("tie_tolerance must be finite and non-negative")
+
+        distances = np.empty(len(points), dtype=np.float64)
+        normals = np.empty((len(points), 3), dtype=np.float64)
+        float32_epsilon = float(np.finfo(np.float32).eps)
+        for index, (point, candidate_normal) in enumerate(zip(points, candidate_normals)):
+            nearest, normal, _face_index, distance = self._bvh.find_nearest(Vector(point))
+            if nearest is None or normal is None or distance is None:
+                raise ValueError("reference BVH nearest query returned no result")
+
+            coordinate_scale = max(float(np.max(np.abs(point))), 1e-3)
+            numeric_tolerance = 8.0 * float32_epsilon * coordinate_scale
+            best_normal = normal
+            best_dot = float(np.dot(candidate_normal, normal))
+            if best_dot < 1.0 - 1e-12:
+                tied = self._bvh.find_nearest_range(
+                    Vector(point),
+                    float(distance) + max(tolerance, numeric_tolerance),
+                )
+                for _position, tied_normal, _tied_face, _tied_distance in tied:
+                    dot = float(np.dot(candidate_normal, tied_normal))
+                    if dot > best_dot:
+                        best_dot = dot
+                        best_normal = tied_normal
+            distances[index] = float(distance)
+            normals[index] = best_normal
+        return distances, normals

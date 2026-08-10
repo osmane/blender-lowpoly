@@ -43,9 +43,8 @@ def main() -> None:
     topo = Topology(sphere_verts, sphere_tris)
     plan = _first_valid(topo)
     old_faces = tuple(sorted(plan.removed_faces + plan.rewired_faces))
-    new_faces = tuple(sorted(plan.rewired_faces))
     old_patch = topo.tris[list(old_faces)]
-    new_patch = plan.tris[list(new_faces)]
+    new_patch = plan.rewired_tris
     delta = patch_volume_delta(topo.verts, old_patch, new_patch)
     translated_delta = patch_volume_delta(
         topo.verts + np.asarray((1e6, -2e6, 3e6)),
@@ -63,6 +62,7 @@ def main() -> None:
         evaluation = state.evaluate(delta, 1.0, 1.0)
         assert evaluation.rejection_reason is None
         topo.apply(plan)
+        topo.validate_invariants()
         state.accept(delta)
         full_volume = signed_volume(topo.verts, topo.compact_tris())
         error = abs(state.current_closed_volume - full_volume)
@@ -91,6 +91,21 @@ def main() -> None:
     boundary.accept(accepted.delta_volume)
     assert boundary.current_closed_volume == before - 0.2
     cases.append("local_total_threshold_boundaries")
+
+    retained = VolumeState.create(10.0, 2.0)
+    at_floor = retained.evaluate_minimum_retained_volume(-1.0, 0.90)
+    assert at_floor.rejection_reason is None
+    assert np.isclose(at_floor.retained_volume_ratio, 0.90)
+    below_floor = retained.evaluate_minimum_retained_volume(-1.0 - 1e-10, 0.90)
+    assert below_floor.rejection_reason == "minimum_retained_volume"
+    assert retained.evaluate_minimum_retained_volume(5.0, 0.90).rejection_reason is None
+    negative_orientation = VolumeState.create(-10.0, 2.0)
+    assert negative_orientation.evaluate_minimum_retained_volume(1.0, 0.90).rejection_reason is None
+    assert (
+        negative_orientation.evaluate_minimum_retained_volume(1.0 + 1e-10, 0.90).rejection_reason
+        == "minimum_retained_volume"
+    )
+    cases.append("one_sided_minimum_retained_volume")
 
     try:
         VolumeState.create(8e-12, 2.0)

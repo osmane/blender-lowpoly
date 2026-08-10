@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from core.mesh_validation import topology_preflight
-from core.topology import CollapsePlan
+from core.topology import CollapseDelta
 
 
 VOLUME_EPSILON_SCALE = 1e-12
@@ -68,12 +68,11 @@ def patch_volume_delta(
 def collapse_volume_delta(
     verts: np.ndarray,
     original_tris: np.ndarray,
-    plan: CollapsePlan,
+    plan: CollapseDelta,
 ) -> float:
     old_faces = tuple(sorted(plan.removed_faces + plan.rewired_faces))
-    new_faces = tuple(sorted(plan.rewired_faces))
     old_patch = np.asarray(original_tris, dtype=np.int32)[list(old_faces)]
-    new_patch = plan.tris[list(new_faces)]
+    new_patch = plan.rewired_tris
     return patch_volume_delta(verts, old_patch, new_patch)
 
 
@@ -84,6 +83,14 @@ class VolumeEvaluation:
     candidate_closed_volume: float
     local_drift: float
     total_drift: float
+
+
+@dataclass(frozen=True)
+class RetainedVolumeEvaluation:
+    rejection_reason: str | None
+    delta_volume: float
+    candidate_closed_volume: float
+    retained_volume_ratio: float
 
 
 @dataclass
@@ -122,6 +129,10 @@ class VolumeState:
     def total_drift(self) -> float:
         return abs(self.current_closed_volume - self.initial_closed_volume) / self.denominator
 
+    @property
+    def retained_volume_ratio(self) -> float:
+        return abs(self.current_closed_volume) / self.denominator
+
     def evaluate(
         self,
         delta_volume: float,
@@ -145,6 +156,29 @@ class VolumeState:
         elif total_drift > total_limit + THRESHOLD_TOLERANCE:
             reason = "total_volume_drift"
         return VolumeEvaluation(reason, delta_volume, candidate, local_drift, total_drift)
+
+    def evaluate_minimum_retained_volume(
+        self,
+        delta_volume: float,
+        minimum_retained_volume_ratio: float,
+    ) -> RetainedVolumeEvaluation:
+        """Apply a one-sided floor to the candidate's absolute closed volume."""
+
+        delta_volume = float(delta_volume)
+        minimum_ratio = float(minimum_retained_volume_ratio)
+        if not np.isfinite(delta_volume) or not np.isfinite(minimum_ratio):
+            raise ValueError("retained volume inputs must be finite")
+        if not 0.0 <= minimum_ratio <= 1.0:
+            raise ValueError("minimum_retained_volume_ratio must satisfy 0 <= value <= 1")
+
+        candidate = self.current_closed_volume + delta_volume
+        retained_ratio = abs(candidate) / self.denominator
+        reason = (
+            "minimum_retained_volume"
+            if retained_ratio < minimum_ratio - THRESHOLD_TOLERANCE
+            else None
+        )
+        return RetainedVolumeEvaluation(reason, delta_volume, candidate, retained_ratio)
 
     def accept(self, delta_volume: float) -> None:
         delta_volume = float(delta_volume)

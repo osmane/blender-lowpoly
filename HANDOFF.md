@@ -10,18 +10,56 @@
 
 | Alan | Durum |
 |---|---|
-| Proje | **Faz 0 tamamlandı; Faz 1 Dilim 1–6 tamamlandı** |
-| Uygulama kodu | **Preflight/transaction, topoloji, QEM/lazy heap, hacim/geometri kapıları, Blender BVH ve ana simplifier var; Blender operatörü/UI henüz yok** |
-| Otomatik test | **Faz 0, full baseline validator ve Faz 1 Dilim 1–6 testleri geçti** |
+| Proje | **Faz 0 ve Faz 1 Dilim 1–6 tamamlandı; Dilim 7 ve v0.2 hacim-sınırı modu uygulandı, foreground manuel kabul bekliyor** |
+| Uygulama kodu | **Çekirdek, Blender BVH, iki optimizasyon hedefi, installable ZIP, operatör, N-panel ve sonuç raporu var** |
+| Otomatik test | **Faz 0, full baseline validator ve Dilim 1–7 background/install testleri geçti** |
 | Benchmark sonucu | **Faz 0B full Blender Decimate baseline var** |
-| Git deposu/geçmişi | **Var; Dilim 5 commit `f56ffdd`, Dilim 6 çalışma ağacında** |
+| Git deposu/geçmişi | **Var; Dilim 6 commit `fde0ddd`, Dilim 7 çalışma ağacında** |
 | Blender ortamı | **Doğrulandı** |
 | Mimari kararlar | Aşağıdaki v0.1 kararları kabul edildi |
+
+### 1.1 100k yerel-collapse performans refaktörü
+
+- `CollapsePlan` içindeki tam `tris`/`t_alive` aday kopyaları kaldırıldı;
+  `CollapseDelta` yalnız silinen ve yeniden bağlanan yerel yüzleri taşıyor.
+- Kabul edilen collapse, canlı triangle dizisini, maskeyi, face-key index'ini
+  ve adjacency yapılarını yerinde/artımlı güncelliyor.
+- Heap one-ring yenilemesi artık bütün edge/version haritalarını taramıyor;
+  collapse öncesi ve sonrası yerel incident edge kümelerini kullanıyor.
+- Gerçek `closed_cube_100000_triangles.obj` ölçümünde ilk
+  `simulate + apply`, yaklaşık `4.27 s` seviyesinden `0.00035 s` seviyesine
+  düştü; ana triangle/mask dizilerinin kimliği korundu.
+- Aynı dosyada `%99` tam operatör koşusu `25.32 s` içinde 100000 -> 99000
+  üçgene ulaştı. Varsayılan `%50` koşusu 300 saniyelik ölçüm sınırında henüz
+  bitmedi; kalan performans işi çok sayıdaki kalite reddi ve yerel kapı/heap
+  maliyetlerinin ayrıca profillenmesidir. Bu sonuç `%50` kabulü değildir.
 
 **Doğrulandı:** `spike/` altındaki Faz 0A kodu Blender 5.0.1 background
 oturumunda çalıştı; foreground UI operatörü tek Undo ile geometriyi ve shared
 mesh-data bağlantısını geri yükledi. Sonuçlar `results/phase0a/` altındadır.
 Bunlar ürün özelliği veya benchmark sonucu değildir.
+
+### 1.2 v0.2 hacim sınırı modu ve keskin-kenar normal düzeltmesi
+
+- `Optimization Goal > Volume Limit`, üçgen hedefini yok sayar ve uygun aday
+  kalmayana kadar sadeleştirmeyi sürdürür.
+- `Minimum Retained Volume` tek yönlü bir alt sınırdır; varsayılan `%90` değeri
+  aday kapalı hacminin başlangıç mutlak hacminin `%90` altına inmesini reddeder.
+  Hacim artışı bu kapı tarafından reddedilmez.
+- Hacim modunda yalnız manifold topolojiyi koruyan yapısal kapılar, dejenere yüz
+  kontrolü ve minimum hacim tabanı çalışır. Normal flip, üçgen açısı, yüzey
+  mesafesi ve normal sapması bu modda bilinçli olarak uygulanmaz; arayüz bunu
+  açık bir uyarıyla belirtir.
+- Keskin kenar/köşelerde BVH'nin eşit uzaklıktaki komşu yüzlerden rastgele bir
+  normal seçmesi düzeltilmiştir: sayısal olarak eşit uzaklıktaki referans
+  yüzlerden aday normale en uygun olanı kullanılır.
+- Gerçek `closed_cube_108_triangles.obj`, varsayılan `%90` hacim sınırı ve
+  varsayılan kalite ayarlarıyla `108 -> 12` üçgene indi; son korunan hacim
+  `%100`, stop reason `volume_limit_reached` oldu.
+- v0.2 paketi `dist/low-poly-mesh-optimizer-0.2.0.zip` olarak üretildi, temiz
+  install/enable/disable testi geçti ve Blender 5.0 kullanıcı eklenti klasörüne
+  kalıcı olarak kurulup etkinleştirildi. Yeni Blender sürecindeki kurulu-paket
+  kabul koşusu da aynı `108 -> 12`, `%100` hacim sonucunu verdi.
 
 ## 2. Hedef
 
@@ -58,6 +96,11 @@ Devam belgeleri:
   spike, metrikler ve Blender baseline protokolü.
 - [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md) —
   dikey uygulama dilimleri, arayüz ve kabul testleri.
+- [`docs/MANUAL-ACCEPTANCE.md`](docs/MANUAL-ACCEPTANCE.md) — ZIP kurulum ve
+  foreground tek-adımlı Undo kabulü.
+- [`docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md`](docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md)
+  — ölçülmüş `O(N^1.5)` darboğazı, bütün hızlandırma önerileri, uygulama
+  dilimleri ve performans kabul kapıları için kanonik devam belgesi.
 
 Statü terimleri:
 
@@ -160,6 +203,9 @@ Ayrıntılı formüller mimari belgededir.
 
 Temel panel:
 
+- `optimization_mode = TARGET_RATIO | VOLUME_LIMIT`
+- `minimum_retained_volume_ratio = 0.90` (`VOLUME_LIMIT` için)
+
 - `target_ratio = 0.50`
 - `max_total_volume_drift = 0.01`
 
@@ -183,6 +229,9 @@ Sonuç raporu en az şu alanları içerir:
 
 Kalite kapıları nedeniyle hedefe ulaşılamadığında durma nedeni
 `quality_budget_exhausted` olur.
+
+Hacim modunda en az bir aday minimum hacim tabanı nedeniyle reddedilmiş ve
+başka kabul edilebilir aday kalmamışsa durma nedeni `volume_limit_reached` olur.
 
 ## 9. Araştırma ve sonraki fazlar
 
@@ -211,8 +260,9 @@ Kalite kapıları nedeniyle hedefe ulaşılamadığında durma nedeni
 4. ~~Sonuçları kaydet ve açık örnekleme/default kararlarını dondur.~~
    **Tamamlandı.**
 5. [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md)
-   içindeki dikey dilimleri sırayla uygula. **Dilim 1–6 tamamlandı; sıradaki
-   Dilim 7 Blender operatörü, panel ve raporlama.**
+   içindeki dikey dilimleri sırayla uygula. **Dilim 1–7 kodu hazır; sıradaki
+   zorunlu kapı foreground panel/Undo kabulü, ardından Faz 1 baseline ve sonuç
+   artefaktlarıdır.**
 
 Bu sıra değiştirilecekse gerekçe ve yeni karar önce belgelerde güncellenmelidir.
 

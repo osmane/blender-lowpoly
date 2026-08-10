@@ -4,9 +4,15 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 
+OptimizationMode = Literal["TARGET_RATIO", "VOLUME_LIMIT"]
+StopReason = Literal["target_reached", "volume_limit_reached", "quality_budget_exhausted"]
+
+
 @dataclass(frozen=True)
 class SimplifyOptions:
+    optimization_mode: OptimizationMode = "TARGET_RATIO"
     target_ratio: float = 0.50
+    minimum_retained_volume_ratio: float = 0.90
     max_local_volume_drift: float = 0.005
     max_total_volume_drift: float = 0.01
     max_surface_distance_ratio: float = 0.01
@@ -14,8 +20,12 @@ class SimplifyOptions:
     min_triangle_angle_deg: float = 5.0
 
     def __post_init__(self) -> None:
+        if self.optimization_mode not in ("TARGET_RATIO", "VOLUME_LIMIT"):
+            raise ValueError("optimization_mode must be TARGET_RATIO or VOLUME_LIMIT")
         if not 0.0 < self.target_ratio <= 1.0:
             raise ValueError("target_ratio must satisfy 0 < value <= 1")
+        if not 0.0 <= self.minimum_retained_volume_ratio <= 1.0:
+            raise ValueError("minimum_retained_volume_ratio must satisfy 0 <= value <= 1")
         for name in ("max_local_volume_drift", "max_total_volume_drift", "max_surface_distance_ratio"):
             value = getattr(self, name)
             if not 0.0 <= value <= 1.0:
@@ -30,22 +40,27 @@ class SimplifyOptions:
 class SimplifyReport:
     initial_triangles: int
     final_triangles: int
+    optimization_mode: OptimizationMode
     requested_ratio: float
+    minimum_retained_volume_ratio: float
     achieved_ratio: float
     accepted_collapses: int = 0
     rejected_by_reason: dict[str, int] = field(default_factory=dict)
     final_volume_drift: float = 0.0
-    stop_reason: Literal["target_reached", "quality_budget_exhausted"] = "target_reached"
+    final_retained_volume_ratio: float = 1.0
+    stop_reason: StopReason = "target_reached"
     warnings: list[str] = field(default_factory=list)
 
     @classmethod
-    def initial(cls, initial_triangles: int, requested_ratio: float) -> SimplifyReport:
+    def initial(cls, initial_triangles: int, options: SimplifyOptions) -> SimplifyReport:
         if initial_triangles <= 0:
             raise ValueError("initial_triangles must be positive")
         return cls(
             initial_triangles=initial_triangles,
             final_triangles=initial_triangles,
-            requested_ratio=requested_ratio,
+            optimization_mode=options.optimization_mode,
+            requested_ratio=options.target_ratio,
+            minimum_retained_volume_ratio=options.minimum_retained_volume_ratio,
             achieved_ratio=1.0,
         )
 
@@ -59,11 +74,13 @@ class SimplifyReport:
         self,
         final_triangles: int,
         final_volume_drift: float,
-        stop_reason: Literal["target_reached", "quality_budget_exhausted"],
+        final_retained_volume_ratio: float,
+        stop_reason: StopReason,
     ) -> None:
         self.final_triangles = int(final_triangles)
         self.achieved_ratio = self.final_triangles / self.initial_triangles
         self.final_volume_drift = float(final_volume_drift)
+        self.final_retained_volume_ratio = float(final_retained_volume_ratio)
         self.stop_reason = stop_reason
 
 

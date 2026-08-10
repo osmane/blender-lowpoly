@@ -10,3 +10,6 @@ class ReferenceSurface(Protocol):
         """Return nearest distances and oriented geometric normals for (N, 3) points."""
 
         ...
+
+    # Blender's adapter may additionally provide nearest_matching_normals().
+    # The core detects it dynamically so simple/reference test doubles remain valid.

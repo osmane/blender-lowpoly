@@ -115,6 +115,44 @@ def main() -> None:
     assert same_tris.tobytes() == original_tris.tobytes()
     cases.append("ratio_one_no_op")
 
+    volume_mode = SimplifyOptions(
+        optimization_mode="VOLUME_LIMIT",
+        target_ratio=1.0,
+        minimum_retained_volume_ratio=0.0,
+        max_local_volume_drift=0.0,
+        max_total_volume_drift=0.0,
+        max_surface_distance_ratio=0.0,
+        max_normal_deviation_deg=0.0,
+        min_triangle_angle_deg=60.0,
+    )
+    bypassed_reference = PermissiveReference()
+    _verts, volume_tris, _result, volume_report, _state = _run(
+        volume_mode,
+        bypassed_reference,
+    )
+    assert volume_report.accepted_collapses > 0
+    assert volume_report.final_triangles < len(volume_tris)
+    assert volume_report.rejected_by_reason.get("local_volume_drift", 0) == 0
+    assert volume_report.rejected_by_reason.get("total_volume_drift", 0) == 0
+    assert bypassed_reference.query_count == 0
+    cases.append("volume_mode_uses_only_topology_and_volume_floor")
+
+    strict_floor = SimplifyOptions(
+        optimization_mode="VOLUME_LIMIT",
+        target_ratio=1.0,
+        minimum_retained_volume_ratio=0.99,
+        max_surface_distance_ratio=1.0,
+        max_normal_deviation_deg=180.0,
+        min_triangle_angle_deg=0.001,
+    )
+    _verts, floor_tris, _result, floor_report, floor_state = _run(strict_floor)
+    assert floor_report.stop_reason == "volume_limit_reached"
+    assert floor_report.final_triangles == len(floor_tris)
+    assert floor_report.rejected_by_reason.get("minimum_retained_volume", 0) > 0
+    assert floor_report.final_retained_volume_ratio >= strict_floor.minimum_retained_volume_ratio
+    assert floor_state.current_closed_volume == floor_state.initial_closed_volume
+    cases.append("volume_floor_blocks_below_minimum")
+
     print(json.dumps({"status": "passed", "tests": len(cases), "cases": cases}, indent=2))
 
 

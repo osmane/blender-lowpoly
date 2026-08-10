@@ -1,6 +1,6 @@
 # Faz 1 — v0.1 Uygulama Planı
 
-> Statü: **Faz 0 tamamlandı; Dilim 1–6 tamamlandı, sıradaki Dilim 7**
+> Statü: **Faz 0 ve Dilim 1–6 tamamlandı; Dilim 7 uygulandı, foreground manuel kabul bekliyor**
 >
 > Önkoşul: `PHASE0-VALIDATION-PLAN.md` içindeki Faz 0A ve Faz 0B bitiş
 > kapıları tamamlanmış, açık eşik/default kararları sonuçlarla dondurulmuş
@@ -32,7 +32,13 @@ Gezinme: [`HANDOFF.md`](../HANDOFF.md) · [`Mimari`](ARCHITECTURE.md) ·
   durumu güncellemesi, compact çıktı ve `SimplifyReport` hedef/kalite durma
   ayrımı `5` çekirdek vakası ile `1` gerçek Blender BVH entegrasyon vakasında
   geçti.
-- Sıradaki çalışma **Dilim 7 — Blender operatörü, panel ve raporlama**.
+- **Dilim 7 uygulandı:** Blender kayıt/etkinleştirme, N-panel, temel/gelişmiş
+  ayarlar, tek-commit operatörü, kalite-durması uyarısı ve panel/console raporu
+  hazır. `6` background operatör vakası ve izole dizinde gerçek ZIP
+  install/enable vakası geçti.
+- **Kalan kabul kapısı:**
+  [`MANUAL-ACCEPTANCE.md`](MANUAL-ACCEPTANCE.md) içindeki foreground UI + tek
+  Undo harness'ını çalıştır.
 
 Gerçek test komutları:
 
@@ -68,7 +74,14 @@ Gerçek test komutları:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
   --python .\tests\test_blender_simplify.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_addon_operator.py
 ```
+
+Kurulum paketi ve foreground Undo kabulü için
+[`MANUAL-ACCEPTANCE.md`](MANUAL-ACCEPTANCE.md) kullanılır.
 
 ## 1. v0.1 ürün sözleşmesi
 
@@ -259,6 +272,9 @@ Uygulanacak davranış:
 
 - Yönlü heap'ten ucuz aday seçimi.
 - Kapıların mimari belgede tanımlanan sırada kısa devre çalışması.
+- Her aday için tam mesh kopyası yerine yalnız değişen yüzleri taşıyan yerel
+  `CollapseDelta`; kabulde triangle maskesi, adjacency ve edge index'inin
+  artımlı güncellenmesi.
 - Kabul sonrası topoloji, volume state, quadric ve one-ring heap güncellemesi.
 - `target_reached` ve `quality_budget_exhausted` ayrımı.
 - Compact sonuç ve `SimplifyReport` üretimi.
@@ -269,6 +285,8 @@ Bitti sayılma şartı:
 - Aynı seed'siz deterministik girdide byte seviyesinde eşdeğer triangle indeks
   sonucu elde edilir.
 - Hiçbir ret current volume veya topolojiyi değiştirmez.
+- Collapse başına `tris`/`t_alive` tam kopyası veya global edge-map taraması
+  yapılmaz.
 
 ### Dilim 7 — Blender operatörü, panel ve raporlama
 
