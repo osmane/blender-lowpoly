@@ -5,8 +5,20 @@ from collections.abc import Iterable
 
 import numpy as np
 
-from core.quadric import directional_endpoint_cost
+from core.contracts import SimplifyOptions, SimplifyReport
+from core.gates import (
+    collapse_normal_flip_reason,
+    collapse_triangle_quality_reason,
+    evaluate_collapse_surface,
+)
+from core.quadric import (
+    compute_initial_quadrics,
+    directional_endpoint_cost,
+    merge_vertex_quadrics,
+)
+from core.reference import ReferenceSurface
 from core.topology import Topology
+from core.volume import VolumeState, bbox_diagonal, collapse_volume_delta
 
 
 HeapRecord = tuple[float, int, int, int]
@@ -119,3 +131,94 @@ def collapse_affected_vertices(topo: Topology, source: int, target: int) -> set[
     affected.update(topo.v_neighbors.get(source, set()))
     affected.update(topo.v_neighbors.get(target, set()))
     return affected
+
+
+def compact_mesh(topo: Topology) -> tuple[np.ndarray, np.ndarray]:
+    live_tris = topo.compact_tris()
+    used_vertices = np.unique(live_tris.ravel())
+    remap = np.full(len(topo.verts), -1, dtype=np.int32)
+    remap[used_vertices] = np.arange(len(used_vertices), dtype=np.int32)
+    return topo.verts[used_vertices].copy(), remap[live_tris]
+
+
+def simplify(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    locked: np.ndarray | None,
+    reference: ReferenceSurface,
+    volume_state: VolumeState,
+    options: SimplifyOptions,
+) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
+    topo = Topology(verts, tris)
+    topo.validate_invariants()
+    quadrics = compute_initial_quadrics(topo.verts, topo.tris)
+    queue = DirectionalCandidateHeap.build(topo, quadrics, locked)
+    report = SimplifyReport.initial(topo.alive_triangle_count, options.target_ratio)
+    target_triangles = int(topo.alive_triangle_count * options.target_ratio)
+    initial_bbox_diagonal = bbox_diagonal(topo.verts)
+
+    while topo.alive_triangle_count > target_triangles:
+        record = queue.pop_valid(topo)
+        if record is None:
+            break
+        _cost, source, target, _version = record
+
+        topology_reason = topo.link_condition_reason(source, target)
+        if topology_reason is not None:
+            report.reject(topology_reason)
+            continue
+        plan, topology_reason = topo.simulate(source, target)
+        if plan is None:
+            report.reject(topology_reason or "topology_postcondition")
+            continue
+
+        reason = collapse_normal_flip_reason(topo.verts, topo.tris, plan)
+        if reason is not None:
+            report.reject(reason)
+            continue
+        reason = collapse_triangle_quality_reason(
+            topo.verts,
+            plan,
+            options.min_triangle_angle_deg,
+        )
+        if reason is not None:
+            report.reject(reason)
+            continue
+
+        delta_volume = collapse_volume_delta(topo.verts, topo.tris, plan)
+        volume_evaluation = volume_state.evaluate(
+            delta_volume,
+            options.max_local_volume_drift,
+            options.max_total_volume_drift,
+        )
+        if volume_evaluation.rejection_reason is not None:
+            report.reject(volume_evaluation.rejection_reason)
+            continue
+
+        surface_evaluation = evaluate_collapse_surface(
+            topo.verts,
+            plan,
+            reference,
+            initial_bbox_diagonal,
+            options.max_surface_distance_ratio,
+            options.max_normal_deviation_deg,
+        )
+        if surface_evaluation.rejection_reason is not None:
+            report.reject(surface_evaluation.rejection_reason)
+            continue
+
+        affected = collapse_affected_vertices(topo, source, target)
+        topo.apply(plan)
+        volume_state.accept(delta_volume)
+        merge_vertex_quadrics(quadrics, source, target)
+        affected.update(topo.v_neighbors[target])
+        queue.refresh_one_ring(topo, quadrics, affected)
+        report.accept()
+
+    stop_reason = (
+        "target_reached"
+        if topo.alive_triangle_count <= target_triangles
+        else "quality_budget_exhausted"
+    )
+    report.finish(topo.alive_triangle_count, volume_state.total_drift, stop_reason)
+    return compact_mesh(topo), report

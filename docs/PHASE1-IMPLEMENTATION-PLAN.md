@@ -1,6 +1,6 @@
 # Faz 1 — v0.1 Uygulama Planı
 
-> Statü: **Faz 0 tamamlandı; Dilim 1–5 tamamlandı, sıradaki Dilim 6**
+> Statü: **Faz 0 tamamlandı; Dilim 1–6 tamamlandı, sıradaki Dilim 7**
 >
 > Önkoşul: `PHASE0-VALIDATION-PLAN.md` içindeki Faz 0A ve Faz 0B bitiş
 > kapıları tamamlanmış, açık eşik/default kararları sonuçlarla dondurulmuş
@@ -28,7 +28,11 @@ Gezinme: [`HANDOFF.md`](../HANDOFF.md) · [`Mimari`](ARCHITECTURE.md) ·
   geometrik normal sapması, adaptif barycentric grid ve değişmeyen Blender BVH
   referansı `5` çekirdek sınır vakası ile `7` Blender BVH/adversarial vakasında
   geçti.
-- Sıradaki çalışma **Dilim 6 — Ana simplifier ve durma davranışı**.
+- **Dilim 6 tamamlandı:** kapı sıralı ana döngü, kabul sonrası atomik çalışma
+  durumu güncellemesi, compact çıktı ve `SimplifyReport` hedef/kalite durma
+  ayrımı `5` çekirdek vakası ile `1` gerçek Blender BVH entegrasyon vakasında
+  geçti.
+- Sıradaki çalışma **Dilim 7 — Blender operatörü, panel ve raporlama**.
 
 Gerçek test komutları:
 
@@ -56,6 +60,14 @@ Gerçek test komutları:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python-exit-code 1 `
   --python .\tests\test_blender_geometry.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_core_simplify.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python-exit-code 1 `
+  --python .\tests\test_blender_simplify.py
 ```
 
 ## 1. v0.1 ürün sözleşmesi

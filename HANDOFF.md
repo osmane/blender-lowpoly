@@ -10,11 +10,11 @@
 
 | Alan | Durum |
 |---|---|
-| Proje | **Faz 0 tamamlandı; Faz 1 Dilim 1–5 tamamlandı** |
-| Uygulama kodu | **Preflight/transaction, topoloji, yönlü QEM/lazy heap, hacim ve geometrik kalite kapıları ile Blender BVH referansı var; ana simplifier/UI henüz yok** |
-| Otomatik test | **Faz 0, full baseline validator ve Faz 1 Dilim 1–5 testleri geçti** |
+| Proje | **Faz 0 tamamlandı; Faz 1 Dilim 1–6 tamamlandı** |
+| Uygulama kodu | **Preflight/transaction, topoloji, QEM/lazy heap, hacim/geometri kapıları, Blender BVH ve ana simplifier var; Blender operatörü/UI henüz yok** |
+| Otomatik test | **Faz 0, full baseline validator ve Faz 1 Dilim 1–6 testleri geçti** |
 | Benchmark sonucu | **Faz 0B full Blender Decimate baseline var** |
-| Git deposu/geçmişi | **Var; Dilim 4 commit `7e6e668`, Dilim 5 çalışma ağacında** |
+| Git deposu/geçmişi | **Var; Dilim 5 commit `f56ffdd`, Dilim 6 çalışma ağacında** |
 | Blender ortamı | **Doğrulandı** |
 | Mimari kararlar | Aşağıdaki v0.1 kararları kabul edildi |
 
@@ -211,8 +211,8 @@ Kalite kapıları nedeniyle hedefe ulaşılamadığında durma nedeni
 4. ~~Sonuçları kaydet ve açık örnekleme/default kararlarını dondur.~~
    **Tamamlandı.**
 5. [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md)
-   içindeki dikey dilimleri sırayla uygula. **Dilim 1–5 tamamlandı; sıradaki
-   Dilim 6 ana simplifier ve durma davranışı.**
+   içindeki dikey dilimleri sırayla uygula. **Dilim 1–6 tamamlandı; sıradaki
+   Dilim 7 Blender operatörü, panel ve raporlama.**
 
 Bu sıra değiştirilecekse gerekçe ve yeni karar önce belgelerde güncellenmelidir.
 

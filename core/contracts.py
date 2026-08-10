@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,47 @@ class SimplifyOptions:
             raise ValueError("max_normal_deviation_deg must satisfy 0 <= value <= 180")
         if not 0.0 < self.min_triangle_angle_deg <= 60.0:
             raise ValueError("min_triangle_angle_deg must satisfy 0 < value <= 60")
+
+
+@dataclass
+class SimplifyReport:
+    initial_triangles: int
+    final_triangles: int
+    requested_ratio: float
+    achieved_ratio: float
+    accepted_collapses: int = 0
+    rejected_by_reason: dict[str, int] = field(default_factory=dict)
+    final_volume_drift: float = 0.0
+    stop_reason: Literal["target_reached", "quality_budget_exhausted"] = "target_reached"
+    warnings: list[str] = field(default_factory=list)
+
+    @classmethod
+    def initial(cls, initial_triangles: int, requested_ratio: float) -> SimplifyReport:
+        if initial_triangles <= 0:
+            raise ValueError("initial_triangles must be positive")
+        return cls(
+            initial_triangles=initial_triangles,
+            final_triangles=initial_triangles,
+            requested_ratio=requested_ratio,
+            achieved_ratio=1.0,
+        )
+
+    def reject(self, reason: str) -> None:
+        self.rejected_by_reason[reason] = self.rejected_by_reason.get(reason, 0) + 1
+
+    def accept(self) -> None:
+        self.accepted_collapses += 1
+
+    def finish(
+        self,
+        final_triangles: int,
+        final_volume_drift: float,
+        stop_reason: Literal["target_reached", "quality_budget_exhausted"],
+    ) -> None:
+        self.final_triangles = int(final_triangles)
+        self.achieved_ratio = self.final_triangles / self.initial_triangles
+        self.final_volume_drift = float(final_volume_drift)
+        self.stop_reason = stop_reason
 
 
 @dataclass(frozen=True)
