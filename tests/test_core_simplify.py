@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from dataclasses import replace
@@ -67,6 +68,17 @@ def _run(options: SimplifyOptions, reference=None, mesh=icosahedron):
     return verts, tris, result, report, state, reference
 
 
+def _mesh_fingerprint(mesh: tuple[np.ndarray, np.ndarray]) -> str:
+    verts = np.ascontiguousarray(mesh[0], dtype=np.float64)
+    tris = np.ascontiguousarray(mesh[1], dtype=np.int32)
+    digest = hashlib.sha256()
+    digest.update(str((verts.shape, verts.dtype.str)).encode("ascii"))
+    digest.update(verts.tobytes())
+    digest.update(str((tris.shape, tris.dtype.str)).encode("ascii"))
+    digest.update(tris.tobytes())
+    return digest.hexdigest()
+
+
 def _simple_planner(topo: Topology, state: VolumeState):
     def planner(vertex_id: int, _record: bool):
         plan, reason = topo.simulate_vertex_removal(vertex_id)
@@ -103,6 +115,9 @@ def main() -> None:
     assert topology_preflight(result_tris) is None
     assert len(result_verts) == len(np.unique(result_tris))
     assert np.isclose(signed_volume(result_verts, result_tris, state.volume_origin), state.current_closed_volume)
+    assert _mesh_fingerprint((result_verts, result_tris)) == (
+        "d11a7057ac14e48ef3d196aa2c8c1d76ea914e0dab2461e010e06bd44b6542e6"
+    )
     cases.append("target_mode_uses_vertex_removal_and_compacts_result")
 
     first = _run(_options())
@@ -232,6 +247,9 @@ def main() -> None:
         signed_volume(*salvage_mesh, salvage_state.volume_origin),
         salvage_state.current_closed_volume,
     )
+    assert _mesh_fingerprint(salvage_mesh) == (
+        "87b82db0bd70160c38c6dc509b331292d5ee4ed5589aafe8c9f445196b3cd38d"
+    )
     cases.append("failed_pass_salvages_longest_guarded_prefix_with_one_direct_replay")
 
     # A replay plan mismatch must skip nothing and restore the byte-equivalent checkpoint.
@@ -244,15 +262,17 @@ def main() -> None:
             super().restore(snapshot)
             self.restored_for_replay = True
 
-        def vertex_removal_plans(self, *args, **kwargs):
-            plans, reason, attempts = super().vertex_removal_plans(*args, **kwargs)
-            if self.restored_for_replay and plans:
-                altered = replace(
-                    plans[0],
-                    triangulation_key=plans[0].triangulation_key + ((-1, -1, -1),),
-                )
-                plans = (altered,) + plans[1:]
-            return plans, reason, attempts
+        def iter_vertex_removal_plans(self, *args, **kwargs):
+            for index, plan in enumerate(
+                super().iter_vertex_removal_plans(*args, **kwargs)
+            ):
+                if self.restored_for_replay and index == 0:
+                    yield replace(
+                        plan,
+                        triangulation_key=plan.triangulation_key + ((-1, -1, -1),),
+                    )
+                else:
+                    yield plan
 
     simplify_module.Topology = MismatchAfterRestoreTopology
     try:

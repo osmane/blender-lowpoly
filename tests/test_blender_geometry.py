@@ -41,6 +41,17 @@ def main() -> None:
 
     cube_verts, cube_tris = triangulated_cube()
     cube_reference = BlenderBVHReference.from_mesh(cube_verts, cube_tris)
+    repeated_points = np.asarray(
+        (cube_verts[0], cube_verts[1], cube_verts[0]),
+        dtype=np.float64,
+    )
+    first_distances, first_normals = cube_reference.nearest(repeated_points)
+    cache_size = len(cube_reference._nearest_cache)
+    second_distances, second_normals = cube_reference.nearest(repeated_points)
+    assert cache_size == 2 and len(cube_reference._nearest_cache) == cache_size
+    assert np.array_equal(first_distances, second_distances)
+    assert np.array_equal(first_normals, second_normals)
+    cases.append("exact_nearest_query_cache_preserves_results")
     cube_diagonal = bbox_diagonal(cube_verts)
     for tri in cube_tris:
         sharp_edge_result = evaluate_surface_patch(

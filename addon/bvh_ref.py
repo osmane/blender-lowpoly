@@ -6,8 +6,14 @@ from mathutils.bvhtree import BVHTree
 
 
 class BlenderBVHReference:
+    _NEAREST_CACHE_MAX_ENTRIES = 262_144
+
     def __init__(self, bvh: BVHTree):
         self._bvh = bvh
+        self._nearest_cache: dict[
+            tuple[float, float, float],
+            tuple[float, tuple[float, float, float]],
+        ] = {}
 
     @classmethod
     def from_mesh(cls, verts: np.ndarray, tris: np.ndarray) -> BlenderBVHReference:
@@ -27,11 +33,21 @@ class BlenderBVHReference:
         distances = np.empty(len(points), dtype=np.float64)
         normals = np.empty((len(points), 3), dtype=np.float64)
         for index, point in enumerate(points):
+            key = tuple(map(float, point))
+            cached = self._nearest_cache.get(key)
+            if cached is not None:
+                distances[index], normals[index] = cached
+                continue
             nearest, normal, _face_index, distance = self._bvh.find_nearest(Vector(point))
             if nearest is None or normal is None or distance is None:
                 raise ValueError("reference BVH nearest query returned no result")
-            distances[index] = float(distance)
-            normals[index] = normal
+            cached_distance = float(distance)
+            cached_normal = tuple(map(float, normal))
+            distances[index] = cached_distance
+            normals[index] = cached_normal
+            if len(self._nearest_cache) >= self._NEAREST_CACHE_MAX_ENTRIES:
+                self._nearest_cache.clear()
+            self._nearest_cache[key] = (cached_distance, cached_normal)
         return distances, normals
 
     def nearest_matching_normals(

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.topology import Topology
+from core.topology import Topology, VertexRemovalPlanDiagnostics
 from spike.phase0a_common import (
     euler_characteristic,
     icosahedron,
@@ -100,6 +100,25 @@ def main() -> None:
     assert sphere.snapshot().tris.tobytes() == original_snapshot.tris.tobytes()
     assert sphere.snapshot().creation_pass_id.tobytes() == original_snapshot.creation_pass_id.tobytes()
     cases.append("icosphere_canonical_plan_apply_and_byte_checkpoint_restore")
+
+    lazy = Topology(verts, tris)
+    diagnostics = VertexRemovalPlanDiagnostics()
+    first_lazy = next(lazy.iter_vertex_removal_plans(0, diagnostics=diagnostics))
+    eager_plans, eager_reason, eager_attempts = lazy.vertex_removal_plans(0)
+    assert diagnostics.attempts == 1
+    assert eager_reason is None and eager_attempts == 5
+    assert first_lazy.signature == eager_plans[0].signature
+    cases.append("lazy_triangulation_preserves_order_and_stops_after_first_plan")
+
+    class NoGlobalEdgeIteration(dict):
+        def __iter__(self):
+            raise AssertionError("vertex planning iterated the global edge map")
+
+    no_global_copy = Topology(verts, tris)
+    no_global_copy.edge_tris = NoGlobalEdgeIteration(no_global_copy.edge_tris)
+    no_copy_plan, no_copy_reason = no_global_copy.simulate_vertex_removal(0)
+    assert no_copy_reason is None and no_copy_plan is not None
+    cases.append("vertex_planning_does_not_scan_or_copy_global_edge_map")
 
     limited = Topology(verts, tris)
     plans, reason, attempts = limited.vertex_removal_plans(0, max_valence=4)

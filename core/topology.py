@@ -234,6 +234,12 @@ class TopologySnapshot:
     topology_version: int
 
 
+@dataclass
+class VertexRemovalPlanDiagnostics:
+    attempts: int = 0
+    rejection_reason: str | None = None
+
+
 class Topology:
     def __init__(self, verts: np.ndarray, tris: np.ndarray):
         self.verts = np.asarray(verts, dtype=np.float64).copy()
@@ -563,39 +569,50 @@ class Topology:
                 return "topology_edge_incidence"
         return None
 
-    def vertex_removal_plans(
+    def iter_vertex_removal_plans(
         self,
         vertex_id: int,
         *,
         max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
         max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
-    ) -> tuple[tuple[VertexRemovalPlan, ...], str | None, int]:
+        diagnostics: VertexRemovalPlanDiagnostics | None = None,
+    ) -> Iterator[VertexRemovalPlan]:
         vertex_id = int(vertex_id)
+        diagnostics = diagnostics or VertexRemovalPlanDiagnostics()
+        diagnostics.attempts = 0
+        diagnostics.rejection_reason = None
         if max_valence < 3 or max_triangulations < 1:
             raise ValueError("vertex-removal budgets must be positive and max_valence >= 3")
         boundary_cycle, reason = self.ordered_one_ring(vertex_id)
         if boundary_cycle is None:
-            return (), reason or "cavity_invalid", 0
+            diagnostics.rejection_reason = reason or "cavity_invalid"
+            return
         if len(boundary_cycle) > max_valence:
-            return (), "cavity_valence_limit", 0
+            diagnostics.rejection_reason = "cavity_valence_limit"
+            return
         projected, projection_reason = _project_cycle(self.verts, boundary_cycle)
         if projected is None:
-            return (), projection_reason or "cavity_invalid", 0
+            diagnostics.rejection_reason = projection_reason or "cavity_invalid"
+            return
 
         removed_faces = tuple(sorted(self.v_tris[vertex_id]))
+        removed_face_set = set(removed_faces)
         old_tris = self.tris[list(removed_faces)].copy()
         old_tris.setflags(write=False)
         new_face_slots = removed_faces[: len(boundary_cycle) - 2]
-        before_edges = set(self.edge_tris)
-        plans = []
-        attempts = 0
+        old_patch_edges = {
+            edge
+            for face_index in removed_faces
+            for edge in _triangle_edges(self.tris[face_index])
+        }
+        yielded = False
         last_reason: str | None = None
         for triangulation in _bounded_triangulations(
             self.verts,
             boundary_cycle,
             max_triangulations,
         ):
-            attempts += 1
+            diagnostics.attempts += 1
             new_tris = np.asarray(triangulation, dtype=np.int32).reshape((-1, 3))
             patch_reason = self._removal_patch_reason(
                 vertex_id,
@@ -607,18 +624,17 @@ class Topology:
                 last_reason = patch_reason
                 continue
 
+            new_edge_set = {
+                edge for tri in new_tris for edge in _triangle_edges(tri)
+            }
             removed_edge_set = {
                 edge
-                for face_index in removed_faces
-                for edge in _triangle_edges(self.tris[face_index])
-                if not (self.edge_tris.get(edge, set()) - set(removed_faces))
-                and edge not in {candidate for tri in new_tris for candidate in _triangle_edges(tri)}
+                for edge in old_patch_edges
+                if not (self.edge_tris.get(edge, set()) - removed_face_set)
+                and edge not in new_edge_set
             }
             added_edge_set = {
-                edge
-                for tri in new_tris
-                for edge in _triangle_edges(tri)
-                if edge not in before_edges
+                edge for edge in new_edge_set if edge not in self.edge_tris
             }
             adjacency_changed = {
                 endpoint
@@ -630,26 +646,45 @@ class Topology:
             for changed_vertex in tuple(adjacency_changed):
                 refresh_vertices.update(self.v_neighbors.get(changed_vertex, ()))
             new_tris.setflags(write=False)
-            plans.append(
-                VertexRemovalPlan(
-                    vertex_id=vertex_id,
-                    boundary_cycle=boundary_cycle,
-                    removed_faces=removed_faces,
-                    old_tris=old_tris,
-                    new_face_slots=new_face_slots,
-                    new_tris=new_tris,
-                    removed_edges=tuple(sorted(removed_edge_set)),
-                    added_edges=tuple(sorted(added_edge_set)),
-                    adjacency_changed_vertices=tuple(sorted(adjacency_changed)),
-                    candidate_refresh_vertices=tuple(sorted(refresh_vertices)),
-                    triangulation_key=tuple(tuple(map(int, tri)) for tri in new_tris),
-                )
+            yielded = True
+            diagnostics.rejection_reason = None
+            yield VertexRemovalPlan(
+                vertex_id=vertex_id,
+                boundary_cycle=boundary_cycle,
+                removed_faces=removed_faces,
+                old_tris=old_tris,
+                new_face_slots=new_face_slots,
+                new_tris=new_tris,
+                removed_edges=tuple(sorted(removed_edge_set)),
+                added_edges=tuple(sorted(added_edge_set)),
+                adjacency_changed_vertices=tuple(sorted(adjacency_changed)),
+                candidate_refresh_vertices=tuple(sorted(refresh_vertices)),
+                triangulation_key=tuple(tuple(map(int, tri)) for tri in new_tris),
             )
-        if plans:
-            return tuple(plans), None, attempts
-        if attempts >= max_triangulations:
-            return (), "triangulation_exhausted", attempts
-        return (), last_reason or "triangulation_exhausted", attempts
+        if not yielded:
+            diagnostics.rejection_reason = (
+                "triangulation_exhausted"
+                if diagnostics.attempts >= max_triangulations
+                else last_reason or "triangulation_exhausted"
+            )
+
+    def vertex_removal_plans(
+        self,
+        vertex_id: int,
+        *,
+        max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
+        max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
+    ) -> tuple[tuple[VertexRemovalPlan, ...], str | None, int]:
+        diagnostics = VertexRemovalPlanDiagnostics()
+        plans = tuple(
+            self.iter_vertex_removal_plans(
+                vertex_id,
+                max_valence=max_valence,
+                max_triangulations=max_triangulations,
+                diagnostics=diagnostics,
+            )
+        )
+        return plans, diagnostics.rejection_reason, diagnostics.attempts
 
     def simulate_vertex_removal(
         self,
@@ -659,14 +694,18 @@ class Topology:
         max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
         max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
     ) -> tuple[VertexRemovalPlan | None, str | None]:
-        plans, reason, _attempts = self.vertex_removal_plans(
-            vertex_id,
-            max_valence=max_valence,
-            max_triangulations=max_triangulations,
-        )
-        if not 0 <= alternative_index < len(plans):
-            return None, reason or "triangulation_exhausted"
-        return plans[alternative_index], None
+        diagnostics = VertexRemovalPlanDiagnostics()
+        for index, plan in enumerate(
+            self.iter_vertex_removal_plans(
+                vertex_id,
+                max_valence=max_valence,
+                max_triangulations=max_triangulations,
+                diagnostics=diagnostics,
+            )
+        ):
+            if index == alternative_index:
+                return plan, None
+        return None, diagnostics.rejection_reason or "triangulation_exhausted"
 
     def apply_vertex_removal(self, plan: VertexRemovalPlan, current_pass_id: int) -> None:
         vertex_id = int(plan.vertex_id)

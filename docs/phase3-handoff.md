@@ -881,9 +881,9 @@ değişmedi.
 2026-08-11 tarihinde aşağıdaki sonuçlar alındı:
 
 * Python çekirdek paketinde topology, volume, gates, legacy-regression ve Phase 3
-  simplify scriptleri toplam 39 case ile geçti.
+  simplify scriptleri toplam 41 case ile geçti.
 * Blender 5.0.1 background koşularında preflight/transaction 16 case, gerçek BVH
-  geometry 8 case, simplify 1 case ve operatör 11 case geçti.
+  geometry 9 case, simplify 1 case ve operatör 11 case geçti.
 * 0.3.0 ZIP için install/enable/disable testi geçti. Önceki kurulumdan kalan
   `core/surface.py`, Blender add-on remove + temiz yeniden kurulum sonrasında
   yok; kurulu Python dosya seti ZIP ile eşleşiyor.
@@ -913,10 +913,42 @@ python tests\test_core_simplify.py
   --background --factory-startup --python tests\test_addon_operator.py
 ```
 
-### 18.5 Ön performans ölçümü
+### 18.5 Performans sorununun kök nedeni ve korunan sözleşme
+
+50.000 triangle / 25.002 vertex / yaklaşık 75.000 edge olan humanoid girdisinde
+ilk candidate queue kurulurken her vertex planı `set(self.edge_tris)` ile global
+edge haritasının tamamını kopyalıyordu. Yalnız ilk queue kurulumu yaklaşık
+`25.002 × 75.000 = 1.875.150.000` edge-set insert işlemine çıkıyordu. Blender
+operatörü foreground ve senkron Python yürüttüğü için bu sırada pencerenin cevap
+vermemesi bir deadlock değil, tek çekirdeği dolduran bu quadratic hot path idi.
+
+2026-08-11 hızlandırma dilimi aşağıdaki sonucu-koruyan değişiklikleri uygular:
+
+* Global edge-set kopyası kaldırıldı. Removed/added edge farkı yalnız cavity'nin
+  eski ve yeni local edge kümeleri ile mevcut edge-map membership sorgularından
+  hesaplanıyor.
+* Deterministik ear-clipping sırası değişmeden triangulation planları lazy
+  üretiliyor. İlk bütün kapılardan geçen plan bulunduğunda sonraki alternatifler
+  artık üretilmiyor.
+* Versioned heap'ten çıkan güncel plan, vertex aynı pass'te oluşturulmuş bir
+  patch'e incident değilse yeniden BVH/topology hesabı yapılmadan kullanılıyor.
+  `current_pass_patch` kontrolü pop anında korunuyor; `apply_vertex_removal`
+  removed-face içeriğini ve local topology'yi tekrar doğruluyor. Recovery replay
+  yolu ise planı hâlâ baştan üretip canonical signature ile tam eşleştiriyor.
+* Blender nearest-BVH sonuçları exact `(x, y, z)` anahtarıyla, yaklaşık eşleme
+  yapmadan bounded cache'e alınıyor. Sharp-edge normal tie sorgusu candidate
+  normaline bağlı olduğu için cache kapsamına alınmadı.
+
+Baseline `HEAD` ile optimize edilmiş kodun target ve salvage core regresyon
+fixture'ları byte-level mesh SHA-256 kontrolünden geçiyor. Ayrıca benchmark'taki
+108 ve 972 triangle sonuçlarının full output fingerprint'leri baseline ile tam
+eşleşiyor. Candidate sırası, volume/surface/quality eşikleri, pass/recovery
+sözleşmesi veya final mesh sonucu hız uğruna değiştirilmedi.
+
+### 18.6 Önce/sonra performans ölçümü
 
 Blender 5.0.1, shape-off, local/global limit `%100`, bir warm-up ve bir ölçülen
-tekrar ile alınan correctness/performance smoke sonucu:
+tekrar ile alınan baseline sonucu:
 
 | Fixture | Input → final triangle | Core süre | Attempted/committed | Pass accepted/completed | Heap push/pop/stale | Max valence | Refresh degree scan | Recovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
@@ -924,13 +956,42 @@ tekrar ile alınan correctness/performance smoke sonucu:
 | `closed_cube_972_triangles.obj` | 972 → 4 | 37.191608 s | 484/484 | 16/17 | 3,503/3,503/3,019 | 9 | 50,355 | `not_needed` |
 
 İki noktalı ampirik core-time exponent `1.391` çıktı. Bu yalnız bir ölçülen tekrar
-olduğu için production timing sonucu veya optimizasyon kazananı değildir. 972
-fixture'ın 37.2 saniyelik sonucu, daha büyük modellerden önce candidate-plan ve
-BVH maliyetinin ayrıca profillenmesi gerektiğini gösterir. Correctness sözleşmesi
-ölçümsüz bir minimum-pass-progress, candidate reordering veya daha seyrek hard
-surface gate ile değiştirilmemelidir.
+olduğu için tek başına production timing sonucu değildir. Aynı input, options,
+Blender ve warm-up/ölçüm düzenindeki optimize sonuç:
 
-### 18.6 Paket ve kalan manuel kabul kapısı
+| Fixture | Baseline core | Optimize core | Hızlanma | Output fingerprint |
+|---|---:|---:|---:|---|
+| `closed_cube_108_triangles.obj` | 1.750797 s | 0.556711 s | 3.145× | tam eşleşti |
+| `closed_cube_972_triangles.obj` | 37.191608 s | 10.988322 s | 3.385× | tam eşleşti |
+
+Optimize iki noktalı ampirik exponent `1.357` oldu. Ayrıntılı artifacts:
+
+```text
+results/performance/phase3-hotpath-20260811/
+```
+
+Kullanıcının foreground denemesindeki `Volume Limit`, local `0.001`, total
+`0.001`, shape-off ayarına karşılık gelen en büyük izinli fixture ayrıca
+ölçüldü. UI iki ondalık gösterse de `0.001` oranı `%0,1` drift limitidir:
+
+| Fixture | Input → final triangle | Core | Operator | Final drift | Recovery |
+|---|---:|---:|---:|---:|---|
+| `closed_cube_10092_triangles.obj` | 10.092 → 5.616 | 26.887395 s | 27.455475 s | %0,0998 | `salvaged` |
+
+Bu benchmark bir warm-up + bir measured run ile toplam 56,9 saniyede tamamlandı.
+Artifacts:
+
+```text
+results/performance/phase3-hotpath-10092-20260811/
+```
+
+Bu hızlandırma diliminde 10.092 triangle üzerindeki meshler benchmark için
+kullanılmadı. Her benchmark Blender süreci 170 saniyelik hard watchdog altında
+çalıştırıldı; böylece hiçbir benchmark 3 dakika sınırını aşamadı. Tek ölçülen
+tekrar nedeniyle değerler kabul edilmiş bir production SLA değil, aynı makinede
+alınmış kontrollü karşılaştırma ve üst-boyut smoke sonucudur.
+
+### 18.7 Paket ve kalan manuel kabul kapısı
 
 Paket yolu:
 
@@ -938,11 +999,16 @@ Paket yolu:
 dist/low-poly-mesh-optimizer-0.3.0.zip
 ```
 
-Son doğrulanan paket boyutu `35,763` byte, SHA-256 değeri:
+Son doğrulanan paket boyutu `36,077` byte, SHA-256 değeri:
 
 ```text
-4FDC757F2E0163D3B45A2900F9F89317EC07923ECAC71134FEF08ACE8EB5F67E
+E1A8A0ECB258850D94C86371B6E786D7EA4612953FDC8F3DC4ED1B3DCCFB8AE7
 ```
+
+Paket install/enable/disable testinden geçti; ardından gerçek Blender 5.0
+kullanıcı profiline temiz biçimde yeniden kurulup etkinleştirildi,
+`userpref.blend` kaydedildi ve yeni background başlangıcında operatörün kayıtlı
+olduğu doğrulandı.
 
 Foreground Blender'da hâlâ kullanıcı kabulü gereken adımlar:
 

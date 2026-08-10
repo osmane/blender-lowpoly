@@ -24,7 +24,7 @@ from core.quadric import (
     merge_vertex_quadrics,
 )
 from core.reference import ReferenceSurface
-from core.topology import Topology, VertexRemovalPlan
+from core.topology import Topology, VertexRemovalPlan, VertexRemovalPlanDiagnostics
 from core.volume import (
     VolumeState,
     bbox_diagonal,
@@ -1041,18 +1041,13 @@ def simplify(
                 record_rejection(reason)
             return None, reason
 
-        plans, topology_reason, attempts = topo.vertex_removal_plans(
+        diagnostics = VertexRemovalPlanDiagnostics()
+        plans = topo.iter_vertex_removal_plans(
             vertex_id,
             max_valence=options.max_cavity_valence,
             max_triangulations=options.max_triangulation_attempts,
+            diagnostics=diagnostics,
         )
-        if stats is not None:
-            stats.record_candidate_plan(len(topo.v_neighbors.get(vertex_id, ())), attempts)
-        if not plans:
-            if record_rejections:
-                record_rejection(topology_reason)
-            return None, topology_reason
-
         last_reason: str | None = None
         for raw_plan in plans:
             quality_reason = vertex_removal_triangle_quality_reason(
@@ -1116,11 +1111,26 @@ def simplify(
                 sampled_surface_distance_ratio=distance_ratio,
                 sampled_normal_deviation_deg=sampled_normal_deviation,
             )
+            if stats is not None:
+                stats.record_candidate_plan(
+                    len(topo.v_neighbors.get(vertex_id, ())),
+                    diagnostics.attempts,
+                )
             return plan, None
 
+        rejection_reason = (
+            last_reason
+            or diagnostics.rejection_reason
+            or "triangulation_exhausted"
+        )
+        if stats is not None:
+            stats.record_candidate_plan(
+                len(topo.v_neighbors.get(vertex_id, ())),
+                diagnostics.attempts,
+            )
         if record_rejections:
-            record_rejection(last_reason or "triangulation_exhausted")
-        return None, last_reason or "triangulation_exhausted"
+            record_rejection(rejection_reason)
+        return None, rejection_reason
 
     def observe_committed(entries: Iterable[RecoveryJournalEntry]) -> None:
         for entry in entries:
@@ -1161,19 +1171,13 @@ def simplify(
                 break
             record, cached_plan = popped
             _volume_key, _geometry_key, _quality_key, vertex_id, _version = record
-            replanned, replan_reason = build_candidate(vertex_id, False)
-            if replanned is None:
-                record_rejection(replan_reason)
-                continue
-            if (
-                replanned.signature != cached_plan.signature
-                or VertexCandidateHeap.priority(replanned)
-                != VertexCandidateHeap.priority(cached_plan)
+            if any(
+                topo.creation_pass_id[face_index] == current_pass_id
+                for face_index in topo.v_tris.get(vertex_id, ())
             ):
-                if stats is not None:
-                    stats.stale_heap_pops += 1
-                queue.refresh_vertices(topo, build_candidate, (vertex_id,))
+                record_rejection("current_pass_patch")
                 continue
+            replanned = cached_plan
 
             report.attempted_removals += 1
             accepted_valence = len(topo.v_neighbors[vertex_id])
