@@ -1,0 +1,290 @@
+{
+  "empirical_scaling_exponent": null,
+  "environment": {
+    "available_ram_bytes": 16636207104,
+    "blender_build_hash": "a3db93c5b259",
+    "blender_version": "5.0.1",
+    "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_volume_performance.py' -- --repeats 3 --warmups 1 --volume-floor 0.90 --inputs '.\\closed_cube_100000_triangles.obj' --output '.\\results\\performance\\p3-100k'",
+    "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "git_commit": "c3656faac840791dbf85f44db5f8a77a0906087a",
+    "git_dirty": true,
+    "git_status": [
+      "M HANDOFF.md",
+      " M core/simplify.py",
+      " M core/topology.py",
+      " M docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md",
+      " M tests/test_core_qem.py",
+      " M tests/test_core_topology.py",
+      "?? humanoid_closed_50000_triangles.obj",
+      "?? metrics/run_volume_performance.py",
+      "?? organic_creature_closed_50000_triangles.obj",
+      "?? results/performance/"
+    ],
+    "logical_cpu_count": 12,
+    "measured_repetitions": 3,
+    "minimum_retained_volume_ratio": 0.9,
+    "numpy_version": "1.26.4",
+    "os": "Windows-10-10.0.26200-SP0",
+    "python_version": "3.11.13",
+    "timestamp": "2026-08-10T07:06:40.593398+03:00",
+    "timezone": "Turkey Standard Time",
+    "total_ram_bytes": 33462296576,
+    "warmup_runs": 1
+  },
+  "rows": [
+    {
+      "final_triangles": 12,
+      "final_vertices": 8,
+      "input": "G:\\MyProject-G\\blender-lowpoly\\closed_cube_100000_triangles.obj",
+      "input_bytes": 4058286,
+      "input_name": "closed_cube_100000_triangles.obj",
+      "input_sha256": "7baab6ef4f374e3cc22637ba3320eb92d728367476267256a55491690605f89e",
+      "input_triangles": 100000,
+      "input_vertices": 50002,
+      "measured_repetitions": 3,
+      "minimum_retained_volume_ratio": 0.9,
+      "output_fingerprint": "4b452474c0a2637ba476f1ca6eccef7d94e73565d5cebeca81ab85d74ca34b61",
+      "performance": {
+        "accepted_valence_samples": 49994,
+        "average_refresh_affected_vertices": 6.8812657518902265,
+        "average_refresh_degree_scans": 41.29737568508221,
+        "average_source_valence": 5.8812657518902265,
+        "average_target_valence": 5.060687282473896,
+        "heap_pops": 384250,
+        "heap_pushes": 2953166,
+        "heap_rebuild_records": 366457,
+        "heap_rebuilds": 11,
+        "max_heap_size": 1334650,
+        "max_source_valence": 7,
+        "max_target_valence": 7,
+        "refresh_affected_vertices": 344022,
+        "refresh_calls": 49994,
+        "refresh_degree_scans": 2064621,
+        "stale_heap_pops": 333250
+      },
+      "report": {
+        "accepted_collapses": 49994,
+        "achieved_ratio": 0.00012,
+        "final_retained_volume_ratio": 1.0,
+        "final_triangles": 12,
+        "final_volume_drift": 0.0,
+        "initial_triangles": 100000,
+        "minimum_retained_volume_ratio": 0.9,
+        "optimization_mode": "VOLUME_LIMIT",
+        "rejected_by_reason": {
+          "duplicate_or_degenerate": 970,
+          "minimum_retained_volume": 36
+        },
+        "requested_ratio": 0.5,
+        "stop_reason": "volume_limit_reached",
+        "warnings": []
+      },
+      "runs": [
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 100000,
+          "input_vertices": 50002,
+          "output_fingerprint": "4b452474c0a2637ba476f1ca6eccef7d94e73565d5cebeca81ab85d74ca34b61",
+          "performance": {
+            "accepted_valence_samples": 49994,
+            "average_refresh_affected_vertices": 6.8812657518902265,
+            "average_refresh_degree_scans": 41.29737568508221,
+            "average_source_valence": 5.8812657518902265,
+            "average_target_valence": 5.060687282473896,
+            "heap_pops": 384250,
+            "heap_pushes": 2953166,
+            "heap_rebuild_records": 366457,
+            "heap_rebuilds": 11,
+            "max_heap_size": 1334650,
+            "max_source_valence": 7,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 344022,
+            "refresh_calls": 49994,
+            "refresh_degree_scans": 2064621,
+            "stale_heap_pops": 333250
+          },
+          "report": {
+            "accepted_collapses": 49994,
+            "achieved_ratio": 0.00012,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 100000,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 970,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.0002415000053588301,
+            "import_seconds": 0.032646300009218976,
+            "operator_seconds": 77.67947730000014,
+            "preflight_seconds": 3.826807800011011,
+            "setup_seconds": 1.8474791999906301,
+            "simplify_seconds": 71.96218490001047,
+            "snapshot_seconds": 0.042758499999763444,
+            "total_seconds": 77.71212700000615
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 100000,
+          "input_vertices": 50002,
+          "output_fingerprint": "4b452474c0a2637ba476f1ca6eccef7d94e73565d5cebeca81ab85d74ca34b61",
+          "performance": {
+            "accepted_valence_samples": 49994,
+            "average_refresh_affected_vertices": 6.8812657518902265,
+            "average_refresh_degree_scans": 41.29737568508221,
+            "average_source_valence": 5.8812657518902265,
+            "average_target_valence": 5.060687282473896,
+            "heap_pops": 384250,
+            "heap_pushes": 2953166,
+            "heap_rebuild_records": 366457,
+            "heap_rebuilds": 11,
+            "max_heap_size": 1334650,
+            "max_source_valence": 7,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 344022,
+            "refresh_calls": 49994,
+            "refresh_degree_scans": 2064621,
+            "stale_heap_pops": 333250
+          },
+          "report": {
+            "accepted_collapses": 49994,
+            "achieved_ratio": 0.00012,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 100000,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 970,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00021529998048208654,
+            "import_seconds": 0.032489099976373836,
+            "operator_seconds": 77.70869209998637,
+            "preflight_seconds": 3.84171680000145,
+            "setup_seconds": 1.9156321000191383,
+            "simplify_seconds": 71.90577369998209,
+            "snapshot_seconds": 0.04534939999575727,
+            "total_seconds": 77.74118379998254
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 100000,
+          "input_vertices": 50002,
+          "output_fingerprint": "4b452474c0a2637ba476f1ca6eccef7d94e73565d5cebeca81ab85d74ca34b61",
+          "performance": {
+            "accepted_valence_samples": 49994,
+            "average_refresh_affected_vertices": 6.8812657518902265,
+            "average_refresh_degree_scans": 41.29737568508221,
+            "average_source_valence": 5.8812657518902265,
+            "average_target_valence": 5.060687282473896,
+            "heap_pops": 384250,
+            "heap_pushes": 2953166,
+            "heap_rebuild_records": 366457,
+            "heap_rebuilds": 11,
+            "max_heap_size": 1334650,
+            "max_source_valence": 7,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 344022,
+            "refresh_calls": 49994,
+            "refresh_degree_scans": 2064621,
+            "stale_heap_pops": 333250
+          },
+          "report": {
+            "accepted_collapses": 49994,
+            "achieved_ratio": 0.00012,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 100000,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 970,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00023010000586509705,
+            "import_seconds": 0.04407039997749962,
+            "operator_seconds": 77.92689629999222,
+            "preflight_seconds": 3.9416298999858554,
+            "setup_seconds": 1.889647599979071,
+            "simplify_seconds": 72.05244180001318,
+            "snapshot_seconds": 0.04294129999470897,
+            "total_seconds": 77.97096899998724
+          }
+        }
+      ],
+      "timings_seconds": {
+        "commit_seconds": {
+          "max": 0.0002415000053588301,
+          "median": 0.00023010000586509705,
+          "min": 0.00021529998048208654
+        },
+        "import_seconds": {
+          "max": 0.04407039997749962,
+          "median": 0.032646300009218976,
+          "min": 0.032489099976373836
+        },
+        "operator_seconds": {
+          "max": 77.92689629999222,
+          "median": 77.70869209998637,
+          "min": 77.67947730000014
+        },
+        "preflight_seconds": {
+          "max": 3.9416298999858554,
+          "median": 3.84171680000145,
+          "min": 3.826807800011011
+        },
+        "setup_seconds": {
+          "max": 1.9156321000191383,
+          "median": 1.889647599979071,
+          "min": 1.8474791999906301
+        },
+        "simplify_seconds": {
+          "max": 72.05244180001318,
+          "median": 71.96218490001047,
+          "min": 71.90577369998209
+        },
+        "snapshot_seconds": {
+          "max": 0.04534939999575727,
+          "median": 0.04294129999470897,
+          "min": 0.042758499999763444
+        },
+        "total_seconds": {
+          "max": 77.97096899998724,
+          "median": 77.74118379998254,
+          "min": 77.71212700000615
+        }
+      },
+      "warmup_runs": 1
+    }
+  ],
+  "runtime_seconds": 309.485033999983,
+  "status": "passed"
+}

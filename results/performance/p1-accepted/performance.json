@@ -1,0 +1,781 @@
+{
+  "empirical_scaling_exponent": 1.0486307761029254,
+  "environment": {
+    "available_ram_bytes": 17149808640,
+    "blender_build_hash": "a3db93c5b259",
+    "blender_version": "5.0.1",
+    "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_volume_performance.py' -- --repeats 3 --warmups 1 --volume-floor 0.90 --inputs '.\\closed_cube_108_triangles.obj' '.\\closed_cube_972_triangles.obj' '.\\closed_cube_10092_triangles.obj' --output '.\\results\\performance\\p1-accepted'",
+    "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "git_commit": "c3656faac840791dbf85f44db5f8a77a0906087a",
+    "git_dirty": true,
+    "git_status": [
+      "M HANDOFF.md",
+      " M core/simplify.py",
+      " M docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md",
+      " M tests/test_core_qem.py",
+      "?? metrics/run_volume_performance.py"
+    ],
+    "logical_cpu_count": 12,
+    "measured_repetitions": 3,
+    "minimum_retained_volume_ratio": 0.9,
+    "numpy_version": "1.26.4",
+    "os": "Windows-10-10.0.26200-SP0",
+    "python_version": "3.11.13",
+    "timestamp": "2026-08-10T06:35:10.142775+03:00",
+    "timezone": "Turkey Standard Time",
+    "total_ram_bytes": 33462296576,
+    "warmup_runs": 1
+  },
+  "rows": [
+    {
+      "final_triangles": 12,
+      "final_vertices": 8,
+      "input": "G:\\MyProject-G\\blender-lowpoly\\closed_cube_108_triangles.obj",
+      "input_bytes": 3587,
+      "input_name": "closed_cube_108_triangles.obj",
+      "input_sha256": "a61af85eeea6a7f74f982f1fa81eb4b59678044fac0ca80eca0a9b9455e86e18",
+      "input_triangles": 108,
+      "input_vertices": 56,
+      "measured_repetitions": 3,
+      "minimum_retained_volume_ratio": 0.9,
+      "output_fingerprint": "23af037ac16cd2e40a281fed164c45fd2bf8bc983b6bd9dcecdbb4fb4d748904",
+      "performance": {
+        "accepted_valence_samples": 48,
+        "average_refresh_affected_vertices": 7.895833333333333,
+        "average_refresh_degree_scans": 38.145833333333336,
+        "average_source_valence": 5.0625,
+        "average_target_valence": 4.833333333333333,
+        "heap_pops": 2854,
+        "heap_pushes": 2854,
+        "heap_rebuilds": 0,
+        "max_heap_size": 2745,
+        "max_source_valence": 6,
+        "max_target_valence": 6,
+        "refresh_affected_vertices": 379,
+        "refresh_calls": 48,
+        "refresh_degree_scans": 1831,
+        "stale_heap_pops": 2764
+      },
+      "report": {
+        "accepted_collapses": 48,
+        "achieved_ratio": 0.1111111111111111,
+        "final_retained_volume_ratio": 1.0,
+        "final_triangles": 12,
+        "final_volume_drift": 0.0,
+        "initial_triangles": 108,
+        "minimum_retained_volume_ratio": 0.9,
+        "optimization_mode": "VOLUME_LIMIT",
+        "rejected_by_reason": {
+          "duplicate_or_degenerate": 6,
+          "minimum_retained_volume": 36
+        },
+        "requested_ratio": 0.5,
+        "stop_reason": "volume_limit_reached",
+        "warnings": []
+      },
+      "runs": [
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 108,
+          "input_vertices": 56,
+          "output_fingerprint": "23af037ac16cd2e40a281fed164c45fd2bf8bc983b6bd9dcecdbb4fb4d748904",
+          "performance": {
+            "accepted_valence_samples": 48,
+            "average_refresh_affected_vertices": 7.895833333333333,
+            "average_refresh_degree_scans": 38.145833333333336,
+            "average_source_valence": 5.0625,
+            "average_target_valence": 4.833333333333333,
+            "heap_pops": 2854,
+            "heap_pushes": 2854,
+            "heap_rebuilds": 0,
+            "max_heap_size": 2745,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 379,
+            "refresh_calls": 48,
+            "refresh_degree_scans": 1831,
+            "stale_heap_pops": 2764
+          },
+          "report": {
+            "accepted_collapses": 48,
+            "achieved_ratio": 0.1111111111111111,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 108,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 6,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00017139999545179307,
+            "import_seconds": 0.0011070000182371587,
+            "operator_seconds": 0.07748070001252927,
+            "preflight_seconds": 0.008650300005683675,
+            "setup_seconds": 0.0025211000174749643,
+            "simplify_seconds": 0.06590820002020337,
+            "snapshot_seconds": 0.00022759998682886362,
+            "total_seconds": 0.07858940001460724
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 108,
+          "input_vertices": 56,
+          "output_fingerprint": "23af037ac16cd2e40a281fed164c45fd2bf8bc983b6bd9dcecdbb4fb4d748904",
+          "performance": {
+            "accepted_valence_samples": 48,
+            "average_refresh_affected_vertices": 7.895833333333333,
+            "average_refresh_degree_scans": 38.145833333333336,
+            "average_source_valence": 5.0625,
+            "average_target_valence": 4.833333333333333,
+            "heap_pops": 2854,
+            "heap_pushes": 2854,
+            "heap_rebuilds": 0,
+            "max_heap_size": 2745,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 379,
+            "refresh_calls": 48,
+            "refresh_degree_scans": 1831,
+            "stale_heap_pops": 2764
+          },
+          "report": {
+            "accepted_collapses": 48,
+            "achieved_ratio": 0.1111111111111111,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 108,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 6,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00017409998690709472,
+            "import_seconds": 0.0009191999852191657,
+            "operator_seconds": 0.07438259999617003,
+            "preflight_seconds": 0.006972700008191168,
+            "setup_seconds": 0.0027295000036247075,
+            "simplify_seconds": 0.06435810000402853,
+            "snapshot_seconds": 0.00014590000500902534,
+            "total_seconds": 0.07530319999204949
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 108,
+          "input_vertices": 56,
+          "output_fingerprint": "23af037ac16cd2e40a281fed164c45fd2bf8bc983b6bd9dcecdbb4fb4d748904",
+          "performance": {
+            "accepted_valence_samples": 48,
+            "average_refresh_affected_vertices": 7.895833333333333,
+            "average_refresh_degree_scans": 38.145833333333336,
+            "average_source_valence": 5.0625,
+            "average_target_valence": 4.833333333333333,
+            "heap_pops": 2854,
+            "heap_pushes": 2854,
+            "heap_rebuilds": 0,
+            "max_heap_size": 2745,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 379,
+            "refresh_calls": 48,
+            "refresh_degree_scans": 1831,
+            "stale_heap_pops": 2764
+          },
+          "report": {
+            "accepted_collapses": 48,
+            "achieved_ratio": 0.1111111111111111,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 108,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 6,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00018549998640082777,
+            "import_seconds": 0.0008354999881703407,
+            "operator_seconds": 0.06319630000507459,
+            "preflight_seconds": 0.0039551999943796545,
+            "setup_seconds": 0.0017364000086672604,
+            "simplify_seconds": 0.057236699998611584,
+            "snapshot_seconds": 8.070000330917537e-05,
+            "total_seconds": 0.06403249999857508
+          }
+        }
+      ],
+      "timings_seconds": {
+        "commit_seconds": {
+          "max": 0.00018549998640082777,
+          "median": 0.00017409998690709472,
+          "min": 0.00017139999545179307
+        },
+        "import_seconds": {
+          "max": 0.0011070000182371587,
+          "median": 0.0009191999852191657,
+          "min": 0.0008354999881703407
+        },
+        "operator_seconds": {
+          "max": 0.07748070001252927,
+          "median": 0.07438259999617003,
+          "min": 0.06319630000507459
+        },
+        "preflight_seconds": {
+          "max": 0.008650300005683675,
+          "median": 0.006972700008191168,
+          "min": 0.0039551999943796545
+        },
+        "setup_seconds": {
+          "max": 0.0027295000036247075,
+          "median": 0.0025211000174749643,
+          "min": 0.0017364000086672604
+        },
+        "simplify_seconds": {
+          "max": 0.06590820002020337,
+          "median": 0.06435810000402853,
+          "min": 0.057236699998611584
+        },
+        "snapshot_seconds": {
+          "max": 0.00022759998682886362,
+          "median": 0.00014590000500902534,
+          "min": 8.070000330917537e-05
+        },
+        "total_seconds": {
+          "max": 0.07858940001460724,
+          "median": 0.07530319999204949,
+          "min": 0.06403249999857508
+        }
+      },
+      "warmup_runs": 1
+    },
+    {
+      "final_triangles": 12,
+      "final_vertices": 8,
+      "input": "G:\\MyProject-G\\blender-lowpoly\\closed_cube_972_triangles.obj",
+      "input_bytes": 33775,
+      "input_name": "closed_cube_972_triangles.obj",
+      "input_sha256": "7ff3e19546e9c1dc5995e1af96e33723edaf58caeb84d52863561018bc8bee40",
+      "input_triangles": 972,
+      "input_vertices": 488,
+      "measured_repetitions": 3,
+      "minimum_retained_volume_ratio": 0.9,
+      "output_fingerprint": "4dec49866edfde5065450b90239be1297d5dd33c00bb7cf4d0d5beab4d8deb1b",
+      "performance": {
+        "accepted_valence_samples": 480,
+        "average_refresh_affected_vertices": 8.570833333333333,
+        "average_refresh_degree_scans": 44.92916666666667,
+        "average_source_valence": 5.38125,
+        "average_target_valence": 5.189583333333333,
+        "heap_pops": 33432,
+        "heap_pushes": 33432,
+        "heap_rebuilds": 0,
+        "max_heap_size": 30902,
+        "max_source_valence": 6,
+        "max_target_valence": 6,
+        "refresh_affected_vertices": 4114,
+        "refresh_calls": 480,
+        "refresh_degree_scans": 21566,
+        "stale_heap_pops": 32903
+      },
+      "report": {
+        "accepted_collapses": 480,
+        "achieved_ratio": 0.012345679012345678,
+        "final_retained_volume_ratio": 1.0,
+        "final_triangles": 12,
+        "final_volume_drift": 0.0,
+        "initial_triangles": 972,
+        "minimum_retained_volume_ratio": 0.9,
+        "optimization_mode": "VOLUME_LIMIT",
+        "rejected_by_reason": {
+          "duplicate_or_degenerate": 13,
+          "minimum_retained_volume": 36
+        },
+        "requested_ratio": 0.5,
+        "stop_reason": "volume_limit_reached",
+        "warnings": []
+      },
+      "runs": [
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 972,
+          "input_vertices": 488,
+          "output_fingerprint": "4dec49866edfde5065450b90239be1297d5dd33c00bb7cf4d0d5beab4d8deb1b",
+          "performance": {
+            "accepted_valence_samples": 480,
+            "average_refresh_affected_vertices": 8.570833333333333,
+            "average_refresh_degree_scans": 44.92916666666667,
+            "average_source_valence": 5.38125,
+            "average_target_valence": 5.189583333333333,
+            "heap_pops": 33432,
+            "heap_pushes": 33432,
+            "heap_rebuilds": 0,
+            "max_heap_size": 30902,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 4114,
+            "refresh_calls": 480,
+            "refresh_degree_scans": 21566,
+            "stale_heap_pops": 32903
+          },
+          "report": {
+            "accepted_collapses": 480,
+            "achieved_ratio": 0.012345679012345678,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 972,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 13,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00017410001601092517,
+            "import_seconds": 0.0013246999878901988,
+            "operator_seconds": 0.6967426000046544,
+            "preflight_seconds": 0.03180580001208,
+            "setup_seconds": 0.015326799999456853,
+            "simplify_seconds": 0.6490001000056509,
+            "snapshot_seconds": 0.0004335000121500343,
+            "total_seconds": 0.6980684000009205
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 972,
+          "input_vertices": 488,
+          "output_fingerprint": "4dec49866edfde5065450b90239be1297d5dd33c00bb7cf4d0d5beab4d8deb1b",
+          "performance": {
+            "accepted_valence_samples": 480,
+            "average_refresh_affected_vertices": 8.570833333333333,
+            "average_refresh_degree_scans": 44.92916666666667,
+            "average_source_valence": 5.38125,
+            "average_target_valence": 5.189583333333333,
+            "heap_pops": 33432,
+            "heap_pushes": 33432,
+            "heap_rebuilds": 0,
+            "max_heap_size": 30902,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 4114,
+            "refresh_calls": 480,
+            "refresh_degree_scans": 21566,
+            "stale_heap_pops": 32903
+          },
+          "report": {
+            "accepted_collapses": 480,
+            "achieved_ratio": 0.012345679012345678,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 972,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 13,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00022380001610144973,
+            "import_seconds": 0.0011590999783948064,
+            "operator_seconds": 0.6934177000075579,
+            "preflight_seconds": 0.03530799999134615,
+            "setup_seconds": 0.018180299986852333,
+            "simplify_seconds": 0.6392666999890935,
+            "snapshot_seconds": 0.00043650000588968396,
+            "total_seconds": 0.6945787000004202
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 972,
+          "input_vertices": 488,
+          "output_fingerprint": "4dec49866edfde5065450b90239be1297d5dd33c00bb7cf4d0d5beab4d8deb1b",
+          "performance": {
+            "accepted_valence_samples": 480,
+            "average_refresh_affected_vertices": 8.570833333333333,
+            "average_refresh_degree_scans": 44.92916666666667,
+            "average_source_valence": 5.38125,
+            "average_target_valence": 5.189583333333333,
+            "heap_pops": 33432,
+            "heap_pushes": 33432,
+            "heap_rebuilds": 0,
+            "max_heap_size": 30902,
+            "max_source_valence": 6,
+            "max_target_valence": 6,
+            "refresh_affected_vertices": 4114,
+            "refresh_calls": 480,
+            "refresh_degree_scans": 21566,
+            "stale_heap_pops": 32903
+          },
+          "report": {
+            "accepted_collapses": 480,
+            "achieved_ratio": 0.012345679012345678,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 972,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 13,
+              "minimum_retained_volume": 36
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00027329998556524515,
+            "import_seconds": 0.0013838000013493001,
+            "operator_seconds": 0.6899655000015628,
+            "preflight_seconds": 0.03348020001430996,
+            "setup_seconds": 0.01634629999171011,
+            "simplify_seconds": 0.639433000003919,
+            "snapshot_seconds": 0.00042979998397640884,
+            "total_seconds": 0.6913506999844685
+          }
+        }
+      ],
+      "timings_seconds": {
+        "commit_seconds": {
+          "max": 0.00027329998556524515,
+          "median": 0.00022380001610144973,
+          "min": 0.00017410001601092517
+        },
+        "import_seconds": {
+          "max": 0.0013838000013493001,
+          "median": 0.0013246999878901988,
+          "min": 0.0011590999783948064
+        },
+        "operator_seconds": {
+          "max": 0.6967426000046544,
+          "median": 0.6934177000075579,
+          "min": 0.6899655000015628
+        },
+        "preflight_seconds": {
+          "max": 0.03530799999134615,
+          "median": 0.03348020001430996,
+          "min": 0.03180580001208
+        },
+        "setup_seconds": {
+          "max": 0.018180299986852333,
+          "median": 0.01634629999171011,
+          "min": 0.015326799999456853
+        },
+        "simplify_seconds": {
+          "max": 0.6490001000056509,
+          "median": 0.639433000003919,
+          "min": 0.6392666999890935
+        },
+        "snapshot_seconds": {
+          "max": 0.00043650000588968396,
+          "median": 0.0004335000121500343,
+          "min": 0.00042979998397640884
+        },
+        "total_seconds": {
+          "max": 0.6980684000009205,
+          "median": 0.6945787000004202,
+          "min": 0.6913506999844685
+        }
+      },
+      "warmup_runs": 1
+    },
+    {
+      "final_triangles": 12,
+      "final_vertices": 8,
+      "input": "G:\\MyProject-G\\blender-lowpoly\\closed_cube_10092_triangles.obj",
+      "input_bytes": 379550,
+      "input_name": "closed_cube_10092_triangles.obj",
+      "input_sha256": "759f6446386650a3eb0b3a0889b7d0ae80b43d5410cb67fcf9ec8ae342d82fff",
+      "input_triangles": 10092,
+      "input_vertices": 5048,
+      "measured_repetitions": 3,
+      "minimum_retained_volume_ratio": 0.9,
+      "output_fingerprint": "fa0fdbdcc50b3d8dec78a74d1c8659a53c01b6cfb9752b8e4c81ac126a68651a",
+      "performance": {
+        "accepted_valence_samples": 5040,
+        "average_refresh_affected_vertices": 8.862103174603174,
+        "average_refresh_degree_scans": 47.23690476190476,
+        "average_source_valence": 5.735912698412698,
+        "average_target_valence": 5.126190476190477,
+        "heap_pops": 368082,
+        "heap_pushes": 368082,
+        "heap_rebuilds": 0,
+        "max_heap_size": 325100,
+        "max_source_valence": 6,
+        "max_target_valence": 7,
+        "refresh_affected_vertices": 44665,
+        "refresh_calls": 5040,
+        "refresh_degree_scans": 238074,
+        "stale_heap_pops": 362808
+      },
+      "report": {
+        "accepted_collapses": 5040,
+        "achieved_ratio": 0.0011890606420927466,
+        "final_retained_volume_ratio": 1.0,
+        "final_triangles": 12,
+        "final_volume_drift": 0.0,
+        "initial_triangles": 10092,
+        "minimum_retained_volume_ratio": 0.9,
+        "optimization_mode": "VOLUME_LIMIT",
+        "rejected_by_reason": {
+          "duplicate_or_degenerate": 198,
+          "minimum_retained_volume": 30,
+          "topology_link_condition": 6
+        },
+        "requested_ratio": 0.5,
+        "stop_reason": "volume_limit_reached",
+        "warnings": []
+      },
+      "runs": [
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 10092,
+          "input_vertices": 5048,
+          "output_fingerprint": "fa0fdbdcc50b3d8dec78a74d1c8659a53c01b6cfb9752b8e4c81ac126a68651a",
+          "performance": {
+            "accepted_valence_samples": 5040,
+            "average_refresh_affected_vertices": 8.862103174603174,
+            "average_refresh_degree_scans": 47.23690476190476,
+            "average_source_valence": 5.735912698412698,
+            "average_target_valence": 5.126190476190477,
+            "heap_pops": 368082,
+            "heap_pushes": 368082,
+            "heap_rebuilds": 0,
+            "max_heap_size": 325100,
+            "max_source_valence": 6,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 44665,
+            "refresh_calls": 5040,
+            "refresh_degree_scans": 238074,
+            "stale_heap_pops": 362808
+          },
+          "report": {
+            "accepted_collapses": 5040,
+            "achieved_ratio": 0.0011890606420927466,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 10092,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 198,
+              "minimum_retained_volume": 30,
+              "topology_link_condition": 6
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.0002195000124629587,
+            "import_seconds": 0.004072599986102432,
+            "operator_seconds": 8.412913600011962,
+            "preflight_seconds": 0.44296819998999126,
+            "setup_seconds": 0.1992622000107076,
+            "simplify_seconds": 7.765186699980404,
+            "snapshot_seconds": 0.005274600000120699,
+            "total_seconds": 8.416987800010247
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 10092,
+          "input_vertices": 5048,
+          "output_fingerprint": "fa0fdbdcc50b3d8dec78a74d1c8659a53c01b6cfb9752b8e4c81ac126a68651a",
+          "performance": {
+            "accepted_valence_samples": 5040,
+            "average_refresh_affected_vertices": 8.862103174603174,
+            "average_refresh_degree_scans": 47.23690476190476,
+            "average_source_valence": 5.735912698412698,
+            "average_target_valence": 5.126190476190477,
+            "heap_pops": 368082,
+            "heap_pushes": 368082,
+            "heap_rebuilds": 0,
+            "max_heap_size": 325100,
+            "max_source_valence": 6,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 44665,
+            "refresh_calls": 5040,
+            "refresh_degree_scans": 238074,
+            "stale_heap_pops": 362808
+          },
+          "report": {
+            "accepted_collapses": 5040,
+            "achieved_ratio": 0.0011890606420927466,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 10092,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 198,
+              "minimum_retained_volume": 30,
+              "topology_link_condition": 6
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00022200000239536166,
+            "import_seconds": 0.003562099998816848,
+            "operator_seconds": 8.049449199985247,
+            "preflight_seconds": 0.3763870999973733,
+            "setup_seconds": 0.17063300000154413,
+            "simplify_seconds": 7.497464599990053,
+            "snapshot_seconds": 0.004740299977129325,
+            "total_seconds": 8.053012199990917
+          }
+        },
+        {
+          "final_triangles": 12,
+          "final_vertices": 8,
+          "input_triangles": 10092,
+          "input_vertices": 5048,
+          "output_fingerprint": "fa0fdbdcc50b3d8dec78a74d1c8659a53c01b6cfb9752b8e4c81ac126a68651a",
+          "performance": {
+            "accepted_valence_samples": 5040,
+            "average_refresh_affected_vertices": 8.862103174603174,
+            "average_refresh_degree_scans": 47.23690476190476,
+            "average_source_valence": 5.735912698412698,
+            "average_target_valence": 5.126190476190477,
+            "heap_pops": 368082,
+            "heap_pushes": 368082,
+            "heap_rebuilds": 0,
+            "max_heap_size": 325100,
+            "max_source_valence": 6,
+            "max_target_valence": 7,
+            "refresh_affected_vertices": 44665,
+            "refresh_calls": 5040,
+            "refresh_degree_scans": 238074,
+            "stale_heap_pops": 362808
+          },
+          "report": {
+            "accepted_collapses": 5040,
+            "achieved_ratio": 0.0011890606420927466,
+            "final_retained_volume_ratio": 1.0,
+            "final_triangles": 12,
+            "final_volume_drift": 0.0,
+            "initial_triangles": 10092,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "rejected_by_reason": {
+              "duplicate_or_degenerate": 198,
+              "minimum_retained_volume": 30,
+              "topology_link_condition": 6
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "volume_limit_reached",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.00018610002007335424,
+            "import_seconds": 0.003717799991136417,
+            "operator_seconds": 8.033650900004432,
+            "preflight_seconds": 0.3928645999985747,
+            "setup_seconds": 0.18407710001338273,
+            "simplify_seconds": 7.4522619000053965,
+            "snapshot_seconds": 0.004258900007698685,
+            "total_seconds": 8.037369900004705
+          }
+        }
+      ],
+      "timings_seconds": {
+        "commit_seconds": {
+          "max": 0.00022200000239536166,
+          "median": 0.0002195000124629587,
+          "min": 0.00018610002007335424
+        },
+        "import_seconds": {
+          "max": 0.004072599986102432,
+          "median": 0.003717799991136417,
+          "min": 0.003562099998816848
+        },
+        "operator_seconds": {
+          "max": 8.412913600011962,
+          "median": 8.049449199985247,
+          "min": 8.033650900004432
+        },
+        "preflight_seconds": {
+          "max": 0.44296819998999126,
+          "median": 0.3928645999985747,
+          "min": 0.3763870999973733
+        },
+        "setup_seconds": {
+          "max": 0.1992622000107076,
+          "median": 0.18407710001338273,
+          "min": 0.17063300000154413
+        },
+        "simplify_seconds": {
+          "max": 7.765186699980404,
+          "median": 7.497464599990053,
+          "min": 7.4522619000053965
+        },
+        "snapshot_seconds": {
+          "max": 0.005274600000120699,
+          "median": 0.004740299977129325,
+          "min": 0.004258900007698685
+        },
+        "total_seconds": {
+          "max": 8.416987800010247,
+          "median": 8.053012199990917,
+          "min": 8.037369900004705
+        }
+      },
+      "warmup_runs": 1
+    }
+  ],
+  "runtime_seconds": 35.78730580001138,
+  "status": "passed"
+}

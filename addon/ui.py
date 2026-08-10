@@ -19,24 +19,35 @@ class LOWPOLY_PT_main(bpy.types.Panel):
 
         layout.prop(settings, "optimization_mode", expand=True)
         if settings.optimization_mode == "VOLUME_LIMIT":
-            layout.prop(settings, "minimum_retained_volume_ratio")
+            layout.prop(settings, "max_local_volume_drift")
+            layout.prop(settings, "max_total_volume_drift")
             layout.label(text="Triangle count is not used as a stop target", icon="INFO")
-            layout.label(text="Only topology and the volume floor are enforced", icon="ERROR")
+            layout.label(text="Independent regions run before total drift", icon="INFO")
         else:
             layout.prop(settings, "target_ratio")
             layout.prop(settings, "max_total_volume_drift")
 
-        if settings.optimization_mode == "TARGET_RATIO":
-            row = layout.row(align=True)
-            row.prop(
-                settings,
-                "show_advanced",
-                text="Advanced",
-                icon="TRIA_DOWN" if settings.show_advanced else "TRIA_RIGHT",
-                emboss=False,
-            )
-            if settings.show_advanced:
-                box = layout.box()
+        row = layout.row(align=True)
+        row.prop(
+            settings,
+            "show_advanced",
+            text="Advanced / Shape Protection"
+            if settings.optimization_mode == "VOLUME_LIMIT"
+            else "Advanced",
+            icon="TRIA_DOWN" if settings.show_advanced else "TRIA_RIGHT",
+            emboss=False,
+        )
+        if settings.show_advanced:
+            box = layout.box()
+            if settings.optimization_mode == "VOLUME_LIMIT":
+                box.label(text="Shape Protection", icon="MODIFIER")
+                box.prop(settings, "preserve_surface_shape")
+                if settings.preserve_surface_shape:
+                    box.prop(settings, "max_surface_distance_ratio")
+                    box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
+                    box.prop(settings, "max_normal_deviation_deg")
+                    box.label(text="Minimum triangle angle: 5 degrees", icon="INFO")
+            else:
                 box.prop(settings, "max_local_volume_drift")
                 box.prop(settings, "max_surface_distance_ratio")
                 box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
@@ -50,8 +61,58 @@ class LOWPOLY_PT_main(bpy.types.Panel):
             box.label(text="Last Result", icon="CHECKMARK")
             box.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
             if report.optimization_mode == "VOLUME_LIMIT":
-                box.label(text=f"Minimum volume: {report.minimum_retained_volume_ratio:.1%}")
                 box.label(text=f"Retained volume: {report.final_retained_volume_ratio:.4%}")
+                box.label(
+                    text=f"Independent-region limit: {report.max_local_volume_drift:.4%}"
+                )
+                box.label(text=f"Total-drift limit: {report.max_total_volume_drift:.4%}")
+                box.label(
+                    text=(
+                        "Accepted priority / total: "
+                        f"{report.accepted_priority_collapses} / "
+                        f"{report.accepted_total_collapses}"
+                    )
+                )
+                box.label(text=f"Region-lock rejects: {report.region_lock_rejections}")
+                box.label(
+                    text=(
+                        "Deferred adjacency / local: "
+                        f"{report.adjacency_deferred_candidates} / "
+                        f"{report.local_limit_deferred_candidates}"
+                    )
+                )
+                if report.priority_exceeded_total_limit:
+                    box.label(text="Priority pass exceeded the total limit", icon="ERROR")
+                if not report.preserve_surface_shape:
+                    box.label(text="Surface shape gates: Off")
+                else:
+                    box.label(
+                        text=(
+                            "Surface distance / BBox: "
+                            f"{report.max_surface_distance_ratio:.4%}"
+                        )
+                    )
+                    box.label(
+                        text=(
+                            "Normal / min angle: "
+                            f"{report.max_normal_deviation_deg:.1f} / "
+                            f"{report.min_triangle_angle_deg:.1f} degrees"
+                        )
+                    )
+                    if report.max_sampled_surface_distance_ratio >= 0.0:
+                        box.label(
+                            text=(
+                                "Accepted max sampled distance: "
+                                f"{report.max_sampled_surface_distance_ratio:.4%} of BBox"
+                            )
+                        )
+                    if report.max_sampled_normal_deviation_deg >= 0.0:
+                        box.label(
+                            text=(
+                                "Accepted max sampled normal: "
+                                f"{report.max_sampled_normal_deviation_deg:.2f} degrees"
+                            )
+                        )
             else:
                 box.label(text=f"Requested: {report.requested_ratio:.1%}")
             box.label(text=f"Achieved: {report.achieved_ratio:.1%}")

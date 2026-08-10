@@ -48,6 +48,8 @@ def _fingerprint(obj) -> tuple[int, bytes, bytes]:
 def _permissive_settings() -> None:
     settings = bpy.context.scene.low_poly_settings
     settings.optimization_mode = "TARGET_RATIO"
+    settings.limit_volume_change_per_collapse = False
+    settings.preserve_surface_shape = False
     settings.target_ratio = 0.90
     settings.max_total_volume_drift = 1.0
     settings.max_local_volume_drift = 1.0
@@ -75,6 +77,10 @@ def main() -> None:
         assert defaults.optimization_mode == "TARGET_RATIO"
         assert defaults.target_ratio == 0.50
         assert np.isclose(defaults.minimum_retained_volume_ratio, 0.90)
+        assert not defaults.limit_volume_change_per_collapse
+        assert not defaults.preserve_surface_shape
+        assert np.isclose(defaults.max_local_volume_drift, 0.005)
+        assert np.isclose(defaults.max_total_volume_drift, 0.01)
         passed.append("register_defaults_panel")
 
         bpy.ops.wm.obj_import(filepath=str(ROOT / "closed_cube_108_triangles.obj"))
@@ -82,18 +88,88 @@ def main() -> None:
         _activate(volume_cube)
         settings = bpy.context.scene.low_poly_settings
         settings.optimization_mode = "VOLUME_LIMIT"
-        settings.minimum_retained_volume_ratio = 0.90
+        settings.max_local_volume_drift = 1.0
+        settings.max_total_volume_drift = 1.0
+        settings.preserve_surface_shape = False
         settings.max_surface_distance_ratio = 0.01
         settings.max_normal_deviation_deg = 25.0
-        assert set(bpy.ops.object.low_poly_optimize()) == {"FINISHED"}
+        original_reference_type = operator_module.BlenderBVHReference
+
+        class ForbiddenFastPathReference:
+            @classmethod
+            def from_mesh(cls, _verts, _tris):
+                raise AssertionError("Fast / Planar must not build a BVH reference")
+
+        operator_module.BlenderBVHReference = ForbiddenFastPathReference
+        try:
+            assert set(bpy.ops.object.low_poly_optimize()) == {"FINISHED"}
+        finally:
+            operator_module.BlenderBVHReference = original_reference_type
         report = bpy.context.scene.low_poly_report
         assert report.optimization_mode == "VOLUME_LIMIT"
-        assert report.final_triangles == 12
-        assert report.final_retained_volume_ratio >= 0.90
-        assert report.stop_reason == "volume_limit_reached"
-        passed.append("volume_limit_default_cube_reaches_twelve")
+        assert report.final_triangles < 108
+        assert report.accepted_priority_collapses > 0
+        assert report.accepted_collapses == (
+            report.accepted_priority_collapses + report.accepted_total_collapses
+        )
+        assert report.independent_region_pass_complete
+        assert report.max_local_volume_drift == 1.0
+        assert report.max_total_volume_drift == 1.0
+        assert not report.preserve_surface_shape
+        passed.append("volume_limit_two_stage_path_runs_without_bvh")
 
         verts, tris = icosahedron()
+        protected = _object("operator_shape_protected", verts, tris)
+        _activate(protected)
+        settings = bpy.context.scene.low_poly_settings
+        settings.optimization_mode = "VOLUME_LIMIT"
+        settings.max_local_volume_drift = 1.0
+        settings.max_total_volume_drift = 1.0
+        settings.preserve_surface_shape = True
+        settings.max_surface_distance_ratio = 1.0
+        settings.max_normal_deviation_deg = 180.0
+        bvh_builds = 0
+
+        class RecordingShapeReference:
+            @classmethod
+            def from_mesh(cls, shape_verts, shape_tris):
+                nonlocal bvh_builds
+                bvh_builds += 1
+                return original_reference_type.from_mesh(shape_verts, shape_tris)
+
+        operator_module.BlenderBVHReference = RecordingShapeReference
+        try:
+            assert set(bpy.ops.object.low_poly_optimize()) == {"FINISHED"}
+        finally:
+            operator_module.BlenderBVHReference = original_reference_type
+        report = bpy.context.scene.low_poly_report
+        assert bvh_builds == 1
+        assert report.preserve_surface_shape
+        assert report.max_local_volume_drift == 1.0
+        assert report.max_total_volume_drift == 1.0
+        assert report.max_surface_distance_ratio == 1.0
+        assert report.max_normal_deviation_deg == 180.0
+        passed.append("volume_shape_protection_builds_bvh_and_reports_limits")
+
+        rejected_shape = _object("operator_shape_rejected", verts, tris)
+        _activate(rejected_shape)
+        settings = bpy.context.scene.low_poly_settings
+        settings.optimization_mode = "VOLUME_LIMIT"
+        settings.max_local_volume_drift = 1.0
+        settings.max_total_volume_drift = 1.0
+        settings.preserve_surface_shape = True
+        settings.max_surface_distance_ratio = 0.0
+        settings.max_normal_deviation_deg = 180.0
+        rejected_shape_before = _fingerprint(rejected_shape)
+        assert set(bpy.ops.object.low_poly_optimize()) == {"FINISHED"}
+        report = bpy.context.scene.low_poly_report
+        rejected_shape_after = _fingerprint(rejected_shape)
+        assert report.stop_reason == "shape_budget_exhausted"
+        assert report.accepted_collapses == 0
+        assert json.loads(report.rejected_by_reason_json).get("surface_distance", 0) > 0
+        assert rejected_shape_after[1:] == rejected_shape_before[1:]
+        passed.append("shape_rejection_preserves_mesh_geometry")
+
         active = _object("operator_success", verts, tris)
         sibling = bpy.data.objects.new("operator_success_sibling", active.data)
         bpy.context.scene.collection.objects.link(sibling)

@@ -1,289 +1,321 @@
-# HANDOFF — Blender Low-Poly Mesh Optimizasyon Eklentisi
+# HANDOFF — Volume Limit Bölge Önceliği
 
-> Bu belge yeni bir mühendis veya yeni bir AI oturumu için operasyonel başlangıç
-> noktasıdır. Teknik gerekçeler ve uygulama ayrıntıları bağlantılı belgelerde
-> tutulur.
+> Tarih: 2026-08-10
 >
-> Son güncelleme: 2026-08-10
+> Depo: `G:\MyProject-G\blender-lowpoly`
+>
+> Branch / HEAD: `main` / `c3656fa`
+>
+> Durum: Çekirdek, panel, raporlama ve otomatik kabul uygulandı. Foreground
+> gerçek-mesh kullanıcı kabulü bekliyor. Bu dosya tek kanonik handoff belgesidir.
 
-## 1. Güncel durum
+## 1. Değiştirilemez kullanıcı isteği
 
-| Alan | Durum |
-|---|---|
-| Proje | **Faz 0 ve Faz 1 Dilim 1–6 tamamlandı; Dilim 7 ve v0.2 hacim-sınırı modu uygulandı, foreground manuel kabul bekliyor** |
-| Uygulama kodu | **Çekirdek, Blender BVH, iki optimizasyon hedefi, installable ZIP, operatör, N-panel ve sonuç raporu var** |
-| Otomatik test | **Faz 0, full baseline validator ve Dilim 1–7 background/install testleri geçti** |
-| Benchmark sonucu | **Faz 0B full Blender Decimate baseline var** |
-| Git deposu/geçmişi | **Var; Dilim 6 commit `fde0ddd`, Dilim 7 çalışma ağacında** |
-| Blender ortamı | **Doğrulandı** |
-| Mimari kararlar | Aşağıdaki v0.1 kararları kabul edildi |
+Volume Limit modu aşağıdaki sırayla çalışmalıdır:
 
-### 1.1 100k yerel-collapse performans refaktörü
+1. Daha önce collapse edilmemiş ve daha önce collapse edilmiş bir bölgeye
+   komşu olmayan bir bölge bulunur.
+2. Bu bölgedeki collapse'ın tek başına oluşturacağı mutlak hacim değişimi,
+   arayüzde verilen bölge limitinin altında veya limite eşitse collapse kabul
+   edilir.
+3. Birinci kuralla collapse edilen bölgeye tekrar collapse uygulanmaz.
+4. Birinci kural, genel hacim farkı kuralından önceliklidir.
+5. Birinci kurala girmeyen aday, collapse sonrasında arayüzde verilen genel
+   hacim farkı aşılmayacaksa kabul edilir.
 
-- `CollapsePlan` içindeki tam `tris`/`t_alive` aday kopyaları kaldırıldı;
-  `CollapseDelta` yalnız silinen ve yeniden bağlanan yerel yüzleri taşıyor.
-- Kabul edilen collapse, canlı triangle dizisini, maskeyi, face-key index'ini
-  ve adjacency yapılarını yerinde/artımlı güncelliyor.
-- Heap one-ring yenilemesi artık bütün edge/version haritalarını taramıyor;
-  collapse öncesi ve sonrası yerel incident edge kümelerini kullanıyor.
-- Gerçek `closed_cube_100000_triangles.obj` ölçümünde ilk
-  `simulate + apply`, yaklaşık `4.27 s` seviyesinden `0.00035 s` seviyesine
-  düştü; ana triangle/mask dizilerinin kimliği korundu.
-- Aynı dosyada `%99` tam operatör koşusu `25.32 s` içinde 100000 -> 99000
-  üçgene ulaştı. Varsayılan `%50` koşusu 300 saniyelik ölçüm sınırında henüz
-  bitmedi; kalan performans işi çok sayıdaki kalite reddi ve yerel kapı/heap
-  maliyetlerinin ayrıca profillenmesidir. Bu sonuç `%50` kabulü değildir.
+Bu maddeler sadeleştirilerek başka bir davranışa dönüştürülmemelidir. Özellikle
+"Minimum Retained Volume", "yalnız toplam hacmi korumak yeterlidir" veya
+"yerel ve genel limitleri her adayda birlikte uygula" bu isteğin eşdeğeri
+değildir.
 
-**Doğrulandı:** `spike/` altındaki Faz 0A kodu Blender 5.0.1 background
-oturumunda çalıştı; foreground UI operatörü tek Undo ile geometriyi ve shared
-mesh-data bağlantısını geri yükledi. Sonuçlar `results/phase0a/` altındadır.
-Bunlar ürün özelliği veya benchmark sonucu değildir.
+## 2. Önceliğin kesin anlamı
 
-### 1.2 v0.2 hacim sınırı modu ve keskin-kenar normal düzeltmesi
+Bu belgede "birinci koşul önceliklidir" şu mekanik anlama gelir:
 
-- `Optimization Goal > Volume Limit`, üçgen hedefini yok sayar ve uygun aday
-  kalmayana kadar sadeleştirmeyi sürdürür.
-- `Minimum Retained Volume` tek yönlü bir alt sınırdır; varsayılan `%90` değeri
-  aday kapalı hacminin başlangıç mutlak hacminin `%90` altına inmesini reddeder.
-  Hacim artışı bu kapı tarafından reddedilmez.
-- Hacim modunda yalnız manifold topolojiyi koruyan yapısal kapılar, dejenere yüz
-  kontrolü ve minimum hacim tabanı çalışır. Normal flip, üçgen açısı, yüzey
-  mesafesi ve normal sapması bu modda bilinçli olarak uygulanmaz; arayüz bunu
-  açık bir uyarıyla belirtir.
-- Keskin kenar/köşelerde BVH'nin eşit uzaklıktaki komşu yüzlerden rastgele bir
-  normal seçmesi düzeltilmiştir: sayısal olarak eşit uzaklıktaki referans
-  yüzlerden aday normale en uygun olanı kullanılır.
-- Gerçek `closed_cube_108_triangles.obj`, varsayılan `%90` hacim sınırı ve
-  varsayılan kalite ayarlarıyla `108 -> 12` üçgene indi; son korunan hacim
-  `%100`, stop reason `volume_limit_reached` oldu.
-- v0.2 paketi `dist/low-poly-mesh-optimizer-0.2.0.zip` olarak üretildi, temiz
-  install/enable/disable testi geçti ve Blender 5.0 kullanıcı eklenti klasörüne
-  kalıcı olarak kurulup etkinleştirildi. Yeni Blender sürecindeki kurulu-paket
-  kabul koşusu da aynı `108 -> 12`, `%100` hacim sonucunu verdi.
+- Birinci kuralın bölge, komşuluk ve yerel-limit koşullarının tamamını sağlayan
+  en az bir aday varken ikinci kuralla collapse yapılmaz.
+- Birinci kurala uygun aday, yerel hacim limitini aşmıyorsa genel hacim farkına
+  bakılmadan kabul edilir.
+- Dolayısıyla birinci kuralla kabul edilen collapse, o anda genel hacim farkını
+  aşabilir. Bu bilinçli bir sonuçtur ve raporda saklanmamalıdır.
+- Birinci kurala uygun olan fakat yerel limiti aşan aday ertelenir; birinci
+  kuralın bütün uygun adayları tarandıktan sonra ikinci kural altında tekrar
+  değerlendirilebilir.
 
-## 2. Hedef
+Öncelik yalnız iki hacim kabul kuralı arasındadır. Link condition, manifold
+koruması, duplicate/degenerated yüz kontrolü ve açıkça etkinleştirilmiş şekil
+güvenliği kapıları hiçbir zaman atlanmaz.
 
-Var olan üçgenlenmiş bir Blender mesh'ini endpoint koruyan half-edge collapse
-işlemleriyle sadeleştiren ve her adayı kullanıcı tarafından belirlenen kalite
-sınırlarına göre kabul veya reddeden bir Blender eklentisi geliştirmek.
+## 3. "Bölge" için uygulanan test edilebilir tanım
 
-Araç hedef üçgen oranına ulaşmaya çalışır. Kalite bütçeleri daha fazla collapse'a
-izin vermiyorsa erken durur; bu durum hata değildir. Ulaşılan oran ve durma nedeni
-kullanıcıya raporlanır.
+Mevcut çekirdek semantik bir model bölgesi tanımıyor; yönlü `source -> target`
+edge collapse ve onun etkilediği triangle patch'i ile çalışıyor. Bu nedenle
+"bölge" uygulamada aşağıdaki gibi tanımlanmıştır:
 
-### Kapsam dışı
+- **Aday bölge:** `Topology.simulate()` tarafından üretilen
+  `removed_faces + rewired_faces` patch'i.
+- **Aynı bölge / tekrar:** Yeni aday patch'in daha önce birinci kuralla
+  kilitlenmiş kararlı face kimliklerinden en az biriyle kesişmesi.
+- **Komşu bölge:** Aday patch'teki canlı bir yüzün, daha önce kabul edilmiş bir
+  collapse patch'indeki canlı bir yüzle en az bir mesh edge'i paylaşması.
+  Yalnız tek vertex paylaşımı komşuluk sayılmamalıdır; aksi halde yasak alan
+  gereksiz biçimde iki ring'e yayılır.
+- **Kararlı kimlik:** Compact edilmiş sonuçtaki yeniden numara değil, çalışma
+  topolojisindeki mevcut kalıcı face slot/index değerleri kullanılmalıdır.
 
-- Quad retopoloji ve animasyona hazır topoloji üretmek.
-- Girdi modelini sanatsal olarak düzeltmek veya güzelleştirmek.
-- v0.1'de UV, shape key, vertex group, özel normal veya çoklu materyal taşımak.
-- v0.1'de delikli veya başka biçimde kapalı olmayan mesh'leri optimize etmek.
-- v0.1'de self-intersection bulunmadığını matematiksel olarak kanıtlamak.
-- v0.1'de gerçek, sürekli Hausdorff mesafesi garantisi vermek.
-- Faz 0A sırasında ürün paneli, tam simplifier veya benchmark üretmek.
+Birinci kuralla kabul edilen patch'in kimlikleri kalıcı `priority_locked_faces`
+kümesine eklenir. Sonraki hiçbir aday bu kümeyle kesişiyorsa ne birinci ne de
+ikinci kuralla kabul edilebilir. Böylece "bu bölgeye tekrar collapse uygulanmaz"
+sözleşmesi gerçekten sağlanır.
 
-## 3. Kaynaklar ve belge haritası
+Her kabul edilen collapse ayrıca `all_collapsed_faces` geçmişine kaydedilir.
+Birinci kuralın "daha önce collapse edilmiş bölgeye komşu değil" kontrolü bu
+geçmişe göre yapılır. İkinci kuralla kabul edilmiş bölgeler de geçmiş collapse
+sayılır.
 
-Tarihsel girdiler değiştirilmeden korunur:
+Face kimliği tek başına yeterli olmayan adversarial bir topoloji testi ortaya
+çıkarsa çözüm, orijinal face/vertex provenance bilgisini taşımaktır. Yakınlık
+kuralını sessizce kaldırmak veya yalnız `source`/`target` vertex'ine indirgemek
+kabul edilmez.
 
-- [`mesh_optimizasyon_oturum_soru_cevap.txt`](mesh_optimizasyon_oturum_soru_cevap.txt)
-- [`notes.txt`](notes.txt)
+## 4. İki aşamalı karar akışı
 
-Devam belgeleri:
+### Aşama A — Bağımsız bölgelere tek geçiş
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — algoritma, veri akışı,
-  topoloji ve kalite sözleşmesi.
-- [`docs/PHASE0-VALIDATION-PLAN.md`](docs/PHASE0-VALIDATION-PLAN.md) — minimal
-  spike, metrikler ve Blender baseline protokolü.
-- [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md) —
-  dikey uygulama dilimleri, arayüz ve kabul testleri.
-- [`docs/MANUAL-ACCEPTANCE.md`](docs/MANUAL-ACCEPTANCE.md) — ZIP kurulum ve
-  foreground tek-adımlı Undo kabulü.
-- [`docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md`](docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md)
-  — ölçülmüş `O(N^1.5)` darboğazı, bütün hızlandırma önerileri, uygulama
-  dilimleri ve performans kabul kapıları için kanonik devam belgesi.
+Mevcut QEM maliyeti ve deterministik tie-break sırası korunarak adaylar
+değerlendirilir:
 
-Statü terimleri:
+1. Topoloji ve etkin şekil güvenliği kapılarını çalıştır.
+2. Aday patch daha önce collapse edilmişse Aşama A için uygun değildir.
+3. Aday patch daha önce collapse edilmiş bir patch'e edge-komşuysa Aşama A için
+   uygun değildir.
+4. `abs(delta_volume) / abs(initial_closed_volume)` değerini hesapla.
+5. Değer arayüzdeki tek-bölge limitinden küçük veya eşitse collapse'ı hemen
+   kabul et.
+6. Patch'i tekrar collapse edilemeyecek biçimde kilitle ve collapse geçmişini
+   güncelle.
+7. Yerel limiti aşan veya komşuluk nedeniyle uygun olmayan adayı ikinci aşama
+   için kaybetme; `mark_rejected()` ile kalıcı olarak kuyruktan silme.
 
-- **Doğrulandı:** Mevcut ortamda komut veya API ile kontrol edildi.
-- **Kabul edilmiş karar:** v0.1 kapsamında uygulanacak seçim.
-- **Hipotez:** Ölçülmeden doğru kabul edilmeyecek beklenti.
-- **Bilinen sınırlama:** v0.1'in özellikle çözmediği durum.
-- **Açık araştırma:** Sonucu Faz 0 deneyleriyle belirlenecek konu.
+Aşama A, bütün güncel adaylar arasında bu kuralla kabul edilebilecek aday
+kalmayana kadar sürer. Yalnız heap'ten o anda çıkan ilk adayın uygun olmaması,
+Aşama A'nın bittiği anlamına gelmez.
 
-## 4. Doğrulanmış ortam
+### Aşama B — Genel hacim farkı
 
-| Bileşen | Değer |
-|---|---|
-| Blender | 5.0.1 |
-| Blender yolu | `C:\Program Files\Blender Foundation\Blender 5.0\blender.exe` |
-| Blender Python | 3.11.13 |
-| Blender NumPy | 1.26.4 |
-| Proje dizini | `G:\MyProject-G\blender-lowpoly` |
+Aşama A tükendikten sonra kalan adaylar mevcut deterministik QEM sırasıyla
+değerlendirilir:
 
-PowerShell doğrulama komutu:
+1. Aşama A tarafından kilitlenmiş bölgeyle kesişen aday her durumda reddedilir.
+2. Topoloji ve etkin şekil güvenliği kapıları yine zorunludur.
+3. Aday toplam hacmi hesaplanır:
+
+   ```text
+   candidate_volume = current_closed_volume + delta_volume
+   candidate_total_drift =
+       abs(candidate_volume - initial_closed_volume)
+       / abs(initial_closed_volume)
+   ```
+
+4. `candidate_total_drift`, arayüzdeki genel hacim farkı limitinden küçük veya
+   eşitse collapse kabul edilir; üstündeyse reddedilir.
+5. Kabul edilen patch collapse geçmişine eklenir.
+
+Genel fark simetriktir: hacim azalması ve artışı aynı mutlak kurala tabidir.
+Eşik eşitliği sayısal tolerans içinde kabul edilmelidir.
+
+Aşama B başladıktan sonra yeniden Aşama A'ya dönülmez. Aşama A bütün mesh için
+önceden tüketilmiş olur; Aşama B'deki yeni collapse'lar geçmiş kümeyi yalnız
+büyüttüğünden yeni bir bağımsız bölge oluşturmuş sayılmaz.
+
+## 5. Arayüz sözleşmesi
+
+Volume Limit seçildiğinde iki hacim alanı doğrudan görünmelidir:
+
+- `Max Volume Change Per Independent Region`
+  (`max_local_volume_drift`): Aşama A'daki tek collapse için limit.
+- `Max Total Volume Drift`
+  (`max_total_volume_drift`): Aşama B'deki başlangıç hacmine göre birikmiş
+  mutlak fark limiti.
+
+Önerilen varsayılanlar mevcut sayısal değerleri koruyabilir:
+
+- Tek bağımsız bölge: `%0.5`
+- Genel hacim farkı: `%1`
+
+Ancak bu değerler kullanıcı kabulü olmadan ürün açısından ideal ilan
+edilmemelidir.
+
+Volume Limit modunda:
+
+- `Minimum Retained Volume` ana karar kapısı olmaktan çıkarılmalı ve panelden
+  kaldırılmalıdır.
+- `Limit Volume Change Per Collapse` opt-in anahtarı kaldırılmalı veya uyumluluk
+  için yalnız eski veri alanı olarak tutulmalıdır; Aşama A yerel limiti modun
+  zorunlu davranışıdır.
+- Eski sahne ayarları yeni anlama sessizce çevrilmemelidir. Tek yönlü `%90`
+  minimum-retained değeri, simetrik `%10` genel fark ile matematiksel olarak
+  eşdeğer değildir.
+- Triangle Target, Volume Limit modunda durma hedefi değildir.
+- `Preserve Surface Shape` bağımsız bir güvenlik tercihi olarak kalabilir;
+  hacim kurallarının yerine geçmez.
+
+Sonuç paneli en az şunları göstermelidir:
+
+- Aşama A ile kabul edilen collapse sayısı.
+- Aşama B ile kabul edilen collapse sayısı.
+- Tekrar kilidi nedeniyle reddedilen aday sayısı.
+- Komşuluk nedeniyle Aşama B'ye ertelenen aday sayısı.
+- Son genel mutlak hacim farkı.
+- Aşama A'nın genel limit üstünde kabul yapıp yapmadığı.
+- Nihai triangle sayısı ve durma nedeni.
+
+## 6. Uygulama sonucu
+
+2026-08-10 tarihindeki çalışma ağacında:
+
+- `core/simplify.py` Aşama A ve Aşama B'yi ayrı aday kuyruklarıyla yürütür.
+- `CollapseRegionTracker`, collapse geçmişini ve Aşama A kilitlerini kararlı
+  face-slot kimlikleriyle tutar; komşuluğu ortak mesh edge'iyle hesaplar.
+- Aşama A yerel limiti geçen bağımsız patch'i genel farka bakmadan kabul eder.
+- Aşama B yalnız simetrik `max_total_volume_drift` kapısını kullanır.
+- Genel farka takılan aday, başka kabul current volume değerini değiştirdiyse
+  tekrar denenir; geçici ret kalıcı heap reddine çevrilmez.
+- Eski minimum-retained alanı ve opt-in yerel-limit anahtarı uyumluluk için
+  saklanır ancak Volume Limit kararına katılmaz ve panelde gösterilmez.
+- Rapor priority/total kabul, adjacency/local erteleme, region-lock ve öncelik
+  nedeniyle genel-limit aşımı sayaçlarını taşır.
+
+## 7. Uygulanan yapı
+
+1. Yerel ve genel kararlar `VolumeState.evaluate_max_local_volume_drift()` ve
+   `evaluate_max_total_volume_drift()` olarak bağımsız, state değiştirmeyen
+   fonksiyonlara ayrıldı.
+2. `CollapseRegionTracker` kararlı patch kimliği, edge-komşuluk ve kilit
+   geçmişini tutuyor.
+3. Aşama A'da adjacency ve local-limit adayları kalıcı heap reddine çevrilmeden
+   erteleniyor; tekrar kilidine giren aday hard reject oluyor.
+4. Aşama A tükendiğinde Aşama B kuyruğu güncel topolojinin bütün canlı
+   yönlerinden yeniden kuruluyor.
+5. QEM birinci sıralama anahtarı, valans tie-break, deterministic
+   `source/target` sırası ve stale-version güvenliği korundu.
+6. Genel farka takılan kayıtlar, başka bir kabul current volume değerini
+   değiştirdiğinde `restore_records()` ile yeniden değerlendiriliyor.
+7. `VolumeState.accept()` yalnız gerçek kabulden sonra bir kez çağrılıyor;
+   reddedilen/ertelenen aday state değiştirmiyor.
+
+Performans uğruna iki aşamayı tek koşula indirgemek kabul edilmez. Gerekirse
+önce doğru referans uygulama kurulmalı, sonra mevcut performans harness'ı ile
+optimizasyon yapılmalıdır.
+
+## 8. Zorunlu otomatik kabul testleri
+
+En az aşağıdaki vakalar eklenmeden görev tamamlanmış sayılmaz:
+
+1. Taze ve komşu olmayan bölge + yerel fark eşik altında + genel fark eşik
+   üstünde: Aşama A kabul eder. Bu test önceliğin ana kanıtıdır.
+2. Aynı koşulda yerel fark tam eşikte: kabul edilir.
+3. Aşama A ile kabul edilen patch'e tekrar gelen aday, genel limit uygun olsa da
+   reddedilir.
+4. Önceki collapse'a edge-komşu aday Aşama A ile kabul edilmez.
+5. Komşu adayın genel farkı limit altındaysa Aşama B kabul eder.
+6. Taze adayın yerel farkı limit üstündeyse Aşama A erteler; genel fark limit
+   altındaysa Aşama B kabul eder.
+7. Aşama B'de genel fark tam eşikte kabul, eşik üstünde ret verir.
+8. Pozitif ve negatif hacim farkları aynı mutlak büyüklükte aynı sonucu verir.
+9. Aşama A kabulü genel farkı aşmışsa rapor bunu açıkça gösterir; Aşama B ancak
+   bir aday farkı yeniden limit içine getiriyorsa kabul edebilir.
+10. Reddedilen ve ertelenen aday topoloji, volume state, region history veya
+    Blender mesh'ini değiştirmez.
+11. Aynı input ve ayarlar aynı collapse sırasını ve byte-identical çıktıyı verir.
+12. Bölge kilidi sonsuz döngü veya sürekli yeniden-heap'e ekleme üretmez.
+13. Blender paneli iki limiti gösterir ve operatör değerleri çekirdeğe doğru
+    aktarır.
+14. Mevcut manifold, transaction, Undo ve install testleri geçmeye devam eder.
+
+Testler yalnız ret sayısına bakmamalı; kabulün hangi aşamadan geldiğini ve bölge
+geçmişinin nasıl değiştiğini doğrudan doğrulamalıdır.
+
+## 9. Durma nedenleri
+
+Raporlama en az şu durumları ayırmalıdır:
+
+- `independent_region_pass_complete`: Aşama A bitti, Aşama B'ye geçildi.
+- `total_volume_limit_reached`: Kalan adaylar genel farkı aşıyor.
+- `region_lock_exhausted`: Kalan adaylar Aşama A kilitli bölgelerle çakışıyor.
+- `quality_budget_exhausted`: Topoloji veya etkin şekil kapıları nedeniyle aday
+  kalmadı.
+
+Ara aşama geçişi nihai `stop_reason` değildir;
+`independent_region_pass_complete` alanıyla raporlanır.
+
+## 10. Uygulama ve doğrulama durumu
+
+Tamamlanan otomatik doğrulama:
+
+- Core volume/topology/QEM/gates/simplify setlerinin tamamı geçti.
+- Önceliğin genel limiti aşabildiği, aynı patch'in kilitlendiği, edge-komşu
+  patch'in Aşama B'ye kalabildiği ve minimum-retained alanının karara katılmadığı
+  doğrudan test edildi.
+- Blender 5.0.1 background geometri, ana döngü, operatör ve transaction testleri
+  geçti.
+- `dist/low-poly-mesh-optimizer-0.2.0.zip` yeniden üretildi; temiz Blender
+  sürecinde install/enable/disable testi geçti.
+- Bir warm-up ve iki ölçümlü determinism koşusu
+  `results/performance/volume-region-policy-acceptance/` altına yazıldı.
+
+| Girdi | Son üçgen | Aşama A/B | Genel fark | Core medyan | Durma nedeni |
+|---|---:|---:|---:|---:|---|
+| 108 | 80 | 8 / 6 | `%0` | `0,067 sn` | `total_volume_limit_reached` |
+| 972 | 754 | 95 / 14 | `%0` | `0,666 sn` | `region_lock_exhausted` |
+| 10.092 | 7.694 | 1.165 / 34 | `%0` | `8,381 sn` | `region_lock_exhausted` |
+
+İki ölçüm her girdi içinde aynı rapor, sayaç ve output fingerprint'i üretti.
+Ampirik core-time ölçek üssü `1,066` oldu.
+
+Kalan kabul kapısı: Foreground Blender'da kullanıcıyla gerçek mesh üzerinde
+Aşama A+B görsel sonucu incelenmelidir. Kullanıcı kabulü gelmeden ürün davranışı
+tamamlandı ilan edilmez.
+
+Kullanılabilecek mevcut komutlar:
 
 ```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
-  --background --factory-startup `
-  --python-expr "import bpy,sys,numpy; print(bpy.app.version_string, sys.version.split()[0], numpy.__version__)"
+python .\tests\test_core_volume.py
+python .\tests\test_core_simplify.py
+python .\tests\test_core_topology.py
+python .\tests\test_core_qem.py
+python .\tests\test_core_gates.py
+python .\tests\test_addon_install.py
 ```
 
-Bu komut kullanıcı ayarlarından bağımsız, arka planda çalışan temiz bir Blender
-oturumu açar.
+Blender test komutları ve foreground kabul ayrıntıları
+`docs/MANUAL-ACCEPTANCE.md` ile `tests/run_blender_tests.py` içindedir.
 
-## 5. Kabul edilmiş v0.1 kararları
+## 11. Korunacak sınırlar
 
-1. Temel işlem endpoint koruyan **half-edge collapse** olacaktır. Yeni vertex
-   konumu üretilmez; kaynak vertex hedef endpoint'e çöker.
-2. Adaylar **yönlü QEM maliyeti** ile sıralanır. Kuyruk kaydı
-   `(cost, source, target, version)` biçimindedir.
-3. Collapse öncesinde **link condition** ve diğer topolojik kontroller çalışır.
-4. v0.1 yalnız kapalı/watertight mesh kabul eder. Herhangi bir boundary edge
-   bulunan girdi optimizasyon başlamadan reddedilir.
-   Gerekçe: Açık mesh hacmi, boundary politikası ve olası sanal kapatma ayrı bir
-   algoritma/test maliyeti oluşturur; bu maliyet v0.1 için kabul edilmemiştir.
-5. Orijinal yüzey işlem boyunca değişmeyen referans snapshot olarak tutulur.
-6. Çekirdek `bpy` bağımsız olur; Blender erişimi yalnız `addon/` katmanında
-   bulunur.
-7. CGAL v0.1 bağımlılığı değildir. Önce Python/NumPy çekirdeği ölçülecektir.
-8. Aktif obje yerinde değiştirilir, fakat yalnız başarı sonunda tek commit
-   yapılır ve işlem tek Blender Undo adımıdır.
-9. Paylaşılan mesh data commit öncesinde aktif obje için single-user yapılır;
-   diğer objeler değiştirilmez.
-10. Hacim koruması yerel ve toplam olmak üzere iki ayrı mutlak sapma eşiği
-    kullanır. Hem küçülme hem büyüme sınırlandırılır.
+- Yalnız kapalı, üçgenlenmiş ve desteklenen manifold mesh sözleşmesi korunur.
+- Endpoint-preserving yönlü collapse sözleşmesi kullanıcı onayı olmadan
+  değiştirilmez.
+- Mevcut QEM, valans tie-break, exact refresh frontier ve heap compaction
+  iyileştirmeleri korunur; yeni politika kanıtlanmadan performans gerekçesiyle
+  kaldırılmaz.
+- Blender işleminde preflight, rollback ve tek Undo sözleşmesi korunur.
+- Organik şekil koruma ayarları bu iki hacim kuralını sessizce değiştiremez.
+- Eski benchmark sonuçları `results/performance/` altında tarihsel kanıt olarak
+  kalır; ürün davranışını tanımlayan handoff olarak kullanılmaz.
 
-## 6. v0.1 girdi ve çıktı sözleşmesi
+## 12. Tamamlanma tanımı
 
-### Desteklenen girdi
+Görev ancak aşağıdakilerin tamamı sağlanınca bitmiştir:
 
-- Object Mode'da tek aktif `MESH` obje.
-- Uygulanmış scale: `(1, 1, 1)`.
-- Modifier stack boş.
-- Tamamen üçgenlenmiş, tutarlı yönlendirilmiş, kapalı/watertight 2-manifold
-  yüzey; boundary edge bulunmamalıdır.
-- Tek materyal.
-- UV layer, shape key, vertex group ve korunması gereken özel mesh attribute'u
-  yok.
+- İki aşamalı öncelik kodda açıkça vardır.
+- Birinci kuralla collapse edilen bölge tekrar collapse edilemez.
+- Daha önce collapse edilmiş bölge komşuluğu test edilmiş ve raporlanmıştır.
+- Aşama A yerel limite, Aşama B simetrik genel hacim farkına göre çalışır.
+- Aşama A'nın genel limitten gerçekten öncelikli olduğu adversarial testle
+  kanıtlanmıştır.
+- UI yalnız kullanılan iki hacim limitini açık anlamlarıyla gösterir.
+- Core ve Blender otomatik testleri geçer.
+- Gerçek mesh üzerinde kullanıcı görsel kabulü alınır.
 
-Delikli veya başka biçimde açık mesh, aktif mesh değiştirilmeden açıklayıcı
-`open_mesh_unsupported` preflight hatasıyla reddedilir. Bu mesh'ler için sanal
-cap, boundary koruma veya başka bir optimizasyon yolu v0.1'de uygulanmaz.
-
-### Çıktı
-
-- Aktif objenin mesh'i optimize edilmiş üçgen mesh ile değiştirilir.
-- Obje adı ve transformu korunur.
-- İşlem başarılı olmazsa başlangıç mesh'i değişmeden kalır.
-- Kullanıcı sonucu tek Undo işlemiyle geri alabilir.
-
-## 7. Kalite sözleşmesi
-
-Preflight kapalı/watertight mesh şartını doğruladıktan sonra v0.1 her yönlü
-collapse adayını şu sırayla değerlendirir:
-
-1. Güncellik ve link-condition/topoloji.
-2. Korunmuş özellikler.
-3. Duplicate/degenerate triangle ve winding.
-4. Normal flip.
-5. Minimum üçgen açısı.
-6. Yerel hacim sapması.
-7. Toplam hacim bütçesi.
-8. Örneklemeli yüzey mesafesi ve geometrik normal sapması.
-
-**Bilinen sınırlama:** Son kapı orijinal yüzeye karşı örneklemeli bir kontroldür.
-Bu nedenle “ölçülen örnekler tanımlı eşiği aşmadı” anlamına gelir; sürekli
-Hausdorff sınırı veya self-intersection bulunmadığı anlamına gelmez.
-
-Hacim, kapalı başlangıç yüzeyinin mutlak signed volume değerine göre normalize
-edilir. Başlangıç hacmi sayısal olarak anlamsız düzeyde küçükse işlem başlamaz.
-Ayrıntılı formüller mimari belgededir.
-
-## 8. Belgelenmiş kullanıcı ayarları
-
-Temel panel:
-
-- `optimization_mode = TARGET_RATIO | VOLUME_LIMIT`
-- `minimum_retained_volume_ratio = 0.90` (`VOLUME_LIMIT` için)
-
-- `target_ratio = 0.50`
-- `max_total_volume_drift = 0.01`
-
-Gelişmiş panel:
-
-- `max_local_volume_drift = 0.005`
-- `max_surface_distance_ratio = 0.01`
-- `max_normal_deviation_deg = 25`
-
-İç güvenlik değeri `min_triangle_angle_deg = 5` olarak dondurulmuştur. Karar
-gerekçeleri `results/phase0b-decisions.md` içindedir.
-
-Sonuç raporu en az şu alanları içerir:
-
-- Başlangıç ve sonuç üçgen sayısı.
-- İstenen ve ulaşılan oran.
-- Kabul edilen collapse sayısı.
-- Kapı başına ret sayısı.
-- Son toplam hacim sapması.
-- Uyarılar ve durma nedeni.
-
-Kalite kapıları nedeniyle hedefe ulaşılamadığında durma nedeni
-`quality_budget_exhausted` olur.
-
-Hacim modunda en az bir aday minimum hacim tabanı nedeniyle reddedilmiş ve
-başka kabul edilebilir aday kalmamışsa durma nedeni `volume_limit_reached` olur.
-
-## 9. Araştırma ve sonraki fazlar
-
-- **Faz 0A ölçümü:** Adaptif barycentric grid bilinen adversarial ihlallerde
-  sıfır kaçırma sağladı; Faz 0B maliyet ölçümü tamamlanmadan ürün varsayılanı
-  olarak dondurulmayacak.
-- **Hipotez:** Hacim kapısı, mesafe ve normal kapılarının yakalamadığı yararlı
-  vakaları yakalayabilir. Ablation ölçümü yapılmadan ürün iddiası olmayacak.
-- **Faz 2 araştırması:** Normal konisi, UV/material/sharp sınırları ve ağırlıklı
-  özellik koruması. Normal konisinin tek başına crease koruduğu varsayılmayacak.
-- **Faz 3 yönü:** Ortak orijinal vertex buffer ile farklı LOD index buffer'ları.
-  Bu yol Blender'a ayrı compact mesh üretme yolundan ayrıdır.
-- **Faz 4:** Yalnız profil sonucu gerekirse native çekirdek veya meshoptimizer.
-- **Faz 5:** Paketleme, dağıtım ve güncel lisans incelemesi.
-- **Üretim öncesi zorunlu inceleme:** Delikli ve diğer açık mesh'lerin nasıl
-  optimize edileceği yeniden değerlendirilecek. Bu inceleme; destek ekleme,
-  ayrı bir çalışma modu geliştirme veya kapsam dışı durumunu ürün sözleşmesinde
-  açıkça sürdürme kararlarından biriyle sonuçlanmalıdır.
-
-## 10. Devam sırası
-
-1. ~~Yukarıdaki PowerShell komutuyla ortamı yeniden doğrula.~~ **Tamamlandı.**
-2. ~~[`docs/PHASE0-VALIDATION-PLAN.md`](docs/PHASE0-VALIDATION-PLAN.md)
-   içindeki **Faz 0A minimal spike** çalışmasını tamamla.~~ **Tamamlandı.**
-3. ~~**Faz 0B baseline harness** çalışmasını uygula.~~ **Tamamlandı.**
-4. ~~Sonuçları kaydet ve açık örnekleme/default kararlarını dondur.~~
-   **Tamamlandı.**
-5. [`docs/PHASE1-IMPLEMENTATION-PLAN.md`](docs/PHASE1-IMPLEMENTATION-PLAN.md)
-   içindeki dikey dilimleri sırayla uygula. **Dilim 1–7 kodu hazır; sıradaki
-   zorunlu kapı foreground panel/Undo kabulü, ardından Faz 1 baseline ve sonuç
-   artefaktlarıdır.**
-
-Bu sıra değiştirilecekse gerekçe ve yeni karar önce belgelerde güncellenmelidir.
-
-Faz 0A otomatik koşusu:
-
-```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
-  --background --factory-startup --python-exit-code 1 `
-  --python .\spike\run_phase0a.py -- `
-  --output .\results\phase0a
-```
-
-Foreground Undo kabulü kullanıcı etkileşimi gerektirir. Hazır harness:
-
-```powershell
-& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
-  --factory-startup --python .\spike\undo_acceptance.py -- `
-  --manual --output .\results\phase0a\foreground-undo.json
-```
-
-Açılan mesajdaki `1. Run Transaction Probe` düğmesine bir kez tıklanır. Harness,
-gerçek UI operatörü event döngüsünü tamamladıktan sonra Blender Undo operatörünü
-tam bir kez çağırır; geometriyi ve paylaşılan mesh-data bağlantısını doğrulayıp
-sonucu otomatik yazar. F3, sahneye tıklama veya Ctrl+Z gerekmez.
+Bu koşullardan biri eksikse "istenen Volume Limit davranışı uygulandı" denmez.

@@ -1,0 +1,31 @@
+{
+  "available_ram_bytes": 16725286912,
+  "blender_build_hash": "a3db93c5b259",
+  "blender_version": "5.0.1",
+  "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_volume_performance.py' -- --repeats 3 --warmups 1 --volume-floor 0.90 --inputs '.\\closed_cube_108_triangles.obj' '.\\closed_cube_972_triangles.obj' '.\\closed_cube_10092_triangles.obj' --output '.\\results\\performance\\p2-accepted'",
+  "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "git_commit": "c3656faac840791dbf85f44db5f8a77a0906087a",
+  "git_dirty": true,
+  "git_status": [
+    "M HANDOFF.md",
+    " M core/simplify.py",
+    " M core/topology.py",
+    " M docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md",
+    " M tests/test_core_qem.py",
+    " M tests/test_core_topology.py",
+    "?? humanoid_closed_50000_triangles.obj",
+    "?? metrics/run_volume_performance.py",
+    "?? organic_creature_closed_50000_triangles.obj",
+    "?? results/performance/"
+  ],
+  "logical_cpu_count": 12,
+  "measured_repetitions": 3,
+  "minimum_retained_volume_ratio": 0.9,
+  "numpy_version": "1.26.4",
+  "os": "Windows-10-10.0.26200-SP0",
+  "python_version": "3.11.13",
+  "timestamp": "2026-08-10T06:55:59.903238+03:00",
+  "timezone": "Turkey Standard Time",
+  "total_ram_bytes": 33462296576,
+  "warmup_runs": 1
+}

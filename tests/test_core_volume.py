@@ -92,6 +92,39 @@ def main() -> None:
     assert boundary.current_closed_volume == before - 0.2
     cases.append("local_total_threshold_boundaries")
 
+    for initial_volume in (10.0, -10.0):
+        local_state = VolumeState.create(initial_volume, 2.0)
+        for delta in (1.0, -1.0):
+            at_limit = local_state.evaluate_max_local_volume_drift(delta, 0.10)
+            assert at_limit.rejection_reason is None
+            assert np.isclose(at_limit.local_drift, 0.10)
+        for delta in (1.0 + 1e-10, -1.0 - 1e-10):
+            over_limit = local_state.evaluate_max_local_volume_drift(delta, 0.10)
+            assert over_limit.rejection_reason == "local_volume_drift"
+    cases.append("standalone_local_volume_boundaries_both_orientations")
+
+    for initial_volume in (10.0, -10.0):
+        total_state = VolumeState.create(initial_volume, 2.0)
+        for delta in (1.0, -1.0):
+            at_limit = total_state.evaluate_max_total_volume_drift(delta, 0.10)
+            assert at_limit.rejection_reason is None
+            assert np.isclose(at_limit.total_drift, 0.10)
+        for delta in (1.0 + 1e-10, -1.0 - 1e-10):
+            over_limit = total_state.evaluate_max_total_volume_drift(delta, 0.10)
+            assert over_limit.rejection_reason == "total_volume_drift"
+    cases.append("standalone_total_volume_boundaries_both_orientations")
+
+    priority_overage = VolumeState.create(10.0, 2.0)
+    priority_overage.accept(2.0)
+    assert (
+        priority_overage.evaluate_max_total_volume_drift(0.1, 0.10).rejection_reason
+        == "total_volume_drift"
+    )
+    recovery = priority_overage.evaluate_max_total_volume_drift(-1.5, 0.10)
+    assert recovery.rejection_reason is None
+    assert np.isclose(recovery.total_drift, 0.05)
+    cases.append("priority_overage_allows_only_total_drift_recovery")
+
     retained = VolumeState.create(10.0, 2.0)
     at_floor = retained.evaluate_minimum_retained_volume(-1.0, 0.90)
     assert at_floor.rejection_reason is None

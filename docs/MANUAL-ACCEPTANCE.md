@@ -15,11 +15,32 @@ Komut `dist/low-poly-mesh-optimizer-0.2.0.zip` üretir. Blender 5.0.1 içinde:
 3. Üretilen ZIP'i seç ve **Low-Poly Mesh Optimizer** eklentisini etkinleştir.
 4. 3D View'da `N > Low-Poly` panelini aç.
 
-`Optimization Goal > Volume Limit` seçildiğinde `Minimum Retained Volume`
-varsayılan `%90` olur. Bu mod üçgen hedefini yok sayar; başlangıç mutlak
-hacminin seçilen oranından daha azını bırakacak adayları reddeder ve uygun aday
-kalmayana kadar devam eder. Bu modda yalnız yapısal topoloji/dejenere kontrolleri
-ve minimum hacim tabanı çalışır; normal ve yüzey kalite kapıları uygulanmaz.
+`Optimization Goal > Volume Limit` seçildiğinde panel iki zorunlu limit gösterir:
+
+- `Max Volume Change Per Independent Region` varsayılan `%0,5`.
+- `Max Total Volume Drift` varsayılan `%1`.
+
+İlk geçiş yalnız daha önce collapse edilmemiş ve önceki collapse patch'lerine
+edge-komşu olmayan bölgeleri seçer. Tek collapse farkı ilk limitin altındaysa
+genel limite bakmadan kabul eder ve patch'i tekrar collapse edilemeyecek biçimde
+kilitler. Bu geçiş bütün mesh için tükendikten sonra ikinci geçiş başlar; kalan
+adayları başlangıç hacmine göre simetrik genel fark limitiyle değerlendirir.
+Triangle Target ve eski `Minimum Retained Volume` bu modun kararına katılmaz.
+
+`Advanced / Shape Protection` bölümündeki `Preserve Surface Shape`, normal
+flip, minimum üçgen açısı, sampled surface
+  distance ve normal-deviation kapılarını açar. `Max Surface Distance`, BBox
+  diagonal oranıdır.
+
+Sonuç paneli priority/total kabul sayılarını, region-lock retlerini, komşuluk ve
+yerel-limit ertelemelerini, son genel farkı ve ilk geçişin genel limiti aşıp
+aşmadığını göstermelidir. `total_volume_limit_reached`,
+`region_lock_exhausted` ve gerekirse `shape_budget_exhausted` nedenleri ayrı
+görünmelidir.
+
+Balanced (`%0,05` collapse hacmi, `%0,5` BBox, `20°`) ve Conservative
+(`%0,01`, `%0,2`, `12°`) değerleri yalnız ölçüm adaylarıdır; foreground siluet
+ve özellik kabulü alınmadan ürün varsayılanı/preset'i sayılmaz.
 
 Desteklenen obje Object Mode'da aktif, scale uygulanmış, modifiersız, tamamen
 üçgenlenmiş, tutarlı yönlendirilmiş ve kapalı/watertight olmalıdır. Bu sürüm UV,

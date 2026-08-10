@@ -8,6 +8,7 @@ from core.mesh_validation import topology_preflight
 
 
 FaceKey = tuple[int, int, int]
+EdgeKey = tuple[int, int]
 
 
 def _face_key(tri: np.ndarray) -> FaceKey:
@@ -28,6 +29,10 @@ class CollapseDelta:
     removed_faces: tuple[int, ...]
     rewired_faces: tuple[int, ...]
     rewired_tris: np.ndarray
+    removed_edges: tuple[EdgeKey, ...]
+    added_edges: tuple[EdgeKey, ...]
+    adjacency_changed_vertices: tuple[int, ...]
+    quadric_changed_vertices: tuple[int, ...]
 
 
 class Topology:
@@ -151,12 +156,31 @@ class Topology:
             new_keys.add(key)
 
         rewired_tris.setflags(write=False)
+        source_neighbors = self.v_neighbors[source]
+        removed_edges = sorted(
+            tuple(sorted((source, neighbor))) for neighbor in source_neighbors
+        )
+        added_edges = sorted(
+            tuple(sorted((target, neighbor)))
+            for neighbor in source_neighbors - {target}
+            if tuple(sorted((target, neighbor))) not in self.edge_tris
+        )
+
+        adjacency_changed = {
+            vertex
+            for edge in (*removed_edges, *added_edges)
+            for vertex in edge
+        }
         return CollapseDelta(
             source,
             target,
             tuple(removed),
             tuple(rewired),
             rewired_tris,
+            tuple(removed_edges),
+            tuple(added_edges),
+            tuple(sorted(adjacency_changed)),
+            (target,),
         ), None
 
     def apply(self, delta: CollapseDelta) -> None:

@@ -220,7 +220,7 @@ Bu sınır yalnız teknik bir varsayım değildir; v0.1 maliyet kararıdır. Aç
 için cap üretimi, boundary semantiği veya alternatif normalize metrik çekirdeğe
 hazırlık amacıyla eklenmez.
 
-### 8.2 Yerel ve toplam hacim bütçesi
+### 8.2 Triangle Target yerel ve toplam hacim bütçesi
 
 Aday patch için aynı yerel orijin kullanılarak:
 
@@ -247,23 +247,46 @@ Patch hesabında bütün koordinatlardan ortak bir yerel orijin çıkarılır. E
 yeni yerel patch aynı dış sınırı paylaştığı için fark ötelemeden bağımsızdır;
 yerel koordinatlar float64 hassasiyet kaybını azaltır.
 
-### 8.3 Minimum korunan hacim modu
+### 8.3 İki aşamalı Volume Limit modu
 
 `VOLUME_LIMIT` modu üçgen hedefini döngü sonlandırma koşulu olarak kullanmaz.
-Her aday için:
+İlk aşama daha önce collapse edilmemiş ve daha önce collapse edilmiş patch'lere
+edge-komşu olmayan adayları tüketir. Aday bölge,
+`CollapseDelta.removed_faces + rewired_faces` kararlı face-slot kümesidir.
+
+```text
+priority_local_drift = abs(delta_volume) / abs(initial_closed_volume)
+priority_local_drift <= max_local_volume_drift
+```
+
+Bu koşulu geçen collapse genel hacim farkına bakılmadan kabul edilir. Patch'in
+face kimlikleri `priority_locked_faces` kümesine eklenir ve sonraki hiçbir aday
+bu patch'e yeniden dokunamaz. İlk aşamada uygun aday kaldığı sürece ikinci aşama
+başlamaz.
+
+İlk aşama tükendiğinde bütün canlı yönlerden yeni aday kuyruğu kurulur. Kilitli
+patch'e dokunmayan kalan adaylar için:
 
 ```text
 candidate_volume = current_closed_volume + delta_volume
-retained_ratio = abs(candidate_volume) / abs(initial_closed_volume)
-retained_ratio >= minimum_retained_volume_ratio
+candidate_total_drift = abs(candidate_volume - initial_closed_volume)
+                        / abs(initial_closed_volume)
+candidate_total_drift <= max_total_volume_drift
 ```
 
-şartı aranır. Varsayılan minimum oran `0.90` değeridir. Bu tek yönlü bir alt
-sınırdır: hacim artışı bu kapı tarafından engellenmez. Bu mod yerel/toplam
-mutlak drift, normal flip, minimum üçgen açısı, yüzey mesafesi ve normal sapması
-kapılarını uygulamaz. Manifold topoloji, link condition ve duplicate/dejenere
-yüz kontrolleri yapısal güvenlik şartı olarak korunur. Kuyrukta kabul edilebilir
-aday kalmayınca işlem durur.
+şartı aranır. Genel fark simetriktir; hacim artışı ve azalması aynı biçimde
+sınırlandırılır. Genel fark nedeniyle ertelenen adaylar, başka bir kabul current
+volume değerini değiştirdiyse yeniden değerlendirilir.
+
+`minimum_retained_volume_ratio` ve `limit_volume_change_per_collapse` yalnız
+eski sahne/API uyumluluğu için veri sözleşmesinde tutulur; Volume Limit kararına
+katılmaz ve panelde gösterilmez. `preserve_surface_shape` bağımsız opt-in kapı
+olarak normal flip, minimum üçgen açısı, örneklemeli yüzey mesafesi ve normal
+sapmasını etkinleştirir. Yalnız bu durumda orijinal mesh BVH referansı kurulur.
+
+Nihai stop reason genel farkta `total_volume_limit_reached`, kilitli patch'ler
+baskınsa `region_lock_exhausted`, şekil kapıları baskınsa
+`shape_budget_exhausted` olur.
 
 ## 9. Geometrik kabul kapıları
 
@@ -364,7 +387,9 @@ kenarları da yeni sürümle tekrar kuyruğa ekler.
 class SimplifyOptions:
     optimization_mode: Literal["TARGET_RATIO", "VOLUME_LIMIT"]
     target_ratio: float                 # 0 < value <= 1
-    minimum_retained_volume_ratio: float # 0 <= value <= 1
+    minimum_retained_volume_ratio: float # deprecated compatibility field
+    limit_volume_change_per_collapse: bool = False # deprecated compatibility field
+    preserve_surface_shape: bool = False
     max_local_volume_drift: float       # 0 <= value <= 1
     max_total_volume_drift: float       # 0 <= value <= 1
     max_surface_distance_ratio: float   # 0 <= value <= 1, bbox diagonal oranı
@@ -378,11 +403,21 @@ class SimplifyReport:
     requested_ratio: float
     achieved_ratio: float
     accepted_collapses: int
+    accepted_priority_collapses: int
+    accepted_total_collapses: int
+    adjacency_deferred_candidates: int
+    local_limit_deferred_candidates: int
+    region_lock_rejections: int
+    independent_region_pass_complete: bool
+    priority_exceeded_total_limit: bool
     rejected_by_reason: dict[str, int]
+    max_sampled_surface_distance_ratio: float | None
+    max_sampled_normal_deviation_deg: float | None
     final_volume_drift: float
     final_retained_volume_ratio: float
     stop_reason: Literal[
-        "target_reached", "volume_limit_reached", "quality_budget_exhausted"
+        "target_reached", "total_volume_limit_reached", "region_lock_exhausted",
+        "shape_budget_exhausted", "quality_budget_exhausted"
     ]
     warnings: list[str]
 ```
@@ -396,7 +431,7 @@ normal_flip
 triangle_quality
 local_volume_drift
 total_volume_drift
-minimum_retained_volume
+region_lock
 surface_distance
 normal_deviation
 ```

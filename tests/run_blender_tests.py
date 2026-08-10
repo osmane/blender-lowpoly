@@ -156,9 +156,16 @@ def main() -> None:
     assert options.optimization_mode == "TARGET_RATIO"
     assert options.target_ratio == 0.50 and options.max_normal_deviation_deg == 25.0
     assert options.minimum_retained_volume_ratio == 0.90
+    assert not options.limit_volume_change_per_collapse
+    assert not options.preserve_surface_shape
     try:
         SimplifyOptions(target_ratio=0.0)
         raise AssertionError("Expected option validation")
+    except ValueError:
+        pass
+    try:
+        SimplifyOptions(limit_volume_change_per_collapse=1)
+        raise AssertionError("Expected boolean option validation")
     except ValueError:
         pass
     passed.append("frozen_options")

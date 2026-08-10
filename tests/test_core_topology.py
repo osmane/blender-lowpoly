@@ -47,14 +47,28 @@ def main() -> None:
     cube = Topology(verts, tris)
     (_source, _target), cube_plan = _first_valid(cube)
     before = cube.compact_tris()
+    before_edges = set(cube.edge_tris)
+    before_neighbors = {
+        vertex: set(neighbors) for vertex, neighbors in cube.v_neighbors.items()
+    }
     tris_identity = id(cube.tris)
     alive_identity = id(cube.t_alive)
     cube.apply(cube_plan)
+    after_edges = set(cube.edge_tris)
+    changed_neighbors = {
+        vertex
+        for vertex in set(before_neighbors) | set(cube.v_neighbors)
+        if before_neighbors.get(vertex, set()) != cube.v_neighbors.get(vertex, set())
+    }
+    assert set(cube_plan.removed_edges) == before_edges - after_edges
+    assert set(cube_plan.added_edges) == after_edges - before_edges
+    assert set(cube_plan.adjacency_changed_vertices) == changed_neighbors
+    assert cube_plan.quadric_changed_vertices == (cube_plan.target,)
     assert id(cube.tris) == tris_identity and id(cube.t_alive) == alive_identity
     assert cube.alive_triangle_count == len(before) - 2
     cube.validate_invariants()
     assert euler_characteristic(int(cube.v_alive.sum()), cube.compact_tris()) == 2
-    cases.append("cube_local_delta_apply_invariants")
+    cases.append("cube_local_delta_apply_invariants_and_exact_frontier")
 
     verts, tris = icosahedron()
     sphere = Topology(verts, tris)

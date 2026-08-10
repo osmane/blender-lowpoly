@@ -32,7 +32,7 @@ bl_info = {
     "version": (0, 2, 0),
     "blender": (5, 0, 0),
     "location": "View3D > Sidebar > Low-Poly",
-    "description": "Triangle-targeted or volume-limited simplification for closed triangular meshes",
+    "description": "Triangle-targeted or two-stage volume-limited simplification for closed triangular meshes",
     "category": "Object",
 }
 

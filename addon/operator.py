@@ -61,6 +61,7 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
             reference = (
                 BlenderBVHReference.from_mesh(verts, tris)
                 if options.optimization_mode == "TARGET_RATIO"
+                or options.preserve_surface_shape
                 else None
             )
             volume_state = VolumeState.from_mesh(verts, tris)
@@ -99,10 +100,22 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
             report=asdict(report),
             shared_data_split=commit.shared_data_split,
         )
-        if report.stop_reason == "volume_limit_reached":
+        if report.stop_reason == "total_volume_limit_reached":
             self.report(
                 {"INFO"},
-                f"Volume-limit optimization finished at {report.final_retained_volume_ratio:.1%} "
+                f"Total volume drift stopped at {report.final_volume_drift:.1%} "
+                f"({report.final_triangles} triangles).",
+            )
+        elif report.stop_reason == "region_lock_exhausted":
+            self.report(
+                {"INFO"},
+                f"Protected priority regions stopped further collapses "
+                f"({report.final_triangles} triangles).",
+            )
+        elif report.stop_reason == "shape_budget_exhausted":
+            self.report(
+                {"WARNING"},
+                f"Shape protection stopped at {report.final_retained_volume_ratio:.1%} "
                 f"retained volume ({report.final_triangles} triangles).",
             )
         elif report.stop_reason == "quality_budget_exhausted":

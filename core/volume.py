@@ -93,6 +93,21 @@ class RetainedVolumeEvaluation:
     retained_volume_ratio: float
 
 
+@dataclass(frozen=True)
+class LocalVolumeEvaluation:
+    rejection_reason: str | None
+    delta_volume: float
+    local_drift: float
+
+
+@dataclass(frozen=True)
+class TotalVolumeEvaluation:
+    rejection_reason: str | None
+    delta_volume: float
+    candidate_closed_volume: float
+    total_drift: float
+
+
 @dataclass
 class VolumeState:
     initial_closed_volume: float
@@ -147,15 +162,63 @@ class VolumeState:
         if not 0.0 <= local_limit <= 1.0 or not 0.0 <= total_limit <= 1.0:
             raise ValueError("volume drift limits must satisfy 0 <= value <= 1")
 
+        local_evaluation = self.evaluate_max_local_volume_drift(delta_volume, local_limit)
+        total_evaluation = self.evaluate_max_total_volume_drift(delta_volume, total_limit)
+        reason = local_evaluation.rejection_reason
+        if reason is None:
+            reason = total_evaluation.rejection_reason
+        return VolumeEvaluation(
+            reason,
+            delta_volume,
+            total_evaluation.candidate_closed_volume,
+            local_evaluation.local_drift,
+            total_evaluation.total_drift,
+        )
+
+    def evaluate_max_local_volume_drift(
+        self,
+        delta_volume: float,
+        max_local_volume_drift: float,
+    ) -> LocalVolumeEvaluation:
+        """Limit one collapse against the initial closed mesh's absolute volume."""
+
+        delta_volume = float(delta_volume)
+        local_limit = float(max_local_volume_drift)
+        if not np.isfinite(delta_volume) or not np.isfinite(local_limit):
+            raise ValueError("local volume evaluation inputs must be finite")
+        if not 0.0 <= local_limit <= 1.0:
+            raise ValueError("max_local_volume_drift must satisfy 0 <= value <= 1")
+
         local_drift = abs(delta_volume) / self.denominator
+        reason = (
+            "local_volume_drift"
+            if local_drift > local_limit + THRESHOLD_TOLERANCE
+            else None
+        )
+        return LocalVolumeEvaluation(reason, delta_volume, local_drift)
+
+    def evaluate_max_total_volume_drift(
+        self,
+        delta_volume: float,
+        max_total_volume_drift: float,
+    ) -> TotalVolumeEvaluation:
+        """Limit accumulated absolute drift from the initial closed volume."""
+
+        delta_volume = float(delta_volume)
+        total_limit = float(max_total_volume_drift)
+        if not np.isfinite(delta_volume) or not np.isfinite(total_limit):
+            raise ValueError("total volume evaluation inputs must be finite")
+        if not 0.0 <= total_limit <= 1.0:
+            raise ValueError("max_total_volume_drift must satisfy 0 <= value <= 1")
+
         candidate = self.current_closed_volume + delta_volume
         total_drift = abs(candidate - self.initial_closed_volume) / self.denominator
-        reason = None
-        if local_drift > local_limit + THRESHOLD_TOLERANCE:
-            reason = "local_volume_drift"
-        elif total_drift > total_limit + THRESHOLD_TOLERANCE:
-            reason = "total_volume_drift"
-        return VolumeEvaluation(reason, delta_volume, candidate, local_drift, total_drift)
+        reason = (
+            "total_volume_drift"
+            if total_drift > total_limit + THRESHOLD_TOLERANCE
+            else None
+        )
+        return TotalVolumeEvaluation(reason, delta_volume, candidate, total_drift)
 
     def evaluate_minimum_retained_volume(
         self,

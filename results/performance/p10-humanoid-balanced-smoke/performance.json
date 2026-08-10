@@ -1,0 +1,229 @@
+{
+  "empirical_scaling_exponent": null,
+  "environment": {
+    "available_ram_bytes": 17485946880,
+    "blender_build_hash": "a3db93c5b259",
+    "blender_version": "5.0.1",
+    "command": "'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python-exit-code 1 --python '.\\metrics\\run_volume_performance.py' -- --repeats 1 --warmups 1 --volume-floor 0.90 --shape-profile organic-balanced --inputs '.\\humanoid_closed_50000_triangles.obj' --output '.\\results\\performance\\p10-humanoid-balanced-smoke'",
+    "cpu_model": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+    "git_commit": "c3656faac840791dbf85f44db5f8a77a0906087a",
+    "git_dirty": true,
+    "git_status": [
+      "M HANDOFF.md",
+      " M addon/operator.py",
+      " M addon/settings.py",
+      " M addon/ui.py",
+      " M core/contracts.py",
+      " M core/simplify.py",
+      " M core/topology.py",
+      " M core/volume.py",
+      " M docs/PERFORMANCE-OPTIMIZATION-HANDOFF.md",
+      " M tests/run_blender_tests.py",
+      " M tests/test_addon_operator.py",
+      " M tests/test_core_qem.py",
+      " M tests/test_core_simplify.py",
+      " M tests/test_core_topology.py",
+      " M tests/test_core_volume.py",
+      "?? humanoid_closed_50000_triangles.obj",
+      "?? metrics/run_volume_performance.py",
+      "?? organic_creature_closed_50000_triangles.obj",
+      "?? results/performance/"
+    ],
+    "logical_cpu_count": 12,
+    "measured_repetitions": 1,
+    "minimum_retained_volume_ratio": 0.9,
+    "numpy_version": "1.26.4",
+    "os": "Windows-10-10.0.26200-SP0",
+    "python_version": "3.11.13",
+    "shape_profile": "organic-balanced",
+    "simplify_options": {
+      "limit_volume_change_per_collapse": true,
+      "max_local_volume_drift": 0.0005,
+      "max_normal_deviation_deg": 20.0,
+      "max_surface_distance_ratio": 0.005,
+      "max_total_volume_drift": 0.01,
+      "min_triangle_angle_deg": 5.0,
+      "minimum_retained_volume_ratio": 0.9,
+      "optimization_mode": "VOLUME_LIMIT",
+      "preserve_surface_shape": true,
+      "target_ratio": 0.5
+    },
+    "timestamp": "2026-08-10T08:06:37.223011+03:00",
+    "timezone": "Turkey Standard Time",
+    "total_ram_bytes": 33462296576,
+    "warmup_runs": 1
+  },
+  "rows": [
+    {
+      "final_triangles": 9878,
+      "final_vertices": 4941,
+      "input": "G:\\MyProject-G\\blender-lowpoly\\humanoid_closed_50000_triangles.obj",
+      "input_bytes": 1995611,
+      "input_name": "humanoid_closed_50000_triangles.obj",
+      "input_sha256": "ca5efe3bd477f38939ca14ef6d725d0ce8a4301be6bb5fd9f7a39b798cf4fed9",
+      "input_triangles": 50000,
+      "input_vertices": 25002,
+      "measured_repetitions": 1,
+      "minimum_retained_volume_ratio": 0.9,
+      "output_fingerprint": "3c5066258c033144e529ad3a374e836f31df14aafad3c29a56c2775fc88aae6c",
+      "performance": {
+        "accepted_valence_samples": 20061,
+        "average_refresh_affected_vertices": 6.44559094760979,
+        "average_refresh_degree_scans": 39.30496984198196,
+        "average_source_valence": 5.44559094760979,
+        "average_target_valence": 5.649917750859878,
+        "heap_pops": 1169638,
+        "heap_pushes": 1169638,
+        "heap_rebuild_records": 0,
+        "heap_rebuilds": 0,
+        "max_heap_size": 442158,
+        "max_source_valence": 9,
+        "max_target_valence": 13,
+        "refresh_affected_vertices": 129305,
+        "refresh_calls": 20061,
+        "refresh_degree_scans": 788497,
+        "stale_heap_pops": 1094745
+      },
+      "report": {
+        "accepted_collapses": 20061,
+        "achieved_ratio": 0.19756,
+        "final_retained_volume_ratio": 0.9674196216335776,
+        "final_triangles": 9878,
+        "final_volume_drift": 0.03258037836642232,
+        "initial_triangles": 50000,
+        "limit_volume_change_per_collapse": true,
+        "max_local_volume_drift": 0.0005,
+        "max_normal_deviation_deg": 20.0,
+        "max_sampled_normal_deviation_deg": 19.993161924666794,
+        "max_sampled_surface_distance_ratio": 0.004978939039695493,
+        "max_surface_distance_ratio": 0.005,
+        "min_triangle_angle_deg": 5.0,
+        "minimum_retained_volume_ratio": 0.9,
+        "optimization_mode": "VOLUME_LIMIT",
+        "preserve_surface_shape": true,
+        "rejected_by_reason": {
+          "local_volume_drift": 590,
+          "normal_deviation": 2445,
+          "normal_flip": 10043,
+          "surface_distance": 15,
+          "triangle_quality": 41739
+        },
+        "requested_ratio": 0.5,
+        "stop_reason": "shape_budget_exhausted",
+        "warnings": []
+      },
+      "runs": [
+        {
+          "final_triangles": 9878,
+          "final_vertices": 4941,
+          "input_triangles": 50000,
+          "input_vertices": 25002,
+          "output_fingerprint": "3c5066258c033144e529ad3a374e836f31df14aafad3c29a56c2775fc88aae6c",
+          "performance": {
+            "accepted_valence_samples": 20061,
+            "average_refresh_affected_vertices": 6.44559094760979,
+            "average_refresh_degree_scans": 39.30496984198196,
+            "average_source_valence": 5.44559094760979,
+            "average_target_valence": 5.649917750859878,
+            "heap_pops": 1169638,
+            "heap_pushes": 1169638,
+            "heap_rebuild_records": 0,
+            "heap_rebuilds": 0,
+            "max_heap_size": 442158,
+            "max_source_valence": 9,
+            "max_target_valence": 13,
+            "refresh_affected_vertices": 129305,
+            "refresh_calls": 20061,
+            "refresh_degree_scans": 788497,
+            "stale_heap_pops": 1094745
+          },
+          "report": {
+            "accepted_collapses": 20061,
+            "achieved_ratio": 0.19756,
+            "final_retained_volume_ratio": 0.9674196216335776,
+            "final_triangles": 9878,
+            "final_volume_drift": 0.03258037836642232,
+            "initial_triangles": 50000,
+            "limit_volume_change_per_collapse": true,
+            "max_local_volume_drift": 0.0005,
+            "max_normal_deviation_deg": 20.0,
+            "max_sampled_normal_deviation_deg": 19.993161924666794,
+            "max_sampled_surface_distance_ratio": 0.004978939039695493,
+            "max_surface_distance_ratio": 0.005,
+            "min_triangle_angle_deg": 5.0,
+            "minimum_retained_volume_ratio": 0.9,
+            "optimization_mode": "VOLUME_LIMIT",
+            "preserve_surface_shape": true,
+            "rejected_by_reason": {
+              "local_volume_drift": 590,
+              "normal_deviation": 2445,
+              "normal_flip": 10043,
+              "surface_distance": 15,
+              "triangle_quality": 41739
+            },
+            "requested_ratio": 0.5,
+            "stop_reason": "shape_budget_exhausted",
+            "warnings": []
+          },
+          "shared_data_split": false,
+          "timings_seconds": {
+            "commit_seconds": 0.008503799996105954,
+            "import_seconds": 0.016945600014878437,
+            "operator_seconds": 92.3873453999986,
+            "preflight_seconds": 1.955820200004382,
+            "setup_seconds": 1.0178240000095684,
+            "simplify_seconds": 89.38476289997925,
+            "snapshot_seconds": 0.02042700001038611,
+            "total_seconds": 92.40429429998039
+          }
+        }
+      ],
+      "shape_profile": "organic-balanced",
+      "timings_seconds": {
+        "commit_seconds": {
+          "max": 0.008503799996105954,
+          "median": 0.008503799996105954,
+          "min": 0.008503799996105954
+        },
+        "import_seconds": {
+          "max": 0.016945600014878437,
+          "median": 0.016945600014878437,
+          "min": 0.016945600014878437
+        },
+        "operator_seconds": {
+          "max": 92.3873453999986,
+          "median": 92.3873453999986,
+          "min": 92.3873453999986
+        },
+        "preflight_seconds": {
+          "max": 1.955820200004382,
+          "median": 1.955820200004382,
+          "min": 1.955820200004382
+        },
+        "setup_seconds": {
+          "max": 1.0178240000095684,
+          "median": 1.0178240000095684,
+          "min": 1.0178240000095684
+        },
+        "simplify_seconds": {
+          "max": 89.38476289997925,
+          "median": 89.38476289997925,
+          "min": 89.38476289997925
+        },
+        "snapshot_seconds": {
+          "max": 0.02042700001038611,
+          "median": 0.02042700001038611,
+          "min": 0.02042700001038611
+        },
+        "total_seconds": {
+          "max": 92.40429429998039,
+          "median": 92.40429429998039,
+          "min": 92.40429429998039
+        }
+      },
+      "warmup_runs": 1
+    }
+  ],
+  "runtime_seconds": 184.2371814000071,
+  "status": "passed"
+}
