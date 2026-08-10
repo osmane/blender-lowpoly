@@ -202,11 +202,7 @@ def _run_once(path: Path, options: SimplifyOptions) -> dict:
 
     started = time.perf_counter()
     volume_state = VolumeState.from_mesh(working_verts, working_tris)
-    reference = (
-        BlenderBVHReference.from_mesh(working_verts, working_tris)
-        if options.preserve_surface_shape
-        else None
-    )
+    reference = BlenderBVHReference.from_mesh(working_verts, working_tris)
     stats = SimplifyStats()
     setup_seconds = time.perf_counter() - started
 
@@ -271,12 +267,22 @@ def _assert_deterministic(path: Path, runs: list[dict]) -> None:
         "final_triangles",
         "output_fingerprint",
         "report",
-        "performance",
     )
     expected = {field: runs[0][field] for field in stable_fields}
+    timing_keys = {"pass_seconds", "prefix_scan_seconds", "replay_seconds"}
+    expected_performance = {
+        key: value
+        for key, value in runs[0]["performance"].items()
+        if key not in timing_keys
+    }
     for index, run in enumerate(runs[1:], start=2):
         actual = {field: run[field] for field in stable_fields}
-        if actual != expected:
+        actual_performance = {
+            key: value
+            for key, value in run["performance"].items()
+            if key not in timing_keys
+        }
+        if actual != expected or actual_performance != expected_performance:
             raise AssertionError(f"{path.name}: measured run {index} was not deterministic")
 
 
@@ -334,14 +340,14 @@ def _markdown(payload: dict) -> str:
         f"Blender: `{environment['blender_version']}`.",
         "",
         f"Warm-ups: {environment['warmup_runs']}; measured repetitions: "
-        f"{environment['measured_repetitions']}; independent-region limit: "
+        f"{environment['measured_repetitions']}; local-removal limit: "
         f"{environment['max_local_volume_drift']:.4%}; total-drift limit: "
         f"{environment['max_total_volume_drift']:.4%}.",
         "",
         f"Shape profile: **{environment['shape_profile']}**.",
         "",
-        "| Input | Triangles | Final | Drift | Priority/total accepts | Region locks | Core median [min-max] s | Operator median s | Heap push/pop/stale | Rebuilds | Peak heap | Max target degree | Refresh degree scans | Fingerprint |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+        "| Input | Triangles | Final | Drift | Attempted/committed | Passes accepted/completed | Recovery | Core median [min-max] s | Operator median s | Heap push/pop/stale | Rebuilds | Peak heap | Max removal valence | Refresh degree scans | Fingerprint |",
+        "|---|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for row in payload["rows"]:
         core = row["timings_seconds"]["simplify_seconds"]
@@ -351,15 +357,15 @@ def _markdown(payload: dict) -> str:
         lines.append(
             f"| {row['input_name']} | {row['input_triangles']:,} | "
             f"{row['final_triangles']:,} | {report['final_volume_drift']:.4%} | "
-            f"{report['accepted_priority_collapses']:,}/"
-            f"{report['accepted_total_collapses']:,} | "
-            f"{report['region_lock_rejections']:,} | "
+            f"{report['attempted_removals']:,}/{report['committed_removals']:,} | "
+            f"{report['accepted_passes']:,}/{report['completed_passes']:,} | "
+            f"{report['recovery_status']} | "
             f"{core['median']:.6f} [{core['min']:.6f}-{core['max']:.6f}] | "
             f"{operator['median']:.6f} | {performance['heap_pushes']:,}/"
             f"{performance['heap_pops']:,}/{performance['stale_heap_pops']:,} | "
             f"{performance.get('heap_rebuilds', 0):,} | "
             f"{performance['max_heap_size']:,} | "
-            f"{performance['max_target_valence']:,} | "
+            f"{performance['max_accepted_vertex_valence']:,} | "
             f"{performance['refresh_degree_scans']:,} | "
             f"`{row['output_fingerprint'][:12]}` |"
         )

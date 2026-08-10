@@ -33,7 +33,7 @@ def main() -> None:
         volume_state=volume_state,
         options=SimplifyOptions(),
     )
-    assert report.stop_reason in ("target_reached", "quality_budget_exhausted")
+    assert report.stop_reason in ("target_reached", "no_progress")
     assert report.final_triangles == len(result_tris)
     assert topology_preflight(result_tris) is None
     assert np.array_equal(verts, original_verts) and np.array_equal(tris, original_tris)

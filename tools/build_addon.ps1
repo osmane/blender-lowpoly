@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = "dist/low-poly-mesh-optimizer-0.2.0.zip"
+    [string]$OutputPath = "dist/low-poly-mesh-optimizer-0.3.0.zip"
 )
 
 $ErrorActionPreference = "Stop"

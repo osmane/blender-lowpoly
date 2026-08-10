@@ -8,9 +8,18 @@ OptimizationMode = Literal["TARGET_RATIO", "VOLUME_LIMIT"]
 StopReason = Literal[
     "target_reached",
     "total_volume_limit_reached",
-    "region_lock_exhausted",
     "shape_budget_exhausted",
     "quality_budget_exhausted",
+    "no_progress",
+    "pass_safety_limit",
+]
+RecoveryStatus = Literal[
+    "not_needed",
+    "salvaged",
+    "no_valid_prefix",
+    "plan_mismatch",
+    "replay_validation_failed",
+    "full_volume_failed",
 ]
 
 
@@ -18,23 +27,21 @@ StopReason = Literal[
 class SimplifyOptions:
     optimization_mode: OptimizationMode = "TARGET_RATIO"
     target_ratio: float = 0.50
-    minimum_retained_volume_ratio: float = 0.90
-    limit_volume_change_per_collapse: bool = False
     preserve_surface_shape: bool = False
     max_local_volume_drift: float = 0.005
     max_total_volume_drift: float = 0.01
     max_surface_distance_ratio: float = 0.01
     max_normal_deviation_deg: float = 25.0
     min_triangle_angle_deg: float = 5.0
+    max_cavity_valence: int = 24
+    max_triangulation_attempts: int = 32
 
     def __post_init__(self) -> None:
         if self.optimization_mode not in ("TARGET_RATIO", "VOLUME_LIMIT"):
             raise ValueError("optimization_mode must be TARGET_RATIO or VOLUME_LIMIT")
         if not 0.0 < self.target_ratio <= 1.0:
             raise ValueError("target_ratio must satisfy 0 < value <= 1")
-        if not 0.0 <= self.minimum_retained_volume_ratio <= 1.0:
-            raise ValueError("minimum_retained_volume_ratio must satisfy 0 <= value <= 1")
-        for name in ("limit_volume_change_per_collapse", "preserve_surface_shape"):
+        for name in ("preserve_surface_shape",):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be a bool")
         for name in ("max_local_volume_drift", "max_total_volume_drift", "max_surface_distance_ratio"):
@@ -45,6 +52,10 @@ class SimplifyOptions:
             raise ValueError("max_normal_deviation_deg must satisfy 0 <= value <= 180")
         if not 0.0 < self.min_triangle_angle_deg <= 60.0:
             raise ValueError("min_triangle_angle_deg must satisfy 0 < value <= 60")
+        if not isinstance(self.max_cavity_valence, int) or self.max_cavity_valence < 3:
+            raise ValueError("max_cavity_valence must be an integer >= 3")
+        if not isinstance(self.max_triangulation_attempts, int) or self.max_triangulation_attempts < 1:
+            raise ValueError("max_triangulation_attempts must be a positive integer")
 
 
 @dataclass
@@ -60,14 +71,26 @@ class SimplifyReport:
     max_normal_deviation_deg: float
     min_triangle_angle_deg: float
     achieved_ratio: float
-    accepted_collapses: int = 0
-    accepted_priority_collapses: int = 0
-    accepted_total_collapses: int = 0
-    adjacency_deferred_candidates: int = 0
-    local_limit_deferred_candidates: int = 0
-    region_lock_rejections: int = 0
-    independent_region_pass_complete: bool = False
-    priority_exceeded_total_limit: bool = False
+    attempted_removals: int = 0
+    committed_removals: int = 0
+    replayed_removals: int = 0
+    selected_prefix_length: int = 0
+    salvaged_prefix_length: int = 0
+    current_pass_id: int = 0
+    completed_passes: int = 0
+    accepted_passes: int = 0
+    pass_removed_counts: list[int] = field(default_factory=list)
+    current_pass_patch_skips: int = 0
+    local_volume_rejections: int = 0
+    rollback_count: int = 0
+    journal_records: int = 0
+    plan_signature_mismatches: int = 0
+    failed_pass_global_error: float | None = None
+    prefix_predicted_global_error: float | None = None
+    prefix_volume_guard: float = 0.0
+    final_full_volume_error: float = 0.0
+    recovery_status: RecoveryStatus = "not_needed"
+    safety_limit_reached: bool = False
     rejected_by_reason: dict[str, int] = field(default_factory=dict)
     max_sampled_surface_distance_ratio: float | None = None
     max_sampled_normal_deviation_deg: float | None = None
@@ -97,25 +120,6 @@ class SimplifyReport:
     def reject(self, reason: str) -> None:
         self.rejected_by_reason[reason] = self.rejected_by_reason.get(reason, 0) + 1
 
-    def accept(self, volume_phase: Literal["priority", "total"] | None = None) -> None:
-        self.accepted_collapses += 1
-        if volume_phase == "priority":
-            self.accepted_priority_collapses += 1
-        elif volume_phase == "total":
-            self.accepted_total_collapses += 1
-        elif volume_phase is not None:
-            raise ValueError(f"unknown volume phase: {volume_phase}")
-
-    def defer_adjacency(self) -> None:
-        self.adjacency_deferred_candidates += 1
-
-    def defer_local_limit(self) -> None:
-        self.local_limit_deferred_candidates += 1
-
-    def reject_region_lock(self) -> None:
-        self.region_lock_rejections += 1
-        self.reject("region_lock")
-
     def observe_surface(
         self,
         sampled_surface_distance_ratio: float,
@@ -144,6 +148,12 @@ class SimplifyReport:
         self.final_volume_drift = float(final_volume_drift)
         self.final_retained_volume_ratio = float(final_retained_volume_ratio)
         self.stop_reason = stop_reason
+
+    @property
+    def accepted_collapses(self) -> int:
+        """Compatibility alias for integrations that have not renamed the field yet."""
+
+        return self.committed_removals
 
 
 @dataclass(frozen=True)

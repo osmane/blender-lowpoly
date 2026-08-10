@@ -22,7 +22,7 @@ class LOWPOLY_PT_main(bpy.types.Panel):
             layout.prop(settings, "max_local_volume_drift")
             layout.prop(settings, "max_total_volume_drift")
             layout.label(text="Triangle count is not used as a stop target", icon="INFO")
-            layout.label(text="Independent regions run before total drift", icon="INFO")
+            layout.label(text="Global volume is checked after each pass", icon="INFO")
         else:
             layout.prop(settings, "target_ratio")
             layout.prop(settings, "max_total_volume_drift")
@@ -62,27 +62,27 @@ class LOWPOLY_PT_main(bpy.types.Panel):
             box.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
             if report.optimization_mode == "VOLUME_LIMIT":
                 box.label(text=f"Retained volume: {report.final_retained_volume_ratio:.4%}")
-                box.label(
-                    text=f"Independent-region limit: {report.max_local_volume_drift:.4%}"
-                )
+                box.label(text=f"Local-drift limit: {report.max_local_volume_drift:.4%}")
                 box.label(text=f"Total-drift limit: {report.max_total_volume_drift:.4%}")
                 box.label(
                     text=(
-                        "Accepted priority / total: "
-                        f"{report.accepted_priority_collapses} / "
-                        f"{report.accepted_total_collapses}"
+                        "Completed / accepted passes: "
+                        f"{report.completed_passes} / {report.accepted_passes}"
                     )
                 )
-                box.label(text=f"Region-lock rejects: {report.region_lock_rejections}")
                 box.label(
                     text=(
-                        "Deferred adjacency / local: "
-                        f"{report.adjacency_deferred_candidates} / "
-                        f"{report.local_limit_deferred_candidates}"
+                        "Attempted / committed removals: "
+                        f"{report.attempted_removals} / {report.committed_removals}"
                     )
                 )
-                if report.priority_exceeded_total_limit:
-                    box.label(text="Priority pass exceeded the total limit", icon="ERROR")
+                if report.recovery_status == "salvaged":
+                    box.label(
+                        text=f"Recovered prefix: {report.salvaged_prefix_length}",
+                        icon="RECOVER_LAST",
+                    )
+                elif report.recovery_status not in ("", "not_needed"):
+                    box.label(text=f"Recovery: {report.recovery_status}", icon="INFO")
                 if not report.preserve_surface_shape:
                     box.label(text="Surface shape gates: Off")
                 else:
@@ -116,7 +116,7 @@ class LOWPOLY_PT_main(bpy.types.Panel):
             else:
                 box.label(text=f"Requested: {report.requested_ratio:.1%}")
             box.label(text=f"Achieved: {report.achieved_ratio:.1%}")
-            box.label(text=f"Accepted collapses: {report.accepted_collapses}")
+            box.label(text=f"Committed removals: {report.committed_removals}")
             box.label(text=f"Volume drift: {report.final_volume_drift:.4%}")
             box.label(text=f"Stop: {report.stop_reason}")
             rejected = json.loads(report.rejected_by_reason_json)

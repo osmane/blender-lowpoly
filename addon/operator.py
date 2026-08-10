@@ -58,12 +58,7 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
         report_box = {}
 
         def compute(verts, tris):
-            reference = (
-                BlenderBVHReference.from_mesh(verts, tris)
-                if options.optimization_mode == "TARGET_RATIO"
-                or options.preserve_surface_shape
-                else None
-            )
+            reference = BlenderBVHReference.from_mesh(verts, tris)
             volume_state = VolumeState.from_mesh(verts, tris)
             result, report = simplify(
                 verts,
@@ -106,12 +101,6 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
                 f"Total volume drift stopped at {report.final_volume_drift:.1%} "
                 f"({report.final_triangles} triangles).",
             )
-        elif report.stop_reason == "region_lock_exhausted":
-            self.report(
-                {"INFO"},
-                f"Protected priority regions stopped further collapses "
-                f"({report.final_triangles} triangles).",
-            )
         elif report.stop_reason == "shape_budget_exhausted":
             self.report(
                 {"WARNING"},
@@ -122,6 +111,18 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
             self.report(
                 {"WARNING"},
                 f"Quality limits stopped at {report.achieved_ratio:.1%} "
+                f"({report.final_triangles} triangles).",
+            )
+        elif report.stop_reason == "no_progress":
+            self.report(
+                {"INFO"},
+                f"No further valid vertex removals were found "
+                f"({report.final_triangles} triangles).",
+            )
+        elif report.stop_reason == "pass_safety_limit":
+            self.report(
+                {"WARNING"},
+                f"The deterministic pass safety limit stopped optimization "
                 f"({report.final_triangles} triangles).",
             )
         else:

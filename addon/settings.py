@@ -10,13 +10,13 @@ from core.contracts import SimplifyOptions, SimplifyReport
 class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
     optimization_mode: bpy.props.EnumProperty(
         name="Optimization Goal",
-        description="Choose triangle targeting or two-stage volume-limited simplification",
+        description="Choose a triangle target or pass-based volume-limited vertex removal",
         items=(
             ("TARGET_RATIO", "Triangle Target", "Stop at the requested triangle ratio"),
             (
                 "VOLUME_LIMIT",
                 "Volume Limit",
-                "Prioritize one collapse in independent regions, then enforce total volume drift",
+                "Run removal passes until progress or the total volume limit stops them",
             ),
         ),
         default="TARGET_RATIO",
@@ -30,14 +30,6 @@ class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
         soft_min=0.05,
         subtype="FACTOR",
     )
-    minimum_retained_volume_ratio: bpy.props.FloatProperty(
-        name="Minimum Retained Volume",
-        description="Deprecated compatibility value; not used by Volume Limit mode",
-        default=0.90,
-        min=0.0,
-        max=1.0,
-        subtype="FACTOR",
-    )
     max_total_volume_drift: bpy.props.FloatProperty(
         name="Max Total Volume Drift",
         description="Maximum accumulated absolute volume drift from the original mesh",
@@ -47,27 +39,18 @@ class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
         subtype="FACTOR",
     )
     show_advanced: bpy.props.BoolProperty(name="Advanced", default=False)
-    limit_volume_change_per_collapse: bpy.props.BoolProperty(
-        name="Limit Volume Change Per Collapse",
-        description=(
-            "Deprecated compatibility toggle; the independent-region limit is "
-            "always active in Volume Limit mode"
-        ),
-        default=False,
-    )
     preserve_surface_shape: bpy.props.BoolProperty(
         name="Preserve Surface Shape",
         description=(
-            "Enable normal-flip, minimum-triangle-quality, sampled surface-distance, "
-            "and normal-deviation gates in Volume Limit mode"
+            "Enable sampled surface-distance and normal-deviation gates in Volume Limit mode"
         ),
         default=False,
     )
     max_local_volume_drift: bpy.props.FloatProperty(
-        name="Max Volume Change Per Independent Region",
+        name="Max Local Volume Drift",
         description=(
-            "Maximum absolute volume change for the priority collapse in one "
-            "independent region, as a fraction of initial absolute volume"
+            "Maximum absolute volume change for one vertex removal as a fraction "
+            "of the original absolute volume"
         ),
         default=0.005,
         min=0.0,
@@ -94,13 +77,6 @@ class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
         return SimplifyOptions(
             optimization_mode=str(self.optimization_mode),
             target_ratio=round(float(self.target_ratio), 6),
-            minimum_retained_volume_ratio=round(
-                float(self.minimum_retained_volume_ratio),
-                6,
-            ),
-            limit_volume_change_per_collapse=bool(
-                self.limit_volume_change_per_collapse
-            ),
             preserve_surface_shape=bool(self.preserve_surface_shape),
             max_local_volume_drift=round(float(self.max_local_volume_drift), 6),
             max_total_volume_drift=round(float(self.max_total_volume_drift), 6),
@@ -148,35 +124,35 @@ class LOWPOLY_PG_report(bpy.types.PropertyGroup):
         options={"HIDDEN", "SKIP_SAVE"},
     )
     achieved_ratio: bpy.props.FloatProperty(default=1.0, options={"HIDDEN", "SKIP_SAVE"})
-    accepted_collapses: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
-    accepted_priority_collapses: bpy.props.IntProperty(
+    attempted_removals: bpy.props.IntProperty(
         default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    accepted_total_collapses: bpy.props.IntProperty(
+    committed_removals: bpy.props.IntProperty(
         default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    adjacency_deferred_candidates: bpy.props.IntProperty(
+    replayed_removals: bpy.props.IntProperty(
         default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    local_limit_deferred_candidates: bpy.props.IntProperty(
+    salvaged_prefix_length: bpy.props.IntProperty(
         default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    region_lock_rejections: bpy.props.IntProperty(
+    completed_passes: bpy.props.IntProperty(
         default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    independent_region_pass_complete: bpy.props.BoolProperty(
-        default=False,
+    accepted_passes: bpy.props.IntProperty(
+        default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
-    priority_exceeded_total_limit: bpy.props.BoolProperty(
-        default=False,
+    rollback_count: bpy.props.IntProperty(
+        default=0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
+    recovery_status: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
     final_volume_drift: bpy.props.FloatProperty(default=0.0, options={"HIDDEN", "SKIP_SAVE"})
     final_retained_volume_ratio: bpy.props.FloatProperty(
         default=1.0,
@@ -211,14 +187,14 @@ class LOWPOLY_PG_report(bpy.types.PropertyGroup):
             else report.max_sampled_normal_deviation_deg
         )
         self.achieved_ratio = report.achieved_ratio
-        self.accepted_collapses = report.accepted_collapses
-        self.accepted_priority_collapses = report.accepted_priority_collapses
-        self.accepted_total_collapses = report.accepted_total_collapses
-        self.adjacency_deferred_candidates = report.adjacency_deferred_candidates
-        self.local_limit_deferred_candidates = report.local_limit_deferred_candidates
-        self.region_lock_rejections = report.region_lock_rejections
-        self.independent_region_pass_complete = report.independent_region_pass_complete
-        self.priority_exceeded_total_limit = report.priority_exceeded_total_limit
+        self.attempted_removals = report.attempted_removals
+        self.committed_removals = report.committed_removals
+        self.replayed_removals = report.replayed_removals
+        self.salvaged_prefix_length = report.salvaged_prefix_length
+        self.completed_passes = report.completed_passes
+        self.accepted_passes = report.accepted_passes
+        self.rollback_count = report.rollback_count
+        self.recovery_status = report.recovery_status
         self.final_volume_drift = report.final_volume_drift
         self.final_retained_volume_ratio = report.final_retained_volume_ratio
         self.stop_reason = report.stop_reason

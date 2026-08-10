@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -11,10 +12,18 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import core.simplify as simplify_module
 from core.contracts import SimplifyOptions
-from core.simplify import CollapseRegionTracker, simplify
+from core.gates import minimum_triangle_angle_deg
+from core.mesh_validation import topology_preflight
+from core.simplify import (
+    VertexCandidateHeap,
+    recovery_guard_ratio,
+    select_longest_valid_prefix,
+    simplify,
+)
 from core.topology import Topology
-from core.volume import VolumeState, collapse_volume_delta, signed_volume
+from core.volume import VolumeState, signed_volume, vertex_removal_volume_delta
 from spike.phase0a_common import icosahedron, triangulated_cube
 
 
@@ -37,38 +46,8 @@ class DistantReference(PermissiveReference):
         return distances, normals
 
 
-def _first_valid_plan(topo: Topology):
-    for a, b in sorted(topo.edge_tris):
-        for source, target in ((a, b), (b, a)):
-            plan, _reason = topo.simulate(source, target)
-            if plan is not None:
-                return plan
-    raise AssertionError("No valid directed collapse")
-
-
-def _run(options: SimplifyOptions, reference: PermissiveReference | None = None):
-    verts, tris = icosahedron()
-    state = VolumeState.from_mesh(verts, tris)
-    reference = reference or PermissiveReference()
-    result, report = simplify(verts, tris, None, reference, state, options)
-    return verts, tris, result, report, state
-
-
-def _run_mesh(
-    verts: np.ndarray,
-    tris: np.ndarray,
-    options: SimplifyOptions,
-    reference: PermissiveReference,
-):
-    state = VolumeState.from_mesh(verts, tris)
-    result, report = simplify(verts, tris, None, reference, state, options)
-    return result, report, state
-
-
-def main() -> None:
-    cases = []
-
-    permissive = SimplifyOptions(
+def _options(**overrides) -> SimplifyOptions:
+    values = dict(
         target_ratio=0.60,
         max_local_volume_drift=1.0,
         max_total_volume_drift=1.0,
@@ -76,308 +55,228 @@ def main() -> None:
         max_normal_deviation_deg=180.0,
         min_triangle_angle_deg=0.001,
     )
-    _verts, tris, (result_verts, result_tris), report, state = _run(permissive)
-    assert report.stop_reason == "target_reached"
-    assert report.final_triangles <= int(len(tris) * permissive.target_ratio)
-    assert report.accepted_collapses == (len(tris) - report.final_triangles) // 2
-    assert report.achieved_ratio == report.final_triangles / len(tris)
-    assert len(result_verts) == len(np.unique(result_tris))
-    assert int(result_tris.min()) == 0 and int(result_tris.max()) == len(result_verts) - 1
-    assert np.isclose(signed_volume(result_verts, result_tris), state.current_closed_volume)
-    cases.append("target_reached_compact_result")
+    values.update(overrides)
+    return SimplifyOptions(**values)
 
-    first = _run(permissive)
-    second = _run(permissive)
-    first_verts, first_tris = first[2]
-    second_verts, second_tris = second[2]
-    assert first_verts.tobytes() == second_verts.tobytes()
-    assert first_tris.tobytes() == second_tris.tobytes()
-    assert first[3] == second[3]
-    cases.append("byte_deterministic_result")
 
-    strict_distance = SimplifyOptions(
-        target_ratio=0.50,
-        max_local_volume_drift=1.0,
-        max_total_volume_drift=1.0,
-        max_surface_distance_ratio=0.0,
-        max_normal_deviation_deg=180.0,
-        min_triangle_angle_deg=0.001,
-    )
-    original_verts, original_tris, (blocked_verts, blocked_tris), blocked, blocked_state = _run(strict_distance)
-    assert blocked.stop_reason == "quality_budget_exhausted"
-    assert blocked.accepted_collapses == 0
-    assert blocked.rejected_by_reason.get("surface_distance", 0) > 0
-    assert blocked.final_triangles == len(original_tris)
-    assert blocked.final_volume_drift == 0.0
-    assert blocked_state.current_closed_volume == blocked_state.initial_closed_volume
-    assert blocked_verts.tobytes() == np.asarray(original_verts, dtype=np.float64).tobytes()
-    assert blocked_tris.tobytes() == np.asarray(original_tris, dtype=np.int32).tobytes()
-    cases.append("quality_exhausted_rejection_is_transactional")
+def _run(options: SimplifyOptions, reference=None, mesh=icosahedron):
+    verts, tris = mesh()
+    state = VolumeState.from_mesh(verts, tris)
+    reference = reference or PermissiveReference()
+    result, report = simplify(verts, tris, None, reference, state, options)
+    return verts, tris, result, report, state, reference
 
-    strict_volume = SimplifyOptions(
-        target_ratio=0.50,
-        max_local_volume_drift=0.0,
-        max_total_volume_drift=0.0,
-        max_surface_distance_ratio=1.0,
-        max_normal_deviation_deg=180.0,
-        min_triangle_angle_deg=0.001,
-    )
-    untouched_reference = PermissiveReference()
-    _verts, _tris, _result, volume_blocked, volume_blocked_state = _run(
-        strict_volume,
-        untouched_reference,
-    )
-    assert volume_blocked.stop_reason == "quality_budget_exhausted"
-    assert volume_blocked.accepted_collapses == 0
-    assert volume_blocked.rejected_by_reason.get("local_volume_drift", 0) > 0
-    assert untouched_reference.query_count == 0
-    assert volume_blocked_state.current_closed_volume == volume_blocked_state.initial_closed_volume
-    cases.append("volume_gate_short_circuits_reference")
 
-    no_op = SimplifyOptions(target_ratio=1.0)
-    original_verts, original_tris, (same_verts, same_tris), no_op_report, _state = _run(no_op)
-    assert no_op_report.stop_reason == "target_reached"
-    assert no_op_report.accepted_collapses == 0
-    assert no_op_report.rejected_by_reason == {}
-    assert same_verts.tobytes() == original_verts.tobytes()
-    assert same_tris.tobytes() == original_tris.tobytes()
-    cases.append("ratio_one_no_op")
+def _simple_planner(topo: Topology, state: VolumeState):
+    def planner(vertex_id: int, _record: bool):
+        plan, reason = topo.simulate_vertex_removal(vertex_id)
+        if plan is None:
+            return None, reason
+        delta = vertex_removal_volume_delta(topo.verts, plan)
+        quality = 60.0 - minimum_triangle_angle_deg(topo.verts, plan.new_tris)
+        return replace(plan, local_volume_delta=delta, triangle_quality=quality), None
 
-    priority_first = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        max_local_volume_drift=1.0,
-        max_total_volume_drift=0.0,
-    )
-    bypassed_reference = PermissiveReference()
-    _verts, priority_tris, _result, priority_report, priority_state = _run(
-        priority_first,
-        bypassed_reference,
-    )
-    assert priority_report.accepted_priority_collapses > 0
-    assert priority_report.accepted_total_collapses == 0
-    assert priority_report.priority_exceeded_total_limit
-    assert priority_report.final_volume_drift > priority_first.max_total_volume_drift
-    assert priority_report.final_triangles < len(priority_tris)
-    assert priority_report.independent_region_pass_complete
-    assert priority_report.region_lock_rejections > 0
-    assert priority_report.adjacency_deferred_candidates > 0
-    assert bypassed_reference.query_count == 0
-    assert not priority_report.preserve_surface_shape
-    assert np.isclose(
-        signed_volume(*_result),
-        priority_state.current_closed_volume,
-    )
-    cases.append("volume_priority_bypasses_total_and_locks_region")
+    return planner
 
-    region_verts, region_tris = icosahedron()
-    region_topo = Topology(region_verts, region_tris)
-    region_state = VolumeState.from_mesh(region_verts, region_tris)
-    region_tracker = CollapseRegionTracker.create()
-    priority_plan = _first_valid_plan(region_topo)
-    priority_delta = collapse_volume_delta(region_topo.verts, region_topo.tris, priority_plan)
-    region_tracker.record(priority_plan, priority=True)
-    region_topo.apply(priority_plan)
-    region_state.accept(priority_delta)
-    locked_before = {
-        face_index: region_topo.tris[face_index].copy()
-        for face_index in region_tracker.priority_locked_faces
-        if region_topo.t_alive[face_index]
-    }
-    adjacent_plan = None
-    for a, b in sorted(region_topo.edge_tris):
-        for source, target in ((a, b), (b, a)):
-            candidate, _reason = region_topo.simulate(source, target)
-            if candidate is None or region_tracker.touches_priority_lock(candidate):
-                continue
-            if region_tracker.priority_ineligibility(region_topo, candidate) == "region_adjacency":
-                adjacent_plan = candidate
-                break
-        if adjacent_plan is not None:
-            break
-    assert adjacent_plan is not None
-    adjacent_delta = collapse_volume_delta(region_topo.verts, region_topo.tris, adjacent_plan)
-    assert region_state.evaluate_max_total_volume_drift(adjacent_delta, 1.0).rejection_reason is None
-    region_topo.apply(adjacent_plan)
-    region_state.accept(adjacent_delta)
-    region_tracker.record(adjacent_plan, priority=False)
-    for face_index, tri_before in locked_before.items():
-        assert region_topo.t_alive[face_index]
-        assert np.array_equal(region_topo.tris[face_index], tri_before)
-    cases.append("adjacent_region_is_total_phase_eligible_without_retouch")
 
-    total_fallback = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        minimum_retained_volume_ratio=0.99,
-        max_local_volume_drift=0.0,
-        max_total_volume_drift=1.0,
-    )
-    _verts, total_tris, _result, total_report, _state = _run(total_fallback)
-    assert total_report.accepted_priority_collapses == 0
-    assert total_report.accepted_total_collapses > 0
-    assert total_report.local_limit_deferred_candidates > 0
-    assert total_report.final_triangles < len(total_tris)
-    assert total_report.rejected_by_reason.get("minimum_retained_volume", 0) == 0
-    assert total_report.final_retained_volume_ratio < 0.99
-    cases.append("volume_total_fallback_ignores_deprecated_retained_floor")
+def main() -> None:
+    cases = []
 
-    fully_blocked = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        max_local_volume_drift=0.0,
-        max_total_volume_drift=0.0,
+    # The Phase 3 main loop must not call either legacy edge-collapse primitive.
+    original_simulate = Topology.simulate
+    original_apply = Topology.apply
+    Topology.simulate = lambda *_args, **_kwargs: (_ for _ in ()).throw(
+        AssertionError("legacy edge-collapse simulation entered Phase 3")
     )
-    original_verts, original_tris, (blocked_verts, blocked_tris), blocked_report, blocked_state = _run(
-        fully_blocked
-    )
-    assert blocked_report.stop_reason == "total_volume_limit_reached"
-    assert blocked_report.accepted_priority_collapses == 0
-    assert blocked_report.accepted_total_collapses == 0
-    assert blocked_report.local_limit_deferred_candidates > 0
-    assert blocked_report.rejected_by_reason.get("total_volume_drift", 0) > 0
-    assert blocked_state.current_closed_volume == blocked_state.initial_closed_volume
-    assert blocked_verts.tobytes() == np.asarray(original_verts, dtype=np.float64).tobytes()
-    assert blocked_tris.tobytes() == np.asarray(original_tris, dtype=np.int32).tobytes()
-    cases.append("volume_total_limit_rejection_is_transactional")
-
-    class RecordingVolumeState(VolumeState):
-        saw_total_rejection = False
-        accepted_after_total_rejection = False
-
-        def evaluate_max_total_volume_drift(self, delta_volume, max_total_volume_drift):
-            evaluation = super().evaluate_max_total_volume_drift(
-                delta_volume,
-                max_total_volume_drift,
-            )
-            if evaluation.rejection_reason == "total_volume_drift":
-                self.saw_total_rejection = True
-            return evaluation
-
-        def accept(self, delta_volume):
-            if self.saw_total_rejection:
-                self.accepted_after_total_rejection = True
-            super().accept(delta_volume)
-
-    recovery_verts, recovery_tris = triangulated_cube()
-    recovery_base = VolumeState.from_mesh(recovery_verts, recovery_tris)
-    recovery_state = RecordingVolumeState(
-        recovery_base.initial_closed_volume,
-        recovery_base.current_closed_volume,
-        recovery_base.denominator,
-        recovery_base.volume_epsilon,
-    )
-    _result, recovery_report = simplify(
-        recovery_verts,
-        recovery_tris,
-        None,
-        None,
-        recovery_state,
-        SimplifyOptions(
-            optimization_mode="VOLUME_LIMIT",
-            max_local_volume_drift=0.0,
-            max_total_volume_drift=0.75,
-        ),
-    )
-    assert recovery_report.accepted_priority_collapses == 0
-    assert recovery_report.accepted_total_collapses == 4
-    assert recovery_state.saw_total_rejection
-    assert recovery_state.accepted_after_total_rejection
-    cases.append("total_deferred_candidate_set_is_restored_after_accept")
-
-    surface_protected = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        preserve_surface_shape=True,
-        max_local_volume_drift=1.0,
-        max_total_volume_drift=1.0,
-        max_surface_distance_ratio=0.01,
-        max_normal_deviation_deg=180.0,
-        min_triangle_angle_deg=0.001,
-    )
-    distant_reference = DistantReference()
-    _verts, surface_tris, _result, surface_report, _state = _run(
-        surface_protected,
-        distant_reference,
-    )
-    assert surface_report.stop_reason == "shape_budget_exhausted"
-    assert surface_report.accepted_collapses == 0
-    assert surface_report.final_triangles == len(surface_tris)
-    assert surface_report.rejected_by_reason.get("surface_distance", 0) > 0
-    assert distant_reference.query_count > 0
-    cases.append("volume_mode_opt_in_surface_distance_gate")
-
-    normal_protected = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        preserve_surface_shape=True,
-        max_local_volume_drift=1.0,
-        max_total_volume_drift=1.0,
-        max_surface_distance_ratio=1.0,
-        max_normal_deviation_deg=0.0,
-        min_triangle_angle_deg=0.001,
-    )
-    normal_reference = PermissiveReference()
-    _verts, normal_tris, _result, normal_report, _state = _run(
-        normal_protected,
-        normal_reference,
-    )
-    assert normal_report.stop_reason == "shape_budget_exhausted"
-    assert normal_report.final_triangles == len(normal_tris)
-    assert normal_report.rejected_by_reason.get("normal_deviation", 0) > 0
-    assert normal_reference.query_count > 0
-    cases.append("volume_mode_opt_in_normal_deviation_gate")
-
-    quality_protected = SimplifyOptions(
-        optimization_mode="VOLUME_LIMIT",
-        preserve_surface_shape=True,
-        max_local_volume_drift=1.0,
-        max_total_volume_drift=1.0,
-        max_surface_distance_ratio=1.0,
-        max_normal_deviation_deg=180.0,
-        min_triangle_angle_deg=60.0,
-    )
-    _verts, quality_tris, _result, quality_report, _state = _run(
-        quality_protected,
-        PermissiveReference(),
-    )
-    assert quality_report.stop_reason == "shape_budget_exhausted"
-    assert quality_report.final_triangles == len(quality_tris)
-    assert quality_report.rejected_by_reason.get("triangle_quality", 0) > 0
-    cases.append("volume_mode_opt_in_triangle_quality_gate")
-
-    cube_verts, cube_tris = triangulated_cube()
-    _result, flip_report, _state = _run_mesh(
-        cube_verts,
-        cube_tris,
-        SimplifyOptions(
-            optimization_mode="VOLUME_LIMIT",
-            preserve_surface_shape=True,
-            max_local_volume_drift=1.0,
-            max_total_volume_drift=1.0,
-            max_surface_distance_ratio=1.0,
-            max_normal_deviation_deg=180.0,
-            min_triangle_angle_deg=0.001,
-        ),
-        DistantReference(),
-    )
-    assert flip_report.rejected_by_reason.get("normal_flip", 0) > 0
-    cases.append("volume_mode_opt_in_normal_flip_gate")
-
-    missing_reference_verts, missing_reference_tris = icosahedron()
-    missing_reference_state = VolumeState.from_mesh(
-        missing_reference_verts,
-        missing_reference_tris,
+    Topology.apply = lambda *_args, **_kwargs: (_ for _ in ()).throw(
+        AssertionError("legacy edge-collapse apply entered Phase 3")
     )
     try:
-        simplify(
-            missing_reference_verts,
-            missing_reference_tris,
-            None,
-            None,
-            missing_reference_state,
-            surface_protected,
+        verts, tris, (result_verts, result_tris), report, state, _reference = _run(_options())
+    finally:
+        Topology.simulate = original_simulate
+        Topology.apply = original_apply
+    assert report.stop_reason == "target_reached"
+    assert report.final_triangles <= int(len(tris) * report.requested_ratio)
+    assert report.committed_removals == (len(tris) - report.final_triangles) // 2
+    assert report.attempted_removals == report.committed_removals
+    assert topology_preflight(result_tris) is None
+    assert len(result_verts) == len(np.unique(result_tris))
+    assert np.isclose(signed_volume(result_verts, result_tris, state.volume_origin), state.current_closed_volume)
+    cases.append("target_mode_uses_vertex_removal_and_compacts_result")
+
+    first = _run(_options())
+    second = _run(_options())
+    assert first[2][0].tobytes() == second[2][0].tobytes()
+    assert first[2][1].tobytes() == second[2][1].tobytes()
+    assert first[3] == second[3]
+    cases.append("byte_deterministic_mesh_and_report")
+
+    strict_reference = PermissiveReference()
+    original_verts, original_tris, blocked_mesh, blocked, blocked_state, _ = _run(
+        _options(max_local_volume_drift=0.0, max_total_volume_drift=0.0),
+        strict_reference,
+    )
+    assert blocked.stop_reason == "no_progress"
+    assert blocked.committed_removals == 0
+    assert blocked.local_volume_rejections > 0
+    assert blocked.rejected_by_reason.get("local_volume_drift", 0) > 0
+    assert strict_reference.query_count == 0
+    assert blocked_mesh[0].tobytes() == original_verts.tobytes()
+    assert blocked_mesh[1].tobytes() == original_tris.tobytes()
+    assert blocked_state.current_closed_volume == blocked_state.initial_closed_volume
+    cases.append("local_volume_gate_is_transactional_and_precedes_surface_queries")
+
+    distant = DistantReference()
+    _verts, distance_tris, distance_mesh, distance_report, _state, _ = _run(
+        _options(max_surface_distance_ratio=0.01),
+        distant,
+    )
+    assert distance_report.stop_reason == "no_progress"
+    assert distance_report.committed_removals == 0
+    assert distance_report.rejected_by_reason.get("surface_distance", 0) > 0
+    assert len(distance_mesh[1]) == len(distance_tris) and distant.query_count > 0
+    cases.append("target_surface_gate_rejects_without_mutation")
+
+    volume_options = _options(optimization_mode="VOLUME_LIMIT")
+    _verts, volume_tris, volume_mesh, volume_report, volume_state, _ = _run(volume_options)
+    assert volume_report.stop_reason == "no_progress"
+    assert volume_report.completed_passes > 1
+    assert volume_report.accepted_passes == volume_report.completed_passes - 1
+    assert volume_report.current_pass_patch_skips > 0
+    assert volume_report.committed_removals == (len(volume_tris) - len(volume_mesh[1])) // 2
+    assert np.isclose(
+        signed_volume(*volume_mesh, volume_state.volume_origin),
+        volume_state.current_closed_volume,
+    )
+    cases.append("volume_mode_unlocks_previous_pass_patches_and_stops_on_no_progress")
+
+    # A total-drift evaluator that raises proves no candidate-level global gate is used.
+    class NoCandidateGlobalState(VolumeState):
+        def evaluate_max_total_volume_drift(self, *_args, **_kwargs):
+            raise AssertionError("candidate-level global volume gate was called")
+
+    global_verts, global_tris = icosahedron()
+    base = VolumeState.from_mesh(global_verts, global_tris)
+    global_state = NoCandidateGlobalState(
+        base.initial_closed_volume,
+        base.current_closed_volume,
+        base.denominator,
+        base.volume_epsilon,
+        base.volume_origin,
+    )
+    _global_mesh, global_report = simplify(
+        global_verts,
+        global_tris,
+        None,
+        PermissiveReference(),
+        global_state,
+        _options(),
+    )
+    assert global_report.committed_removals > 0
+    cases.append("global_volume_limit_is_pass_end_only")
+
+    # Incremental refresh must expose the same current priority set as a full rebuild.
+    queue_verts, queue_tris = icosahedron()
+    queue_topo = Topology(queue_verts, queue_tris)
+    queue_state = VolumeState.from_mesh(queue_verts, queue_tris)
+    planner = _simple_planner(queue_topo, queue_state)
+    queue = VertexCandidateHeap.build(queue_topo, planner)
+    popped = queue.pop_valid(queue_topo)
+    assert popped is not None
+    _record, plan = popped
+    queue_topo.apply_vertex_removal(plan, current_pass_id=1)
+    queue_state.accept(plan.local_volume_delta)
+    refresh = set(plan.candidate_refresh_vertices)
+    for vertex_id in plan.adjacency_changed_vertices:
+        refresh.update(queue_topo.v_neighbors.get(vertex_id, ()))
+    queue.refresh_vertices(queue_topo, planner, refresh)
+    rebuilt = VertexCandidateHeap.build(queue_topo, planner)
+    incremental_priorities = {
+        vertex: record[:4] for vertex, record in queue.current_records(queue_topo).items()
+    }
+    rebuilt_priorities = {
+        vertex: record[:4] for vertex, record in rebuilt.current_records(queue_topo).items()
+    }
+    assert incremental_priorities == rebuilt_priorities
+    cases.append("incremental_vertex_queue_matches_full_rebuild")
+
+    # Signed drift is non-monotonic: scan every prefix and choose the largest valid one.
+    deltas = (6.0, -4.0, 7.0, -8.0)
+    selected, predicted = select_longest_valid_prefix(100.0, deltas, 100.0, 0.05, 0.0)
+    assert selected == 4 and np.isclose(predicted, 0.01)
+    guarded, guarded_error = select_longest_valid_prefix(100.0, deltas, 100.0, 0.02, 0.015)
+    assert guarded == 0 and guarded_error is None
+    guard = recovery_guard_ratio(100.0, 101.0, deltas, 100.0)
+    assert guard >= 0.0
+    cases.append("non_monotonic_prefix_scan_and_scale_aware_guard")
+
+    salvage_options = _options(
+        optimization_mode="VOLUME_LIMIT",
+        max_total_volume_drift=0.20,
+    )
+    salvage_verts, salvage_tris, salvage_mesh, salvaged, salvage_state, _ = _run(
+        salvage_options
+    )
+    assert salvaged.stop_reason == "total_volume_limit_reached"
+    assert salvaged.recovery_status == "salvaged"
+    assert salvaged.attempted_removals == 3
+    assert salvaged.committed_removals == 1
+    assert salvaged.replayed_removals == 1
+    assert salvaged.selected_prefix_length == 1
+    assert salvaged.salvaged_prefix_length == 1
+    assert salvaged.final_triangles == len(salvage_tris) - 2
+    assert salvaged.final_full_volume_error <= salvage_options.max_total_volume_drift
+    assert topology_preflight(salvage_mesh[1]) is None
+    assert np.isclose(
+        signed_volume(*salvage_mesh, salvage_state.volume_origin),
+        salvage_state.current_closed_volume,
+    )
+    cases.append("failed_pass_salvages_longest_guarded_prefix_with_one_direct_replay")
+
+    # A replay plan mismatch must skip nothing and restore the byte-equivalent checkpoint.
+    original_topology_type = simplify_module.Topology
+
+    class MismatchAfterRestoreTopology(original_topology_type):
+        restored_for_replay = False
+
+        def restore(self, snapshot):
+            super().restore(snapshot)
+            self.restored_for_replay = True
+
+        def vertex_removal_plans(self, *args, **kwargs):
+            plans, reason, attempts = super().vertex_removal_plans(*args, **kwargs)
+            if self.restored_for_replay and plans:
+                altered = replace(
+                    plans[0],
+                    triangulation_key=plans[0].triangulation_key + ((-1, -1, -1),),
+                )
+                plans = (altered,) + plans[1:]
+            return plans, reason, attempts
+
+    simplify_module.Topology = MismatchAfterRestoreTopology
+    try:
+        mismatch_verts, mismatch_tris, mismatch_mesh, mismatch, mismatch_state, _ = _run(
+            salvage_options
         )
-    except ValueError as exc:
-        assert str(exc) == "enabled surface-shape gates require a reference surface"
-    else:
-        raise AssertionError("shape protection accepted a missing reference surface")
-    cases.append("volume_shape_protection_requires_reference")
+    finally:
+        simplify_module.Topology = original_topology_type
+    assert mismatch.recovery_status == "plan_mismatch"
+    assert mismatch.plan_signature_mismatches == 1
+    assert mismatch.committed_removals == 0
+    assert mismatch.selected_prefix_length == 1
+    assert mismatch.salvaged_prefix_length == 0
+    assert mismatch_mesh[0].tobytes() == mismatch_verts.tobytes()
+    assert mismatch_mesh[1].tobytes() == mismatch_tris.tobytes()
+    assert mismatch_state.current_closed_volume == mismatch_state.initial_closed_volume
+    cases.append("replay_plan_mismatch_restores_checkpoint_without_skipping_entries")
+
+    target_recovery = _options(target_ratio=0.50, max_total_volume_drift=0.20)
+    _verts, _tris, _mesh, target_recovery_report, _state, _ = _run(target_recovery)
+    assert target_recovery_report.recovery_status == "salvaged"
+    assert target_recovery_report.stop_reason == "total_volume_limit_reached"
+    assert target_recovery_report.achieved_ratio > target_recovery.target_ratio
+    cases.append("target_recovery_reports_volume_stop_when_target_is_not_met")
 
     print(json.dumps({"status": "passed", "tests": len(cases), "cases": cases}, indent=2))
 

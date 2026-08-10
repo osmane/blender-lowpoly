@@ -15,37 +15,33 @@ from core.topology import Topology
 from spike.phase0a_common import (
     euler_characteristic,
     icosahedron,
-    link_condition_counterexample,
     tetrahedron,
     triangulated_cube,
 )
 
 
 def _first_valid(topo: Topology):
-    for source, target in sorted(topo.edge_tris):
-        for directed in ((source, target), (target, source)):
-            plan, reason = topo.simulate(*directed)
+    for vertex_id, alive in enumerate(topo.v_alive):
+        if alive:
+            plan, reason = topo.simulate_vertex_removal(vertex_id)
             if plan is not None:
-                return directed, plan
-    raise AssertionError("No valid directed collapse")
+                return vertex_id, plan
+    raise AssertionError("No valid vertex removal")
 
 
 def main() -> None:
     cases = []
-    verts, tris = link_condition_counterexample()
-    counter = Topology(verts, tris)
-    assert counter.link_condition_reason(0, 1) == "topology_link_condition"
-    cases.append("link_condition_rejection")
-
     verts, tris = tetrahedron()
     tetra = Topology(verts, tris)
-    plan, reason = tetra.simulate(0, 1)
+    before = tetra.snapshot()
+    plan, reason = tetra.simulate_vertex_removal(0)
     assert plan is None and reason == "duplicate_or_degenerate"
-    cases.append("tetra_duplicate_rejection")
+    assert tetra.snapshot().tris.tobytes() == before.tris.tobytes()
+    cases.append("tetra_duplicate_opposite_face_rejection_is_transactional")
 
     verts, tris = triangulated_cube()
     cube = Topology(verts, tris)
-    (_source, _target), cube_plan = _first_valid(cube)
+    vertex_id, cube_plan = _first_valid(cube)
     before = cube.compact_tris()
     before_edges = set(cube.edge_tris)
     before_neighbors = {
@@ -53,7 +49,10 @@ def main() -> None:
     }
     tris_identity = id(cube.tris)
     alive_identity = id(cube.t_alive)
-    cube.apply(cube_plan)
+    assert cube_plan.vertex_id == vertex_id
+    assert cube_plan.new_face_slots == cube_plan.removed_faces[:-2]
+    assert len(cube_plan.new_tris) == len(cube_plan.boundary_cycle) - 2
+    cube.apply_vertex_removal(cube_plan, current_pass_id=7)
     after_edges = set(cube.edge_tris)
     changed_neighbors = {
         vertex
@@ -63,33 +62,50 @@ def main() -> None:
     assert set(cube_plan.removed_edges) == before_edges - after_edges
     assert set(cube_plan.added_edges) == after_edges - before_edges
     assert set(cube_plan.adjacency_changed_vertices) == changed_neighbors
-    assert cube_plan.quadric_changed_vertices == (cube_plan.target,)
     assert id(cube.tris) == tris_identity and id(cube.t_alive) == alive_identity
     assert cube.alive_triangle_count == len(before) - 2
+    assert all(cube.creation_pass_id[slot] == 7 for slot in cube_plan.new_face_slots)
+    assert all(not cube.t_alive[slot] for slot in cube_plan.removed_faces[-2:])
     cube.validate_invariants()
     assert euler_characteristic(int(cube.v_alive.sum()), cube.compact_tris()) == 2
-    cases.append("cube_local_delta_apply_invariants_and_exact_frontier")
+    cases.append("cube_fixed_slot_apply_invariants_and_exact_frontier")
+
+    cube.restore(cube.snapshot())
 
     verts, tris = icosahedron()
     sphere = Topology(verts, tris)
-    (source, target), plan = _first_valid(sphere)
+    source, plan = _first_valid(sphere)
     original_tris = sphere.tris.copy()
     original_alive = sphere.t_alive.copy()
-    assert sphere.v_alive[source] and sphere.v_alive[target]
-    assert len(plan.removed_faces) == 2
-    assert not hasattr(plan, "tris") and not hasattr(plan, "t_alive")
-    assert len(plan.rewired_tris) == len(plan.rewired_faces)
-    assert len(plan.removed_faces) + len(plan.rewired_faces) == len(sphere.v_tris[source])
+    original_snapshot = sphere.snapshot()
+    assert sphere.v_alive[source]
+    assert len(plan.removed_faces) == len(plan.boundary_cycle)
+    assert len(plan.new_tris) == len(plan.removed_faces) - 2
     # Simulation is transactional and cannot mutate the live topology.
     assert np.array_equal(sphere.tris, original_tris)
     assert np.array_equal(sphere.t_alive, original_alive)
-    sphere.apply(plan)
+    repeated, repeated_reason = sphere.simulate_vertex_removal(source)
+    assert repeated_reason is None and repeated is not None
+    assert repeated.boundary_cycle == plan.boundary_cycle
+    assert repeated.triangulation_key == plan.triangulation_key
+    assert repeated.signature == plan.signature
+    sphere.apply_vertex_removal(plan, current_pass_id=1)
     sphere.validate_invariants()
-    assert not sphere.v_alive[source] and sphere.v_alive[target]
+    assert not sphere.v_alive[source]
     assert source not in set(map(int, sphere.compact_tris().ravel()))
     assert sphere.alive_triangle_count == len(tris) - 2
     assert euler_characteristic(int(sphere.v_alive.sum()), sphere.compact_tris()) == 2
-    cases.append("icosphere_transactional_apply")
+    sphere.restore(original_snapshot)
+    sphere.validate_invariants()
+    assert sphere.snapshot().tris.tobytes() == original_snapshot.tris.tobytes()
+    assert sphere.snapshot().creation_pass_id.tobytes() == original_snapshot.creation_pass_id.tobytes()
+    cases.append("icosphere_canonical_plan_apply_and_byte_checkpoint_restore")
+
+    limited = Topology(verts, tris)
+    plans, reason, attempts = limited.vertex_removal_plans(0, max_valence=4)
+    assert not plans and reason == "cavity_valence_limit" and attempts == 0
+    assert limited.alive_triangle_count == len(tris)
+    cases.append("high_valence_budget_exhausts_without_mutation")
 
     print(json.dumps({"status": "passed", "tests": len(cases), "cases": cases}, indent=2))
 

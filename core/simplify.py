@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import heapq
+import math
+import time
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -11,6 +13,10 @@ from core.gates import (
     collapse_normal_flip_reason,
     collapse_triangle_quality_reason,
     evaluate_collapse_surface,
+    evaluate_vertex_removal_surface,
+    measure_surface_distance_ratio,
+    minimum_triangle_angle_deg,
+    vertex_removal_triangle_quality_reason,
 )
 from core.quadric import (
     compute_initial_quadrics,
@@ -18,8 +24,13 @@ from core.quadric import (
     merge_vertex_quadrics,
 )
 from core.reference import ReferenceSurface
-from core.topology import Topology
-from core.volume import VolumeState, bbox_diagonal, collapse_volume_delta
+from core.topology import Topology, VertexRemovalPlan
+from core.volume import (
+    VolumeState,
+    bbox_diagonal,
+    collapse_volume_delta,
+    vertex_removal_volume_delta,
+)
 
 
 HeapRecord = tuple[float, int, int, int, int, int]
@@ -45,6 +56,14 @@ class SimplifyStats:
     target_valence_sum: int = 0
     max_source_valence: int = 0
     max_target_valence: int = 0
+    candidate_plan_builds: int = 0
+    triangulation_attempts: int = 0
+    max_candidate_valence: int = 0
+    accepted_vertex_valence_sum: int = 0
+    max_accepted_vertex_valence: int = 0
+    pass_seconds: list[float] = field(default_factory=list)
+    prefix_scan_seconds: float = 0.0
+    replay_seconds: float = 0.0
 
     def record_heap_push(self, heap_size: int) -> None:
         self.heap_pushes += 1
@@ -74,6 +93,17 @@ class SimplifyStats:
         self.max_source_valence = max(self.max_source_valence, source_valence)
         self.max_target_valence = max(self.max_target_valence, target_valence)
 
+    def record_candidate_plan(self, valence: int, triangulation_attempts: int) -> None:
+        self.candidate_plan_builds += 1
+        self.triangulation_attempts += int(triangulation_attempts)
+        self.max_candidate_valence = max(self.max_candidate_valence, int(valence))
+
+    def record_accepted_vertex_valence(self, valence: int) -> None:
+        valence = int(valence)
+        self.accepted_valence_samples += 1
+        self.accepted_vertex_valence_sum += valence
+        self.max_accepted_vertex_valence = max(self.max_accepted_vertex_valence, valence)
+
     def as_dict(self) -> dict[str, int | float]:
         samples = self.accepted_valence_samples
         refresh_calls = self.refresh_calls
@@ -98,6 +128,16 @@ class SimplifyStats:
             "max_target_valence": self.max_target_valence,
             "average_source_valence": self.source_valence_sum / samples if samples else 0.0,
             "average_target_valence": self.target_valence_sum / samples if samples else 0.0,
+            "candidate_plan_builds": self.candidate_plan_builds,
+            "triangulation_attempts": self.triangulation_attempts,
+            "max_candidate_valence": self.max_candidate_valence,
+            "max_accepted_vertex_valence": self.max_accepted_vertex_valence,
+            "average_accepted_vertex_valence": (
+                self.accepted_vertex_valence_sum / samples if samples else 0.0
+            ),
+            "pass_seconds": list(self.pass_seconds),
+            "prefix_scan_seconds": self.prefix_scan_seconds,
+            "replay_seconds": self.replay_seconds,
         }
 
 
@@ -458,6 +498,204 @@ class CollapseRegionTracker:
             self.priority_locked_faces.update(patch)
 
 
+VertexHeapRecord = tuple[float, float, float, int, int]
+
+
+class VertexCandidateHeap:
+    """Versioned deterministic heap keyed by evaluated vertex-removal plans."""
+
+    def __init__(self, locked: np.ndarray | None = None, stats: SimplifyStats | None = None):
+        self.heap: list[VertexHeapRecord] = []
+        self.vertex_ver: dict[int, int] = {}
+        self.rejected_ver: dict[int, int] = {}
+        self.plans: dict[int, tuple[int, VertexRemovalPlan]] = {}
+        self._locked = None if locked is None else np.asarray(locked, dtype=bool).copy()
+        self.stats = stats
+
+    @classmethod
+    def build(cls, topo: Topology, planner, locked=None, stats=None) -> VertexCandidateHeap:
+        queue = cls(locked, stats)
+        queue._validate_locked(topo)
+        for vertex_id, alive in enumerate(topo.v_alive):
+            if alive:
+                queue._refresh_vertex(topo, planner, vertex_id)
+        return queue
+
+    def _validate_locked(self, topo: Topology) -> None:
+        if self._locked is not None and self._locked.shape != (len(topo.verts),):
+            raise ValueError("locked must have shape (N,)")
+
+    def _next_version(self, vertex_id: int) -> int:
+        version = self.vertex_ver.get(vertex_id, 0) + 1
+        self.vertex_ver[vertex_id] = version
+        return version
+
+    @staticmethod
+    def priority(plan: VertexRemovalPlan) -> tuple[float, float, float, int]:
+        values = (
+            abs(float(plan.local_volume_delta)),
+            float(plan.geometric_error),
+            float(plan.triangle_quality),
+        )
+        if not all(np.isfinite(value) for value in values):
+            raise ValueError("vertex candidate priority values must be finite")
+        return (*values, int(plan.vertex_id))
+
+    def _refresh_vertex(self, topo: Topology, planner, vertex_id: int) -> None:
+        vertex_id = int(vertex_id)
+        version = self._next_version(vertex_id)
+        self.rejected_ver.pop(vertex_id, None)
+        self.plans.pop(vertex_id, None)
+        if not 0 <= vertex_id < len(topo.v_alive) or not topo.v_alive[vertex_id]:
+            return
+        if self._locked is not None and self._locked[vertex_id]:
+            return
+        plan, _reason = planner(vertex_id, True)
+        if plan is None:
+            self.rejected_ver[vertex_id] = version
+            return
+        priority = self.priority(plan)
+        self.plans[vertex_id] = (version, plan)
+        heapq.heappush(self.heap, (*priority, version))
+        if self.stats is not None:
+            self.stats.record_heap_push(len(self.heap))
+
+    def refresh_vertices(self, topo: Topology, planner, vertices: Iterable[int]) -> None:
+        affected = sorted({int(vertex) for vertex in vertices})
+        if self.stats is not None:
+            degree_scans = sum(len(topo.v_neighbors.get(vertex, ())) for vertex in affected)
+            self.stats.record_refresh(len(affected), degree_scans)
+        for vertex_id in affected:
+            self._refresh_vertex(topo, planner, vertex_id)
+
+    def pop_valid(self, topo: Topology) -> tuple[VertexHeapRecord, VertexRemovalPlan] | None:
+        while self.heap:
+            record = heapq.heappop(self.heap)
+            _volume, _geometry, _quality, vertex_id, version = record
+            cached = self.plans.get(vertex_id)
+            stale = (
+                version != self.vertex_ver.get(vertex_id)
+                or cached is None
+                or cached[0] != version
+                or not 0 <= vertex_id < len(topo.v_alive)
+                or not topo.v_alive[vertex_id]
+                or (self._locked is not None and self._locked[vertex_id])
+            )
+            if self.stats is not None:
+                self.stats.record_heap_pop(stale=stale)
+            if stale:
+                continue
+            return record, cached[1]
+        return None
+
+    def current_records(self, topo: Topology) -> dict[int, VertexHeapRecord]:
+        result = {}
+        for record in self.heap:
+            _volume, _geometry, _quality, vertex_id, version = record
+            cached = self.plans.get(vertex_id)
+            if (
+                version == self.vertex_ver.get(vertex_id)
+                and cached is not None
+                and cached[0] == version
+                and topo.v_alive[vertex_id]
+            ):
+                if vertex_id in result:
+                    raise AssertionError("multiple current heap records for one vertex")
+                result[vertex_id] = record
+        return result
+
+    def maybe_rebuild(
+        self,
+        topo: Topology,
+        *,
+        ratio_threshold: float = HEAP_REBUILD_RATIO,
+        min_records: int = HEAP_REBUILD_MIN_RECORDS,
+    ) -> bool:
+        live = max(1, int(topo.v_alive.sum()))
+        if len(self.heap) < min_records or len(self.heap) <= ratio_threshold * live:
+            return False
+        compacted = list(self.current_records(topo).values())
+        heapq.heapify(compacted)
+        self.heap = compacted
+        if self.stats is not None:
+            self.stats.record_heap_rebuild(len(compacted))
+        return True
+
+
+@dataclass(frozen=True)
+class RecoveryJournalEntry:
+    stable_vertex_id: int
+    boundary_cycle: tuple[int, ...]
+    triangulation_key: tuple[tuple[int, int, int], ...]
+    plan_signature: tuple
+    local_volume_delta: float
+    cumulative_volume_delta: float
+    current_pass_id: int
+    sampled_surface_distance_ratio: float
+    sampled_normal_deviation_deg: float
+
+
+class _CompensatedAccumulator:
+    def __init__(self) -> None:
+        self.total = 0.0
+        self.correction = 0.0
+
+    def add(self, value: float) -> float:
+        value = float(value)
+        combined = self.total + value
+        if abs(self.total) >= abs(value):
+            self.correction += (self.total - combined) + value
+        else:
+            self.correction += (value - combined) + self.total
+        self.total = combined
+        return self.total + self.correction
+
+
+def compensated_prefix_sums(values: Iterable[float]) -> list[float]:
+    accumulator = _CompensatedAccumulator()
+    return [accumulator.add(value) for value in values]
+
+
+def recovery_guard_ratio(
+    checkpoint_volume: float,
+    failed_full_volume: float,
+    deltas: Iterable[float],
+    original_volume: float,
+) -> float:
+    values = tuple(map(float, deltas))
+    incremental_failed = float(checkpoint_volume) + math.fsum(values)
+    mismatch = abs(float(failed_full_volume) - incremental_failed)
+    guard_abs = max(
+        mismatch,
+        32.0
+        * np.finfo(np.float64).eps
+        * (abs(float(checkpoint_volume)) + math.fsum(abs(value) for value in values)),
+    )
+    return guard_abs / abs(float(original_volume))
+
+
+def select_longest_valid_prefix(
+    checkpoint_volume: float,
+    deltas: Iterable[float],
+    original_volume: float,
+    max_total_volume_drift: float,
+    guard_ratio: float,
+) -> tuple[int, float | None]:
+    original = float(original_volume)
+    denominator = abs(original)
+    safe_limit = float(max_total_volume_drift) - float(guard_ratio)
+    if denominator == 0.0 or safe_limit < 0.0:
+        return 0, None
+    selected = 0
+    selected_error = None
+    for index, cumulative in enumerate(compensated_prefix_sums(deltas), start=1):
+        error = abs(float(checkpoint_volume) + cumulative - original) / denominator
+        if error <= safe_limit:
+            selected = index
+            selected_error = error
+    return selected, selected_error
+
+
 def compact_mesh(topo: Topology) -> tuple[np.ndarray, np.ndarray]:
     live_tris = topo.compact_tris()
     used_vertices = np.unique(live_tris.ravel())
@@ -466,7 +704,7 @@ def compact_mesh(topo: Topology) -> tuple[np.ndarray, np.ndarray]:
     return topo.verts[used_vertices].copy(), remap[live_tris]
 
 
-def simplify(
+def _legacy_edge_collapse_simplify(
     verts: np.ndarray,
     tris: np.ndarray,
     locked: np.ndarray | None,
@@ -739,6 +977,361 @@ def simplify(
         topo.alive_triangle_count,
         volume_state.total_drift,
         volume_state.retained_volume_ratio,
+        stop_reason,
+    )
+    return compact_mesh(topo), report
+
+
+def simplify(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    locked: np.ndarray | None,
+    reference: ReferenceSurface | None,
+    volume_state: VolumeState,
+    options: SimplifyOptions,
+    stats: SimplifyStats | None = None,
+) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
+    """Run the Phase 3 vertex-removal, pass-based simplifier."""
+
+    topo = Topology(verts, tris)
+    topo.validate_invariants()
+    if reference is None:
+        raise ValueError("vertex-removal candidate priority requires an original reference surface")
+    report = SimplifyReport.initial(topo.alive_triangle_count, options)
+    initial_triangle_count = topo.alive_triangle_count
+    initial_live_vertex_count = int(topo.v_alive.sum())
+    target_triangles = int(initial_triangle_count * options.target_ratio)
+    initial_bbox_diagonal = bbox_diagonal(topo.verts)
+    surface_shape_enabled = (
+        options.optimization_mode == "TARGET_RATIO" or options.preserve_surface_shape
+    )
+    initial_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+    if not np.isclose(
+        initial_full_volume,
+        volume_state.initial_closed_volume,
+        rtol=1e-12,
+        atol=volume_state.volume_epsilon,
+    ):
+        raise ValueError("volume_state does not describe the input mesh")
+    volume_state.resync(initial_full_volume)
+    current_pass_id = 0
+    stop_reason = "no_progress"
+
+    def record_rejection(reason: str | None) -> None:
+        if reason is None:
+            return
+        report.reject(reason)
+        if reason == "local_volume_drift":
+            report.local_volume_rejections += 1
+        elif reason == "current_pass_patch":
+            report.current_pass_patch_skips += 1
+
+    def build_candidate(
+        vertex_id: int,
+        record_rejections: bool,
+    ) -> tuple[VertexRemovalPlan | None, str | None]:
+        if not topo.v_alive[vertex_id]:
+            return None, "topology_invalid_vertex"
+        if any(
+            topo.creation_pass_id[face_index] == current_pass_id
+            for face_index in topo.v_tris.get(vertex_id, ())
+        ):
+            reason = "current_pass_patch"
+            if record_rejections:
+                record_rejection(reason)
+            return None, reason
+
+        plans, topology_reason, attempts = topo.vertex_removal_plans(
+            vertex_id,
+            max_valence=options.max_cavity_valence,
+            max_triangulations=options.max_triangulation_attempts,
+        )
+        if stats is not None:
+            stats.record_candidate_plan(len(topo.v_neighbors.get(vertex_id, ())), attempts)
+        if not plans:
+            if record_rejections:
+                record_rejection(topology_reason)
+            return None, topology_reason
+
+        last_reason: str | None = None
+        for raw_plan in plans:
+            quality_reason = vertex_removal_triangle_quality_reason(
+                topo.verts,
+                raw_plan,
+                options.min_triangle_angle_deg,
+            )
+            if quality_reason is not None:
+                last_reason = quality_reason
+                continue
+            delta_volume = vertex_removal_volume_delta(topo.verts, raw_plan)
+            local_evaluation = volume_state.evaluate_max_local_volume_drift(
+                delta_volume,
+                options.max_local_volume_drift,
+            )
+            if local_evaluation.rejection_reason is not None:
+                last_reason = local_evaluation.rejection_reason
+                continue
+
+            if surface_shape_enabled:
+                if options.max_surface_distance_ratio == 0.0:
+                    last_reason = "surface_distance"
+                    continue
+                surface_evaluation = evaluate_vertex_removal_surface(
+                    topo.verts,
+                    raw_plan,
+                    reference,
+                    initial_bbox_diagonal,
+                    options.max_surface_distance_ratio,
+                    options.max_normal_deviation_deg,
+                )
+                if surface_evaluation.rejection_reason is not None:
+                    last_reason = surface_evaluation.rejection_reason
+                    continue
+                distance_ratio = (
+                    surface_evaluation.max_surface_distance / initial_bbox_diagonal
+                )
+                sampled_normal_deviation = surface_evaluation.max_normal_deviation_deg
+            else:
+                # Priority scoring remains reference-based, but an inactive hard
+                # shape gate does not need its dense threshold grid or sharp-edge
+                # normal tie searches. Five percent is a bounded internal sampling
+                # spacing, not a rejection tolerance.
+                distance_ratio = measure_surface_distance_ratio(
+                    topo.verts,
+                    raw_plan.new_tris,
+                    reference,
+                    initial_bbox_diagonal,
+                    max(options.max_surface_distance_ratio, 0.05),
+                )
+                sampled_normal_deviation = 0.0
+            triangle_quality = 60.0 - minimum_triangle_angle_deg(
+                topo.verts,
+                raw_plan.new_tris,
+            )
+            plan = replace(
+                raw_plan,
+                local_volume_delta=delta_volume,
+                geometric_error=distance_ratio,
+                triangle_quality=triangle_quality,
+                sampled_surface_distance_ratio=distance_ratio,
+                sampled_normal_deviation_deg=sampled_normal_deviation,
+            )
+            return plan, None
+
+        if record_rejections:
+            record_rejection(last_reason or "triangulation_exhausted")
+        return None, last_reason or "triangulation_exhausted"
+
+    def observe_committed(entries: Iterable[RecoveryJournalEntry]) -> None:
+        for entry in entries:
+            report.observe_surface(
+                entry.sampled_surface_distance_ratio,
+                entry.sampled_normal_deviation_deg,
+            )
+
+    def restore_checkpoint(snapshot, checkpoint_volume: float) -> None:
+        topo.restore(snapshot)
+        volume_state.resync(checkpoint_volume)
+
+    while report.completed_passes < initial_live_vertex_count:
+        if (
+            options.optimization_mode == "TARGET_RATIO"
+            and topo.alive_triangle_count <= target_triangles
+        ):
+            stop_reason = "target_reached"
+            break
+
+        pass_started = time.perf_counter()
+        checkpoint = topo.snapshot()
+        checkpoint_volume = volume_state.current_closed_volume
+        current_pass_id += 1
+        report.current_pass_id = current_pass_id
+        queue = VertexCandidateHeap.build(topo, build_candidate, locked, stats)
+        journal: list[RecoveryJournalEntry] = []
+        cumulative = _CompensatedAccumulator()
+
+        while True:
+            if (
+                options.optimization_mode == "TARGET_RATIO"
+                and topo.alive_triangle_count <= target_triangles
+            ):
+                break
+            popped = queue.pop_valid(topo)
+            if popped is None:
+                break
+            record, cached_plan = popped
+            _volume_key, _geometry_key, _quality_key, vertex_id, _version = record
+            replanned, replan_reason = build_candidate(vertex_id, False)
+            if replanned is None:
+                record_rejection(replan_reason)
+                continue
+            if (
+                replanned.signature != cached_plan.signature
+                or VertexCandidateHeap.priority(replanned)
+                != VertexCandidateHeap.priority(cached_plan)
+            ):
+                if stats is not None:
+                    stats.stale_heap_pops += 1
+                queue.refresh_vertices(topo, build_candidate, (vertex_id,))
+                continue
+
+            report.attempted_removals += 1
+            accepted_valence = len(topo.v_neighbors[vertex_id])
+            topo.apply_vertex_removal(replanned, current_pass_id)
+            volume_state.accept(replanned.local_volume_delta)
+            if stats is not None:
+                stats.record_accepted_vertex_valence(accepted_valence)
+            entry = RecoveryJournalEntry(
+                stable_vertex_id=vertex_id,
+                boundary_cycle=replanned.boundary_cycle,
+                triangulation_key=replanned.triangulation_key,
+                plan_signature=replanned.signature,
+                local_volume_delta=replanned.local_volume_delta,
+                cumulative_volume_delta=cumulative.add(replanned.local_volume_delta),
+                current_pass_id=current_pass_id,
+                sampled_surface_distance_ratio=replanned.sampled_surface_distance_ratio,
+                sampled_normal_deviation_deg=replanned.sampled_normal_deviation_deg,
+            )
+            journal.append(entry)
+            refresh_vertices = set(replanned.candidate_refresh_vertices)
+            for changed_vertex in replanned.adjacency_changed_vertices:
+                refresh_vertices.update(topo.v_neighbors.get(changed_vertex, ()))
+            queue.refresh_vertices(topo, build_candidate, refresh_vertices)
+            queue.maybe_rebuild(topo)
+
+        report.completed_passes += 1
+        report.pass_removed_counts.append(len(journal))
+        report.journal_records += len(journal)
+        if stats is not None:
+            stats.pass_seconds.append(time.perf_counter() - pass_started)
+
+        if not journal:
+            restore_checkpoint(checkpoint, checkpoint_volume)
+            stop_reason = "no_progress"
+            break
+
+        topo.validate_invariants()
+        full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+        full_error = volume_state.full_volume_error(full_volume)
+        if volume_state.full_volume_within_limit(
+            full_volume,
+            options.max_total_volume_drift,
+        ):
+            volume_state.resync(full_volume)
+            report.committed_removals += len(journal)
+            report.accepted_passes += 1
+            observe_committed(journal)
+            if (
+                options.optimization_mode == "TARGET_RATIO"
+                and topo.alive_triangle_count <= target_triangles
+            ):
+                stop_reason = "target_reached"
+                break
+            continue
+
+        report.rollback_count += 1
+        report.failed_pass_global_error = full_error
+        scan_started = time.perf_counter()
+        guard_ratio = recovery_guard_ratio(
+            checkpoint_volume,
+            full_volume,
+            (entry.local_volume_delta for entry in journal),
+            volume_state.initial_closed_volume,
+        )
+        prefix_length, predicted_error = select_longest_valid_prefix(
+            checkpoint_volume,
+            (entry.local_volume_delta for entry in journal),
+            volume_state.initial_closed_volume,
+            options.max_total_volume_drift,
+            guard_ratio,
+        )
+        if stats is not None:
+            stats.prefix_scan_seconds += time.perf_counter() - scan_started
+        report.prefix_volume_guard = guard_ratio
+        report.prefix_predicted_global_error = predicted_error
+        report.selected_prefix_length = prefix_length
+        restore_checkpoint(checkpoint, checkpoint_volume)
+
+        if prefix_length == 0:
+            report.recovery_status = "no_valid_prefix"
+            stop_reason = "total_volume_limit_reached"
+            break
+
+        replay_started = time.perf_counter()
+        replayed: list[RecoveryJournalEntry] = []
+        replay_failure: str | None = None
+        for expected in journal[:prefix_length]:
+            replanned, replay_reason = build_candidate(expected.stable_vertex_id, False)
+            if replanned is None:
+                replay_failure = "replay_validation_failed"
+                break
+            if (
+                replanned.signature != expected.plan_signature
+                or replanned.boundary_cycle != expected.boundary_cycle
+                or replanned.triangulation_key != expected.triangulation_key
+            ):
+                report.plan_signature_mismatches += 1
+                replay_failure = "plan_mismatch"
+                break
+            try:
+                topo.apply_vertex_removal(replanned, current_pass_id)
+                volume_state.accept(replanned.local_volume_delta)
+            except (AssertionError, ValueError):
+                replay_failure = "replay_validation_failed"
+                break
+            report.replayed_removals += 1
+            replayed.append(expected)
+        if stats is not None:
+            stats.replay_seconds += time.perf_counter() - replay_started
+
+        if replay_failure is not None:
+            restore_checkpoint(checkpoint, checkpoint_volume)
+            report.recovery_status = replay_failure
+            stop_reason = "total_volume_limit_reached"
+            break
+
+        try:
+            topo.validate_invariants()
+            replay_full_volume = volume_state.full_mesh_volume(
+                topo.verts,
+                topo.compact_tris(),
+            )
+        except (AssertionError, ValueError):
+            restore_checkpoint(checkpoint, checkpoint_volume)
+            report.recovery_status = "replay_validation_failed"
+            stop_reason = "total_volume_limit_reached"
+            break
+        if not volume_state.full_volume_within_limit(
+            replay_full_volume,
+            options.max_total_volume_drift,
+        ):
+            restore_checkpoint(checkpoint, checkpoint_volume)
+            report.recovery_status = "full_volume_failed"
+            stop_reason = "total_volume_limit_reached"
+            break
+
+        volume_state.resync(replay_full_volume)
+        report.committed_removals += prefix_length
+        report.accepted_passes += 1
+        report.recovery_status = "salvaged"
+        report.salvaged_prefix_length = prefix_length
+        observe_committed(replayed)
+        stop_reason = "total_volume_limit_reached"
+        break
+    else:
+        report.safety_limit_reached = True
+        report.warnings.append("Maximum deterministic pass count was reached.")
+        stop_reason = "pass_safety_limit"
+
+    topo.validate_invariants()
+    final_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+    volume_state.resync(final_full_volume)
+    final_error = volume_state.full_volume_error(final_full_volume)
+    report.final_full_volume_error = final_error
+    report.finish(
+        topo.alive_triangle_count,
+        final_error,
+        abs(final_full_volume) / volume_state.denominator,
         stop_reason,
     )
     return compact_mesh(topo), report

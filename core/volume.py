@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 
 import numpy as np
 
 from core.mesh_validation import topology_preflight
-from core.topology import CollapseDelta
+from core.topology import CollapseDelta, VertexRemovalPlan
 
 
 VOLUME_EPSILON_SCALE = 1e-12
@@ -48,7 +49,7 @@ def signed_volume(
             raise ValueError("origin must be a finite shape-(3,) point")
         points = points - origin
     terms = np.einsum("ij,ij->i", points[:, 0], np.cross(points[:, 1], points[:, 2]))
-    return float(terms.sum(dtype=np.float64) / 6.0)
+    return float(math.fsum(map(float, terms)) / 6.0)
 
 
 def patch_volume_delta(
@@ -74,6 +75,13 @@ def collapse_volume_delta(
     old_patch = np.asarray(original_tris, dtype=np.int32)[list(old_faces)]
     new_patch = plan.rewired_tris
     return patch_volume_delta(verts, old_patch, new_patch)
+
+
+def vertex_removal_volume_delta(
+    verts: np.ndarray,
+    plan: VertexRemovalPlan,
+) -> float:
+    return patch_volume_delta(verts, plan.old_tris, plan.new_tris)
 
 
 @dataclass(frozen=True)
@@ -114,9 +122,15 @@ class VolumeState:
     current_closed_volume: float
     denominator: float
     volume_epsilon: float
+    volume_origin: np.ndarray | None = None
 
     @classmethod
-    def create(cls, initial_closed_volume: float, diagonal: float) -> VolumeState:
+    def create(
+        cls,
+        initial_closed_volume: float,
+        diagonal: float,
+        volume_origin: np.ndarray | None = None,
+    ) -> VolumeState:
         initial_closed_volume = float(initial_closed_volume)
         diagonal = float(diagonal)
         if not np.isfinite(initial_closed_volume) or not np.isfinite(diagonal) or diagonal < 0.0:
@@ -124,11 +138,17 @@ class VolumeState:
         volume_epsilon = VOLUME_EPSILON_SCALE * diagonal**3
         if abs(initial_closed_volume) <= volume_epsilon:
             raise ValueError("initial_volume_too_small")
+        if volume_origin is not None:
+            volume_origin = np.asarray(volume_origin, dtype=np.float64).copy()
+            if volume_origin.shape != (3,) or not np.all(np.isfinite(volume_origin)):
+                raise ValueError("volume_origin must be a finite shape-(3,) point")
+            volume_origin.setflags(write=False)
         return cls(
             initial_closed_volume=initial_closed_volume,
             current_closed_volume=initial_closed_volume,
             denominator=abs(initial_closed_volume),
             volume_epsilon=volume_epsilon,
+            volume_origin=volume_origin,
         )
 
     @classmethod
@@ -138,7 +158,12 @@ class VolumeState:
         if topology_reason is not None:
             raise ValueError(topology_reason)
         diagonal = bbox_diagonal(verts) if len(verts) else 0.0
-        return cls.create(signed_volume(verts, tris), diagonal)
+        origin = (
+            (verts.min(axis=0) + verts.max(axis=0)) * 0.5
+            if len(verts)
+            else np.zeros(3, dtype=np.float64)
+        )
+        return cls.create(signed_volume(verts, tris, origin), diagonal, origin)
 
     @property
     def total_drift(self) -> float:
@@ -248,3 +273,28 @@ class VolumeState:
         if not np.isfinite(delta_volume):
             raise ValueError("delta_volume must be finite")
         self.current_closed_volume += delta_volume
+
+    def full_mesh_volume(self, verts: np.ndarray, tris: np.ndarray) -> float:
+        return signed_volume(verts, tris, self.volume_origin)
+
+    def full_volume_error(self, full_volume: float) -> float:
+        full_volume = float(full_volume)
+        if not np.isfinite(full_volume):
+            raise ValueError("full_volume must be finite")
+        return abs(full_volume - self.initial_closed_volume) / self.denominator
+
+    def full_volume_within_limit(
+        self,
+        full_volume: float,
+        max_total_volume_drift: float,
+    ) -> bool:
+        limit = float(max_total_volume_drift)
+        if not np.isfinite(limit) or not 0.0 <= limit <= 1.0:
+            raise ValueError("max_total_volume_drift must satisfy 0 <= value <= 1")
+        return self.full_volume_error(full_volume) <= limit + THRESHOLD_TOLERANCE
+
+    def resync(self, full_volume: float) -> None:
+        full_volume = float(full_volume)
+        if not np.isfinite(full_volume):
+            raise ValueError("full_volume must be finite")
+        self.current_closed_volume = full_volume

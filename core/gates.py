@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from core.reference import ReferenceSurface
-from core.topology import CollapseDelta
+from core.topology import CollapseDelta, VertexRemovalPlan
 
 
 ANGLE_TOLERANCE_DEG = 1e-10
@@ -95,6 +95,14 @@ def collapse_triangle_quality_reason(
     return triangle_quality_reason(verts, plan.rewired_tris, min_triangle_angle_deg)
 
 
+def vertex_removal_triangle_quality_reason(
+    verts: np.ndarray,
+    plan: VertexRemovalPlan,
+    min_triangle_angle_deg: float,
+) -> str | None:
+    return triangle_quality_reason(verts, plan.new_tris, min_triangle_angle_deg)
+
+
 def adaptive_barycentric_samples(
     verts: np.ndarray,
     tris: np.ndarray,
@@ -136,6 +144,31 @@ class SurfaceEvaluation:
     sample_count: int
     max_surface_distance: float
     max_normal_deviation_deg: float
+
+
+def measure_surface_distance_ratio(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    reference: ReferenceSurface,
+    bbox_diagonal: float,
+    sampling_distance_ratio: float,
+) -> float:
+    """Measure deterministic sampled distance without running normal/tie gates."""
+
+    diagonal = float(bbox_diagonal)
+    ratio = float(sampling_distance_ratio)
+    if not np.isfinite(diagonal) or diagonal <= 0.0:
+        raise ValueError("bbox_diagonal must be finite and positive")
+    if not np.isfinite(ratio) or ratio <= 0.0:
+        raise ValueError("sampling_distance_ratio must be finite and positive")
+    points, _normals = adaptive_barycentric_samples(verts, tris, diagonal * ratio)
+    distances, _reference_normals = reference.nearest(points)
+    distances = np.asarray(distances, dtype=np.float64)
+    if distances.shape != (len(points),) or not np.all(np.isfinite(distances)):
+        raise ValueError("reference nearest distances have invalid shape or values")
+    if np.any(distances < 0.0):
+        raise ValueError("reference distances must be non-negative")
+    return float(distances.max(initial=0.0) / diagonal)
 
 
 def evaluate_surface_patch(
@@ -212,6 +245,24 @@ def evaluate_collapse_surface(
     return evaluate_surface_patch(
         verts,
         plan.rewired_tris,
+        reference,
+        bbox_diagonal,
+        max_surface_distance_ratio,
+        max_normal_deviation_deg,
+    )
+
+
+def evaluate_vertex_removal_surface(
+    verts: np.ndarray,
+    plan: VertexRemovalPlan,
+    reference: ReferenceSurface,
+    bbox_diagonal: float,
+    max_surface_distance_ratio: float,
+    max_normal_deviation_deg: float,
+) -> SurfaceEvaluation:
+    return evaluate_surface_patch(
+        verts,
+        plan.new_tris,
         reference,
         bbox_diagonal,
         max_surface_distance_ratio,

@@ -155,16 +155,16 @@ def main() -> None:
     options = SimplifyOptions()
     assert options.optimization_mode == "TARGET_RATIO"
     assert options.target_ratio == 0.50 and options.max_normal_deviation_deg == 25.0
-    assert options.minimum_retained_volume_ratio == 0.90
-    assert not options.limit_volume_change_per_collapse
     assert not options.preserve_surface_shape
+    assert options.max_cavity_valence == 24
+    assert options.max_triangulation_attempts == 32
     try:
         SimplifyOptions(target_ratio=0.0)
         raise AssertionError("Expected option validation")
     except ValueError:
         pass
     try:
-        SimplifyOptions(limit_volume_change_per_collapse=1)
+        SimplifyOptions(preserve_surface_shape=1)
         raise AssertionError("Expected boolean option validation")
     except ValueError:
         pass
