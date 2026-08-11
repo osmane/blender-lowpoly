@@ -202,7 +202,15 @@ def _run_once(path: Path, options: SimplifyOptions) -> dict:
 
     started = time.perf_counter()
     volume_state = VolumeState.from_mesh(working_verts, working_tris)
-    reference = BlenderBVHReference.from_mesh(working_verts, working_tris)
+    surface_shape_enabled = (
+        options.optimization_mode == "TARGET_RATIO"
+        or options.preserve_surface_shape
+    )
+    reference = (
+        BlenderBVHReference.from_mesh(working_verts, working_tris)
+        if surface_shape_enabled
+        else None
+    )
     stats = SimplifyStats()
     setup_seconds = time.perf_counter() - started
 

@@ -58,7 +58,15 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
         report_box = {}
 
         def compute(verts, tris):
-            reference = BlenderBVHReference.from_mesh(verts, tris)
+            surface_shape_enabled = (
+                options.optimization_mode == "TARGET_RATIO"
+                or options.preserve_surface_shape
+            )
+            reference = (
+                BlenderBVHReference.from_mesh(verts, tris)
+                if surface_shape_enabled
+                else None
+            )
             volume_state = VolumeState.from_mesh(verts, tris)
             result, report = simplify(
                 verts,

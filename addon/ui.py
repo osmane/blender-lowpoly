@@ -22,7 +22,10 @@ class LOWPOLY_PT_main(bpy.types.Panel):
             layout.prop(settings, "max_local_volume_drift")
             layout.prop(settings, "max_total_volume_drift")
             layout.label(text="Triangle count is not used as a stop target", icon="INFO")
-            layout.label(text="Global volume is checked after each pass", icon="INFO")
+            layout.label(
+                text="Accumulated volume is checked per candidate and after each pass",
+                icon="INFO",
+            )
         else:
             layout.prop(settings, "target_ratio")
             layout.prop(settings, "max_total_volume_drift")

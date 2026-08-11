@@ -109,14 +109,14 @@ def main() -> None:
         report = bpy.context.scene.low_poly_report
         assert report.optimization_mode == "VOLUME_LIMIT"
         assert report.final_triangles < 108
-        assert bvh_builds == 1
+        assert bvh_builds == 0
         assert report.committed_removals > 0
         assert report.attempted_removals >= report.committed_removals
         assert report.completed_passes >= report.accepted_passes
         assert report.max_local_volume_drift == 1.0
         assert report.max_total_volume_drift == 1.0
         assert not report.preserve_surface_shape
-        passed.append("volume_limit_pass_path_builds_priority_reference")
+        passed.append("volume_limit_shape_off_skips_unused_reference_bvh")
 
         verts, tris = icosahedron()
         protected = _object("operator_shape_protected", verts, tris)

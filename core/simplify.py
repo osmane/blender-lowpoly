@@ -14,7 +14,6 @@ from core.gates import (
     collapse_triangle_quality_reason,
     evaluate_collapse_surface,
     evaluate_vertex_removal_surface,
-    measure_surface_distance_ratio,
     minimum_triangle_angle_deg,
     vertex_removal_triangle_quality_reason,
 )
@@ -498,130 +497,6 @@ class CollapseRegionTracker:
             self.priority_locked_faces.update(patch)
 
 
-VertexHeapRecord = tuple[float, float, float, int, int]
-
-
-class VertexCandidateHeap:
-    """Versioned deterministic heap keyed by evaluated vertex-removal plans."""
-
-    def __init__(self, locked: np.ndarray | None = None, stats: SimplifyStats | None = None):
-        self.heap: list[VertexHeapRecord] = []
-        self.vertex_ver: dict[int, int] = {}
-        self.rejected_ver: dict[int, int] = {}
-        self.plans: dict[int, tuple[int, VertexRemovalPlan]] = {}
-        self._locked = None if locked is None else np.asarray(locked, dtype=bool).copy()
-        self.stats = stats
-
-    @classmethod
-    def build(cls, topo: Topology, planner, locked=None, stats=None) -> VertexCandidateHeap:
-        queue = cls(locked, stats)
-        queue._validate_locked(topo)
-        for vertex_id, alive in enumerate(topo.v_alive):
-            if alive:
-                queue._refresh_vertex(topo, planner, vertex_id)
-        return queue
-
-    def _validate_locked(self, topo: Topology) -> None:
-        if self._locked is not None and self._locked.shape != (len(topo.verts),):
-            raise ValueError("locked must have shape (N,)")
-
-    def _next_version(self, vertex_id: int) -> int:
-        version = self.vertex_ver.get(vertex_id, 0) + 1
-        self.vertex_ver[vertex_id] = version
-        return version
-
-    @staticmethod
-    def priority(plan: VertexRemovalPlan) -> tuple[float, float, float, int]:
-        values = (
-            abs(float(plan.local_volume_delta)),
-            float(plan.geometric_error),
-            float(plan.triangle_quality),
-        )
-        if not all(np.isfinite(value) for value in values):
-            raise ValueError("vertex candidate priority values must be finite")
-        return (*values, int(plan.vertex_id))
-
-    def _refresh_vertex(self, topo: Topology, planner, vertex_id: int) -> None:
-        vertex_id = int(vertex_id)
-        version = self._next_version(vertex_id)
-        self.rejected_ver.pop(vertex_id, None)
-        self.plans.pop(vertex_id, None)
-        if not 0 <= vertex_id < len(topo.v_alive) or not topo.v_alive[vertex_id]:
-            return
-        if self._locked is not None and self._locked[vertex_id]:
-            return
-        plan, _reason = planner(vertex_id, True)
-        if plan is None:
-            self.rejected_ver[vertex_id] = version
-            return
-        priority = self.priority(plan)
-        self.plans[vertex_id] = (version, plan)
-        heapq.heappush(self.heap, (*priority, version))
-        if self.stats is not None:
-            self.stats.record_heap_push(len(self.heap))
-
-    def refresh_vertices(self, topo: Topology, planner, vertices: Iterable[int]) -> None:
-        affected = sorted({int(vertex) for vertex in vertices})
-        if self.stats is not None:
-            degree_scans = sum(len(topo.v_neighbors.get(vertex, ())) for vertex in affected)
-            self.stats.record_refresh(len(affected), degree_scans)
-        for vertex_id in affected:
-            self._refresh_vertex(topo, planner, vertex_id)
-
-    def pop_valid(self, topo: Topology) -> tuple[VertexHeapRecord, VertexRemovalPlan] | None:
-        while self.heap:
-            record = heapq.heappop(self.heap)
-            _volume, _geometry, _quality, vertex_id, version = record
-            cached = self.plans.get(vertex_id)
-            stale = (
-                version != self.vertex_ver.get(vertex_id)
-                or cached is None
-                or cached[0] != version
-                or not 0 <= vertex_id < len(topo.v_alive)
-                or not topo.v_alive[vertex_id]
-                or (self._locked is not None and self._locked[vertex_id])
-            )
-            if self.stats is not None:
-                self.stats.record_heap_pop(stale=stale)
-            if stale:
-                continue
-            return record, cached[1]
-        return None
-
-    def current_records(self, topo: Topology) -> dict[int, VertexHeapRecord]:
-        result = {}
-        for record in self.heap:
-            _volume, _geometry, _quality, vertex_id, version = record
-            cached = self.plans.get(vertex_id)
-            if (
-                version == self.vertex_ver.get(vertex_id)
-                and cached is not None
-                and cached[0] == version
-                and topo.v_alive[vertex_id]
-            ):
-                if vertex_id in result:
-                    raise AssertionError("multiple current heap records for one vertex")
-                result[vertex_id] = record
-        return result
-
-    def maybe_rebuild(
-        self,
-        topo: Topology,
-        *,
-        ratio_threshold: float = HEAP_REBUILD_RATIO,
-        min_records: int = HEAP_REBUILD_MIN_RECORDS,
-    ) -> bool:
-        live = max(1, int(topo.v_alive.sum()))
-        if len(self.heap) < min_records or len(self.heap) <= ratio_threshold * live:
-            return False
-        compacted = list(self.current_records(topo).values())
-        heapq.heapify(compacted)
-        self.heap = compacted
-        if self.stats is not None:
-            self.stats.record_heap_rebuild(len(compacted))
-        return True
-
-
 @dataclass(frozen=True)
 class RecoveryJournalEntry:
     stable_vertex_id: int
@@ -995,8 +870,6 @@ def simplify(
 
     topo = Topology(verts, tris)
     topo.validate_invariants()
-    if reference is None:
-        raise ValueError("vertex-removal candidate priority requires an original reference surface")
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
     initial_triangle_count = topo.alive_triangle_count
     initial_live_vertex_count = int(topo.v_alive.sum())
@@ -1005,6 +878,11 @@ def simplify(
     surface_shape_enabled = (
         options.optimization_mode == "TARGET_RATIO" or options.preserve_surface_shape
     )
+    if surface_shape_enabled and reference is None:
+        raise ValueError("surface-shape evaluation requires an original reference surface")
+    locked_array = None if locked is None else np.asarray(locked, dtype=bool).copy()
+    if locked_array is not None and locked_array.shape != (len(topo.verts),):
+        raise ValueError("locked must have shape (N,)")
     initial_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
     if not np.isclose(
         initial_full_volume,
@@ -1068,6 +946,7 @@ def simplify(
                 continue
 
             if surface_shape_enabled:
+                assert reference is not None
                 if options.max_surface_distance_ratio == 0.0:
                     last_reason = "surface_distance"
                     continue
@@ -1087,17 +966,10 @@ def simplify(
                 )
                 sampled_normal_deviation = surface_evaluation.max_normal_deviation_deg
             else:
-                # Priority scoring remains reference-based, but an inactive hard
-                # shape gate does not need its dense threshold grid or sharp-edge
-                # normal tie searches. Five percent is a bounded internal sampling
-                # spacing, not a rejection tolerance.
-                distance_ratio = measure_surface_distance_ratio(
-                    topo.verts,
-                    raw_plan.new_tris,
-                    reference,
-                    initial_bbox_diagonal,
-                    max(options.max_surface_distance_ratio, 0.05),
-                )
+                # Volume-only traversal has no geometric priority key or hard
+                # shape gate, so querying the immutable reference would not
+                # affect acceptance or ordering.
+                distance_ratio = 0.0
                 sampled_normal_deviation = 0.0
             triangle_quality = 60.0 - minimum_triangle_angle_deg(
                 topo.verts,
@@ -1156,28 +1028,31 @@ def simplify(
         checkpoint_volume = volume_state.current_closed_volume
         current_pass_id += 1
         report.current_pass_id = current_pass_id
-        queue = VertexCandidateHeap.build(topo, build_candidate, locked, stats)
         journal: list[RecoveryJournalEntry] = []
         cumulative = _CompensatedAccumulator()
+        total_volume_rejected = False
 
-        while True:
+        for vertex_id in range(len(topo.v_alive)):
             if (
                 options.optimization_mode == "TARGET_RATIO"
                 and topo.alive_triangle_count <= target_triangles
             ):
                 break
-            popped = queue.pop_valid(topo)
-            if popped is None:
-                break
-            record, cached_plan = popped
-            _volume_key, _geometry_key, _quality_key, vertex_id, _version = record
-            if any(
-                topo.creation_pass_id[face_index] == current_pass_id
-                for face_index in topo.v_tris.get(vertex_id, ())
-            ):
-                record_rejection("current_pass_patch")
+            if not topo.v_alive[vertex_id]:
                 continue
-            replanned = cached_plan
+            if locked_array is not None and locked_array[vertex_id]:
+                continue
+            replanned, _candidate_reason = build_candidate(vertex_id, True)
+            if replanned is None:
+                continue
+            total_evaluation = volume_state.evaluate_max_total_volume_drift(
+                replanned.local_volume_delta,
+                options.max_total_volume_drift,
+            )
+            if total_evaluation.rejection_reason is not None:
+                total_volume_rejected = True
+                record_rejection(total_evaluation.rejection_reason)
+                continue
 
             report.attempted_removals += 1
             accepted_valence = len(topo.v_neighbors[vertex_id])
@@ -1197,11 +1072,6 @@ def simplify(
                 sampled_normal_deviation_deg=replanned.sampled_normal_deviation_deg,
             )
             journal.append(entry)
-            refresh_vertices = set(replanned.candidate_refresh_vertices)
-            for changed_vertex in replanned.adjacency_changed_vertices:
-                refresh_vertices.update(topo.v_neighbors.get(changed_vertex, ()))
-            queue.refresh_vertices(topo, build_candidate, refresh_vertices)
-            queue.maybe_rebuild(topo)
 
         report.completed_passes += 1
         report.pass_removed_counts.append(len(journal))
@@ -1211,7 +1081,11 @@ def simplify(
 
         if not journal:
             restore_checkpoint(checkpoint, checkpoint_volume)
-            stop_reason = "no_progress"
+            stop_reason = (
+                "total_volume_limit_reached"
+                if total_volume_rejected
+                else "no_progress"
+            )
             break
 
         topo.validate_invariants()

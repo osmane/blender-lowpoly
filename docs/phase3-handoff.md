@@ -31,9 +31,7 @@ geliştirmesinde bu belge geçerlidir.
 Taban commit'ten korunup yeniden kullanılacak altyapı:
 
 * artımlı topology/adjacency ve kararlı face-slot kimlikleri,
-* deterministik ve versioned candidate queue yaklaşımı,
-* lokal candidate refresh frontier'i, stale-record güvenliği ve heap
-  compaction ilkeleri,
+* deterministik kararlı vertex kimlikleri ve topology apply doğrulaması,
 * signed-volume, lokal patch-volume ve tam mesh-volume hesapları,
 * topology/manifold, normal/orientation, triangle quality ve örneklemeli yüzey
   kontrolleri,
@@ -47,7 +45,8 @@ değildir ve aynen sürdürülmemelidir:
 * `(source, target)` yönlü QEM candidate sözleşmesi,
 * `priority` ve `total` adlı iki aşamalı Volume Limit karar akışı,
 * kabul edilen bölgeyi sonraki bütün aşamalar için kalıcı kilitleyen politika,
-* global volume tolerance'ı candidate başına uygulayan karar,
+* pass başında bütün vertex planlarını topluca üretip versioned heap'e koyan
+  candidate akışı,
 * Phase A/Phase B geçişini Phase 3 pass sistemi gibi yorumlamak.
 
 Her Phase 3 uygulama commit'i bu taban sözleşmesini korumalıdır. `dd9bee3`
@@ -155,10 +154,10 @@ Plan en az şu bilgileri taşımalıdır:
 * kaldırılan star'ın kararlı face-slot kimlikleri ve eski triangle'ları,
 * yeni patch triangle'ları ve bunların yazılacağı face-slot kimlikleri,
 * kaldırılan/eklenen edge'ler,
-* etkilenen vertex ve candidate refresh frontier'i,
+* mutasyondan sonra doğrulanacak etkilenen vertex kümesi,
 * lokal signed-volume farkı,
-* candidate sıralamasında kullanılan geometric-error ve triangle-quality
-  değerleri,
+* etkinse surface-distance/normal kapılarının sonuçları ve triangle-quality
+  değeri,
 * deterministik triangulation kimliği/anahtarı.
 
 Geçerli kapalı üçgen mesh'te removal iki triangle azalttığı için yeni face
@@ -226,55 +225,36 @@ için doğrudan vertex-removal kapısı sayılamaz. `n` eski star triangle'ı il
 tanımlanmalı; mevcut normal ve reference-surface yardımcıları mümkün olduğunca
 yeniden kullanılmalıdır.
 
-Mevcut geometric/surface error altyapısı korunmalıdır. Candidate önceliğindeki
-`geometric_error`, değişmeyen orijinal yüzey referansına göre mevcut
-örneklemeli yüzey-mesafesi metriğinin bbox diagonaline normalize edilmiş
-değeridir. Referans yüzey bir kez kurulur; dinamik intersection BVH değildir.
-Mevcut ayarlara göre hard surface-distance/normal-deviation koruması etkinse aynı
-ölçüm ayrıca candidate rejection kapısı olarak uygulanır.
+Mevcut geometric/surface error altyapısı hard surface-distance/normal-deviation
+koruması etkin olduğunda kullanılmalıdır. Bu durumda referans yüzey bir kez
+kurulur; dinamik intersection BVH değildir. Shape gate kapalı `VOLUME_LIMIT`
+yolunda geometric priority bulunmadığı için BVH kurmak veya örneklemeli mesafe
+hesaplamak candidate kararını değiştirmez ve yapılmamalıdır.
 
-Triangle quality anahtarı, geçerli patch'ler arasında daha büyük minimum açıyı
-öne alacak biçimde lower-is-better deterministik bir ceza üretmelidir. Örneğin
-`triangle_quality = 60.0 - minimum_angle_deg` kullanılabilir. Buradaki değer
-bir lower-is-better kalite anahtarıdır. Zorunlu
-minimum-angle kapısı bu sıralama anahtarından bağımsız olarak her iki modda da
-aktif kalır.
+Minimum-angle ve triangle-quality geçerlilik kapıları her iki modda aktif kalır;
+ancak candidate'ları yeniden sıralayan ayrı bir quality score kullanılmaz.
 
-## 7. Vertex tabanlı deterministik candidate queue
+## 7. On-demand kararlı vertex traversal
 
-Candidate queue artık edge-collapse tabanlı `(source, target)` yönlerine bağlı
-olmamalıdır. Candidate kimliği kararlı çalışma-mesh'i `vertex_id`'sidir; vertex
-indeksleri final compact aşamasına kadar değiştirilmemelidir.
+Candidate kimliği kararlı çalışma-mesh'i `vertex_id`'sidir; vertex indeksleri
+final compact aşamasına kadar değiştirilmemelidir. Her pass içinde canlı
+vertexler artan `stable_vertex_id` sırasıyla tam bir kez ziyaret edilir.
 
-Her güncel vertex candidate'ı için ilk geçerli `VertexRemovalPlan` üretilir veya
-cache'ten alınır. Heap önceliği ağırlıklı tek skor değil, şu lexicographic
-sıradır:
+Pass başında bütün vertexler için suitability/triangulation/BVH planı üreten
+global bir heap kurulmaz. Bir vertex'in sırası geldiğinde güncel topology
+üzerinden ilk geçerli `VertexRemovalPlan` lazy olarak üretilir. Plan bütün
+kapıları geçerse removal ve cavity retriangulation çalışma mesh'ine hemen
+uygulanır; sonraki vertex artık güncellenmiş topology'yi görür.
 
-```text
-abs(local_volume_delta)
-→ geometric_error
-→ triangle_quality
-→ stable_vertex_id
-```
+Daha önce taranmış bir vertex, sonraki bir removal nedeniyle yeniden uygun hale
+gelse bile aynı pass içinde geriye dönülmez; yeni pass'te tekrar ziyaret edilir.
+Henüz taranmamış fakat önceki removal'ın cavity sınırında kalmış vertex Bölüm
+8'deki `current_pass_patch` kuralıyla atlanır.
 
-* `abs(local_volume_delta)`, planın signed-volume farkının mutlak değeridir.
-  Aynı mesh içinde `abs(V_original)` sabit olduğu için bu sıralama normalize
-  lokal drift sıralamasıyla eşdeğerdir.
-* `geometric_error`, Bölüm 6'daki normalize örneklemeli yüzey mesafesidir.
-* `triangle_quality`, daha iyi minimum triangle açısını öne alan lower-is-better
-  kalite anahtarıdır.
-* `stable_vertex_id`, bütün sayısal eşitlikleri deterministik olarak çözer.
-
-Version bilgisi stale-record doğrulaması için heap kaydında tutulabilir ancak
-yukarıdaki kalite önceliğinin yerini alan gizli bir skor değildir.
-
-Bir removal sonrasında bütün mesh yeniden değerlendirilmemelidir. Yalnızca
-one-ring/cavity değişikliğinden etkilenmiş vertex candidate'ları invalid edilip
-yeni version ile hesaplanmalıdır. Mevcut lazy stale-record, exact lokal
-frontier ve heap-compaction ilkeleri vertex queue'ya uyarlanmalıdır.
-
-Candidate'ın cached planı topology veya face-slot version'ı değişmişse stale
-sayılmalı ve uygulanmadan önce yeniden simüle edilmelidir.
+Sıfır volume delta için ayrı faz, ayrı queue veya özel priority yoktur. Delta
+sıfırsa normal local/total volume kapılarından doğal olarak geçer; sıfırdan büyük
+ama kullanıcı limitleri içindeki bir delta da vertex sırası geldiğinde kabul
+edilebilir. Sonuç input vertex sırasına deterministik olarak bağlıdır.
 
 ## 8. Pass koruması ve lokal zincirlemeyi engelleme
 
@@ -334,15 +314,18 @@ local_volume_error <= max_local_volume_drift
 
 olmalıdır. Her candidate için bütün mesh hacmini yeniden hesaplama.
 
-### 9.2 Yalnız pass sonunda global hacim kapısı
+### 9.2 Candidate ve pass-sonu global hacim kapısı
 
-Global hacim limiti candidate bazında uygulanmamalıdır. Candidate kabulü
-sırasında incremental current volume diagnostics için izlenebilir fakat şu
-karar hiçbir vertex removal sırasında verilmemelidir:
+Her candidate local kapıdan sonra incremental current volume üzerinden şu
+kontrolden geçmelidir:
 
 ```text
 candidate_global_error <= max_total_volume_drift
 ```
+
+Bu şartı geçmeyen candidate mesh'e uygulanmaz; traversal daha sonraki vertexlere
+devam eder. Böylece hacim bütçesi dolmuş olsa bile sıfır veya ters işaretli ve
+limiti tekrar aşmayan sonraki candidate'lar doğal sırada değerlendirilebilir.
 
 Tamamlanmış pass sonunda canlı mesh triangle'ları üzerinden gerçek signed hacmi
 yeniden hesapla:
@@ -361,11 +344,10 @@ Pass kabul edilirse incremental `VolumeState.current_closed_volume`, tam mesh
 hesabından gelen `V_current` ile yeniden senkronize edilmelidir. Böylece lokal
 delta toplamındaki floating-point birikimi sonraki pass'e taşınmaz.
 
-Pass limiti aşarsa Bölüm 10'daki zorunlu `journal + longest-valid-prefix + tek
-replay` recovery yolu çalıştırılır. Recovery geçerli bir prefix doğrularsa bu
-prefix kabul edilir ve simplification yeni pass açılmadan sonlandırılır. Geçerli
-prefix yoksa veya replay doğrulaması başarısızsa bütün pass rollback edilir ve
-önceki kabul edilmiş mesh korunarak işlem sonlandırılır.
+Candidate-level kapı nedeniyle normal akışta pass-sonu limit aşımı beklenmez.
+Incremental/full-volume sayısal uyuşmazlığı veya validation anomalisi yine de
+limit aşımı üretirse Bölüm 10'daki `journal + longest-valid-prefix + tek replay`
+yolu fail-safe olarak çalışır.
 
 ## 10. Checkpoint, rollback ve deterministik rebuild
 
@@ -380,10 +362,10 @@ mimariye en az müdahaleli snapshot en az şunları kapsamalıdır:
 * rollback'ten etkilenebilecek report/diagnostic sayaçları.
 
 Vertex koordinatları removal sırasında değişmediği için gereksiz yere
-kopyalanmamalıdır. Rollback'te snapshot geri yüklenir; topology adjacency,
-candidate cache ve versioned vertex heap snapshot mesh'inden deterministik
-olarak yeniden kurulabilir. Bu rebuild yalnız rollback ve doğal pass sınırları
-gibi kontrollü noktalarda global olabilir; removal başına yapılmamalıdır.
+kopyalanmamalıdır. Rollback'te snapshot geri yüklenir ve topology adjacency
+snapshot mesh'inden deterministik olarak yeniden kurulur. Normal traversal
+candidate cache veya vertex heap taşımadığı için bunların restore edilmesi
+gerekmez.
 
 Rollback edilen removallar nihai `accepted/removed` sayaçlarına dahil
 edilmemelidir. İstenirse attempted ve committed pass/removal sayaçları ayrı
@@ -411,9 +393,9 @@ kullanılmamalıdır. Signature ya doğrudan canonical tuple olarak karşılaşt
 ya da çakışma halinde canonical içeriği doğrulayabilen kararlı bir temsil
 kullanmalıdır.
 
-Journal heap record/version durumunu saklamaz. Versioned vertex heap normal pass
-candidate seçimi içindir; recovery replay'i candidate queue'yu yeniden kurup
-aynı pop sırasının kendiliğinden oluşmasını beklememelidir.
+Journal traversal cursor'u veya gelecekteki vertex planlarını saklamaz. Recovery
+replay'i aynı stable vertex kayıtlarını doğrudan kullanır; pass taramasını baştan
+çalıştırıp aynı sıranın kendiliğinden oluşmasını beklemez.
 
 ### 10.2 En uzun geçerli prefix seçimi
 
@@ -565,8 +547,9 @@ reason ile bitirilir.
 
 ### 11.2 `VOLUME_LIMIT`
 
-1. Pass içinde geçerli candidate/progress kaldığı sürece removal uygula.
-2. Candidate kalmadığında pass'i tamamla ve tam global hacim kontrolünü yap.
+1. Canlı vertexleri stable ID sırasıyla bir kez tara; sırası geldiğinde güncel
+   planı üret ve local/candidate-total kapılarından geçerse hemen uygula.
+2. Tarama tamamlandığında pass'i bitir ve tam global hacim kontrolünü yap.
 3. Limit içindeyse pass'i kabul et, volume state'i tam değerle senkronize et ve
    önceki patch'leri açan yeni pass başlat.
 4. Limit aşılmışsa Bölüm 10'daki tek prefix-recovery denemesini çalıştır.
@@ -578,7 +561,7 @@ reason ile bitirilir.
 
 `VOLUME_LIMIT` triangle ratio'yu stop target olarak kullanmaz.
 
-### 11.3 Kuyruk tükenmesi ve safety limit
+### 11.3 Traversal tükenmesi ve safety limit
 
 `removed_count == 0` her iki mod için kesin stop condition'dır. İlk correctness
 sürümünde ölçülmemiş bir minimum-progress oranı geçerli sonucu sessizce
@@ -599,15 +582,15 @@ ayrı bir performans kararı olarak eklenmelidir.
 ## 12. Beklenen ana akış
 
 ```text
-store V_original and immutable reference surface
-build topology and versioned vertex candidates
+store V_original
+build topology; build immutable reference only when shape gates are enabled
 
 start pass
 → create checkpoint
 → increment current_pass_id
 
 candidate vertex
-→ reject/skip if stale and rebuild locally
+→ visit once in stable vertex-id order
 → inspect ordered one-ring and cavity boundary
 → skip for this pass if an incident face was created in current_pass_id
 → generate primary deterministic triangulation
@@ -615,10 +598,10 @@ candidate vertex
 → validate topology / orientation / minimum angle / triangle quality
 → compute local signed-volume delta and apply local volume gate
 → evaluate geometric/surface error and enabled surface gates
+→ apply accumulated candidate-total volume gate
 → apply vertex removal using fixed face slots
 → tag new patch with current_pass_id
-→ refresh only affected vertex candidates
-→ continue until mode-specific pass completion
+→ continue forward without a heap, cache, or backward rescan
 
 pass complete
 → recompute full mesh signed volume
@@ -645,7 +628,7 @@ uyarlanmalıdır:
 * current-pass generated-patch skips,
 * cavity/valence/triangulation-budget skips,
 * topology/orientation/quality/geometric rejections,
-* stale vertex candidate pop ve lokal refresh sayıları,
+* ziyaret edilen candidate/triangulation deneme sayıları,
 * original, incremental ve full-recomputed current volume,
 * local ve global volume error,
 * accepted pass sonunda incremental/full volume farkı,
@@ -667,11 +650,12 @@ region-lock dili kaldırılmalı veya yeni pass sözleşmesine uyarlanmalıdır.
 
 İlk implementasyonda şu sınırlar korunmalıdır:
 
-* Her removal sonrası global topology, candidate veya full-volume rebuild yapma.
-* Versioned vertex heap ve exact lokal refresh frontier kullan.
-* Candidate plan/geometric evaluation sonucunu topology version'ı geçerli olduğu
-  sürece cache'le; stale planı uygulamadan önce yeniden simüle et.
+* Pass başında toplu suitability planı veya vertex heap kurma.
+* Vertex planını stable traversal sırasında yalnız sırası geldiğinde güncel
+  topology üzerinde üret; aynı pass'te geriye dönüp yeniden tarama yapma.
 * Her candidate için full mesh volume hesaplama.
+* Candidate accumulated-total kararını incremental volume state ile yap; full
+  volume hesabını pass sonunda doğrulama için çalıştır.
 * Triangulation deneme sayısını ve high-valence maliyetini sınırla.
 * Static original-surface reference'ı yeniden kullan; self-intersection için
   dinamik BVH ekleme.
@@ -679,9 +663,9 @@ region-lock dili kaldırılmalı veya yeni pass sözleşmesine uyarlanmalıdır.
   tut; journal belleği canonical plan-signature boyutu nedeniyle
   `O(sum accepted patch sizes)`, valence sınırı altında `O(R * max_valence)`
   olmalıdır.
-* Recovery'de heap rebuild/pop yapma; journal prefix'ini doğrudan replay et.
+* Recovery'de traversal taraması yapma; journal prefix'ini doğrudan replay et.
 * Yalnız son başarısız pass için ve yalnız bir replay çalıştır; başarılı prefix
-  sonrasında yeni candidate heap kurma çünkü simplification bitecektir.
+  sonrasında yeni traversal başlatma çünkü simplification bitecektir.
 * Snapshot/rebuild yolunu correctness için kullan; operation-log, inverse undo
   veya çoklu replay optimizasyonu bu eklentinin kapsamına dahil değildir.
 * Sonlarda çok az ilerleyen pass'leri diagnostics ile görünür yap; temel akış
@@ -697,7 +681,8 @@ dilimlerle uygulanmalıdır:
    kapıları.
 3. Fixed face-slot apply, lokal adjacency update ve topology invariant testleri.
 4. Lokal/global volume kapıları ve incremental/full volume senkronizasyonu.
-5. Versioned vertex heap, deterministic priority tuple ve exact lokal refresh.
+5. Stable-ID on-demand traversal, candidate-total volume gate ve cavity sınırı
+   pass kilidi.
 6. `creation_pass_id`, iki modlu pass scheduler ve checkpoint/rollback.
 7. Recovery journal, guarded longest-valid-prefix seçimi, direct replay ve
    fail-safe full-volume doğrulaması.
@@ -721,9 +706,9 @@ Otomatik testler en az aşağıdakileri kanıtlamalıdır:
 * her kabul edilen removal topology/manifold invariant'larını korur,
 * orientation ve minimum-angle/triangle-quality kapıları iki modda da aktiftir,
 * lokal volume sınırı iki modda `V_original` referansıyla uygulanır,
-* global volume sınırı candidate başına uygulanmaz,
-* pass içinde geçici global overage oluşup pass sonunda toparlanan fixture
-  candidate bazında yanlış reddedilmez,
+* global volume sınırı her candidate için incremental state üzerinden uygulanır,
+* candidate-total kapısını geçemeyen vertex uygulanmadan atlanır ve traversal
+  daha sonraki vertexlerle devam eder,
 * pass sonunda full volume kabul sınırındaysa pass kabul edilir ve incremental
   state tam değerle senkronize edilir,
 * journal cumulative delta toplamı kararlı sırada compensated summation kullanır,
@@ -731,7 +716,7 @@ Otomatik testler en az aşağıdakileri kanıtlamalıdır:
   ve ilk geçerli değil en büyük guard'lı geçerli prefix seçilir,
 * prefix seçiminde ölçek-duyarlı floating-point guard uygulanır ve guard normal
   global acceptance helper'ının yerini almaz,
-* replay heap pop sırasından değil journal'daki `stable_vertex_id` sırasından
+* replay traversal taramasından değil journal'daki `stable_vertex_id` sırasından
   doğrudan yürür,
 * replay her removal için bütün kapıları yeniden çalıştırır ve canonical
   plan-signature eşitliğini zorunlu tutar,
@@ -755,8 +740,8 @@ Otomatik testler en az aşağıdakileri kanıtlamalıdır:
   volume-limit stop reason ve gerçek achieved ratio raporlanır,
 * `VOLUME_LIMIT` no-progress, recovery veya rollback koşulunda kesin sonlanır,
 * `removed_count == 0` ve max-pass safety yolu sonsuz döngüyü engeller,
-* incremental lokal refresh candidate seti kontrollü fixture'da full rebuild ile
-  aynı güncel sonucu verir,
+* ilk removal bütün vertex planları üretilmeden uygulanır ve aynı pass'te önceki
+  cavity sınırında kalmış hiçbir vertex silinmez,
 * tekrarlı çalıştırmalar byte-deterministik compact mesh ve aynı report üretir,
 * exception/iptal/rollback Blender transaction ve tek commit/Undo sözleşmesini
   bozmaz,
@@ -777,7 +762,8 @@ Implementasyon tamamlandığında kısa ve somut olarak şunları raporla:
 * hangi mevcut bileşenler korundu ve hangileri vertex tabanlı hale getirildi,
 * vertex removal + cavity retriangulation nerede implement edildi,
 * pass protection, `creation_pass_id`, checkpoint ve rollback nasıl çalışıyor,
-* candidate sıralaması ve versioned vertex heap nasıl çalışıyor,
+* on-demand kararlı vertex traversal ve pass-içi cavity sınır kilidi nasıl
+  çalışıyor,
 * triangulation stratejisi ve alternatif deneme bütçesi hangi seviyede tutuldu,
 * lokal/global volume kontrolleri ve full-volume resync nasıl uygulanıyor,
 * failed-pass journal, longest-valid-prefix, floating-point guard, direct replay
@@ -802,8 +788,8 @@ Bu bölüm mevcut çalışma ağacındaki Phase 3 uygulamasının durum kaydıd�
 | 1. Plan ve cavity | Otomatik doğrulandı | `core/topology.py` içindeki `VertexRemovalPlan`, `ordered_one_ring()` ve mutasyonsuz `vertex_removal_plans()` |
 | 2. Bounded triangulation ve kapılar | Otomatik doğrulandı | Canonical cycle, bounded deterministik ear clipping, duplicate/degenerate, edge-incidence, patch-orientation ve minimum-angle kontrolleri |
 | 3. Fixed-slot apply | Otomatik doğrulandı | İlk `n - 2` kararlı face slot'u yeniden kullanılıyor, iki slot dead oluyor; lokal adjacency ve full invariant testleri geçiyor |
-| 4. Hacim | Otomatik doğrulandı | Lokal patch delta, sabit bbox-merkezli `volume_origin`, pass-sonu full volume ve incremental/full resync |
-| 5. Vertex heap | Otomatik doğrulandı | `VertexCandidateHeap`; öncelik `abs(delta) → geometric error → triangle quality → stable vertex id`; lazy stale kayıt ve exact lokal refresh |
+| 4. Hacim | Otomatik doğrulandı | Lokal patch delta, adaydan önce accumulated total-volume kapısı, sabit bbox-merkezli `volume_origin`, pass-sonu full volume ve incremental/full resync |
+| 5. On-demand traversal | Otomatik doğrulandı | Pass başında toplu plan/heap yok; stable vertex id sırası, sırada güncel plan üretimi, anında apply ve aynı-pass cavity sınır kilidi |
 | 6. Pass/checkpoint | Otomatik doğrulandı | `creation_pass_id`, iki modlu scheduler, snapshot/restore ve `initial_live_vertex_count` safety limiti |
 | 7. Prefix recovery | Otomatik doğrulandı | Compensated prefix toplamı, ölçek-duyarlı guard, en uzun geçerli prefix, stable-id direct replay ve signature fail-safe |
 | 8. Report/UI/paket | Otomatik kısmı doğrulandı | Yeni removal/pass/recovery alanları, eski priority/total ve region-lock UI dilinin kaldırılması, 0.3.0 ZIP kurulum testi; foreground kabul bekliyor |
@@ -829,20 +815,26 @@ Apply, sıralı kaldırılan star slot'larının ilk `n - 2` tanesini patch içi
 yeniden kullanır ve kalan iki slot'u dead yapar. Yeni slot'lar
 `current_pass_id` ile işaretlenir. Aynı pass'te bu yüzlerden birine incident
 candidate skip edilir; yeni pass kimliği eski patch'leri tarama/temizleme
-gerektirmeden yeniden uygun yapar. Candidate refresh yalnız patch çevresindeki
-etkilenen vertex kümesine uygulanır; kontrollü testte incremental current-record
-kümesi full heap rebuild ile aynıdır.
+gerektirmeden yeniden uygun yapar.
+
+Pass başında toplu suitability planı, candidate cache veya heap kurulmaz. Alive
+vertex'ler stable id sırasıyla bir kez ziyaret edilir; vertex'in sırası geldiğinde
+plan güncel topology üzerinden üretilir ve bütün kapılardan geçerse hemen apply
+edilir. Daha önce ziyaret edilmiş komşular ancak sonraki pass'te yeniden ele
+alınır. Sıfır volume delta için ayrı faz, queue veya priority yoktur.
 
 Her pass başında topology, alive-mask, face içeriği, `creation_pass_id` ve hacim
-checkpoint'i alınır. Candidate'larda yalnız `abs(local_volume_delta) /
-abs(V_original)` kapısı uygulanır. Global limit pass sonunda aynı sabit
-`volume_origin` ile full signed-volume hesabına uygulanır. Kabul edilen pass'te
-incremental state full değerle senkronize edilir.
+checkpoint'i alınır. Candidate önce `abs(local_volume_delta) / abs(V_original)`,
+ardından bu candidate apply edilirse oluşacak accumulated total drift kapısından
+geçer. Total sınırına takılan vertex skip edilir ve traversal sonraki vertex ile
+devam eder. Pass sonunda aynı sabit `volume_origin` ile authoritative full
+signed-volume kontrolü yapılır; kabul edilen pass'te incremental state full
+değerle senkronize edilir.
 
 Global limiti aşan pass için journal, canonical plan signature ve compensated
 cumulative delta taşır. Bütün prefix'ler lineer taranır; signed drift monoton
 kabul edilmez. Seçilen en uzun guard'lı prefix checkpoint'ten aynı pass kimliği
-ile, heap kullanmadan stable vertex sırasından bir kez replay edilir. Her plan
+ile, stable vertex sırasından bir kez replay edilir. Her plan
 yeniden üretilir, bütün kapılardan geçer ve signature tam eşleşir. Mismatch,
 validation veya final full-volume hatası journal entry atlamadan checkpoint'e
 döner. Başarılı prefix full hacimle resync edilir ve yeni pass açılmadan
@@ -851,7 +843,9 @@ döner. Başarılı prefix full hacimle resync edilir ve yeni pass açılmadan
 `TARGET_RATIO`, hedefe pass ortasında ulaşsa bile pass-sonu global kontrolü
 çalıştırır. `VOLUME_LIMIT` ratio hedefi kullanmaz ve kabul edilen pass sonrasında
 önceki patch'leri açan yeni pass başlatır. Her iki modda sıfır-removal pass
-`no_progress`; safety sınırı ise ayrı `pass_safety_limit` sonucudur.
+`no_progress`; sıfır-removal pass'te total-volume reddi görülmüşse
+`total_volume_limit_reached`; safety sınırı ise ayrı `pass_safety_limit`
+sonucudur.
 
 ### 18.3 Diagnostics ve UI sonucu
 
@@ -864,17 +858,14 @@ gerçek volume drift, pass/removal özeti ve gerekli recovery sonucunu gösterir
 
 Eski `priority collapse`, `total collapse`, independent-region ve kalıcı
 region-lock ürün dili ayarlar, panel ve operatör mesajlarından kaldırıldı.
-`Volume Limit` artık belgelenen pass-sonu global-volume sözleşmesini ifade eder.
+`Volume Limit` artık candidate-local, candidate-accumulated-total ve pass-sonu
+authoritative full-volume sözleşmesini ifade eder.
 
-Candidate priority'deki geometric error her modda immutable original BVH
-referansına dayanır. Hard surface gate etkinse kullanıcının distance threshold'u
-ile mevcut yoğun adaptive grid ve normal-tie yolu aynen çalışır. Hard gate kapalı
-`VOLUME_LIMIT` yolunda priority ölçümü için bbox diagonalinin en fazla %5'i
-aralıklı bounded grid ve yalnız-distance BVH sorgusu kullanılır. Bu `%5` ret
-toleransı veya UI ayarı değildir; yalnız sıralama örnekleme yoğunluğudur. Bu
-karar 108-triangle shape-off ölçümünde core süreyi 13.872538 saniyeden 1.753859
-saniyeye indirdi; topology, local/global volume ve final full-volume kapıları
-değişmedi.
+Immutable original BVH yalnız hard surface gate etkinse kurulur. Bu durumda
+kullanıcının distance threshold'u ile mevcut yoğun adaptive grid ve normal-tie
+yolu aynen çalışır. Shape protection kapalı `VOLUME_LIMIT` yolunda surface
+distance bir ret kapısı veya sıralama anahtarı olmadığı için BVH kurulmaz ve
+örneklemeli geometric priority hesaplanmaz.
 
 ### 18.4 Otomatik doğrulama özeti
 
@@ -889,7 +880,8 @@ değişmedi.
   yok; kurulu Python dosya seti ZIP ile eşleşiyor.
 * Adversarial recovery testleri non-monotonic prefix seçimini, tek direct replay
   ile salvage'ı, plan mismatch'te byte-equivalent checkpoint dönüşünü ve
-  `TARGET_RATIO` recovery sonrası doğru volume stop reason'ını kapsıyor.
+  normal akıştaki candidate-total stop ile zorlanmış pass-end recovery yollarını
+  ayrı ayrı kapsıyor.
 * Aynı input/options tekrarı compact vertex/triangle byte dizileriyle aynı
   `SimplifyReport` sonucunu üretiyor. Süre ölçümleri deterministik rapordan ayrı
   `SimplifyStats` diagnostics'inde tutuluyor.
@@ -913,7 +905,7 @@ python tests\test_core_simplify.py
   --background --factory-startup --python tests\test_addon_operator.py
 ```
 
-### 18.5 Performans sorununun kök nedeni ve korunan sözleşme
+### 18.5 Önceki heap scheduler'ındaki performans sorununun kök nedeni
 
 50.000 triangle / 25.002 vertex / yaklaşık 75.000 edge olan humanoid girdisinde
 ilk candidate queue kurulurken her vertex planı `set(self.edge_tris)` ile global
@@ -922,7 +914,8 @@ edge haritasının tamamını kopyalıyordu. Yalnız ilk queue kurulumu yaklaş�
 operatörü foreground ve senkron Python yürüttüğü için bu sırada pencerenin cevap
 vermemesi bir deadlock değil, tek çekirdeği dolduran bu quadratic hot path idi.
 
-2026-08-11 hızlandırma dilimi aşağıdaki sonucu-koruyan değişiklikleri uygular:
+2026-08-11 tarihli ilk hızlandırma dilimi, heap scheduler hâlâ aktifken aşağıdaki
+sonucu-koruyan değişiklikleri uyguladı:
 
 * Global edge-set kopyası kaldırıldı. Removed/added edge farkı yalnız cavity'nin
   eski ve yeni local edge kümeleri ile mevcut edge-map membership sorgularından
@@ -930,22 +923,27 @@ vermemesi bir deadlock değil, tek çekirdeği dolduran bu quadratic hot path id
 * Deterministik ear-clipping sırası değişmeden triangulation planları lazy
   üretiliyor. İlk bütün kapılardan geçen plan bulunduğunda sonraki alternatifler
   artık üretilmiyor.
-* Versioned heap'ten çıkan güncel plan, vertex aynı pass'te oluşturulmuş bir
-  patch'e incident değilse yeniden BVH/topology hesabı yapılmadan kullanılıyor.
-  `current_pass_patch` kontrolü pop anında korunuyor; `apply_vertex_removal`
-  removed-face içeriğini ve local topology'yi tekrar doğruluyor. Recovery replay
-  yolu ise planı hâlâ baştan üretip canonical signature ile tam eşleştiriyor.
+* Versioned heap'ten çıkmış güncel plan, vertex aynı pass'te oluşturulmuş bir
+  patch'e incident değilse yeniden BVH/topology hesabı yapılmadan kullanılıyordu.
+  `current_pass_patch` kontrolü pop anında korunuyor, `apply_vertex_removal`
+  removed-face içeriğini ve local topology'yi tekrar doğruluyordu. Recovery
+  replay yolu planı baştan üretip canonical signature ile tam eşleştiriyordu.
 * Blender nearest-BVH sonuçları exact `(x, y, z)` anahtarıyla, yaklaşık eşleme
   yapmadan bounded cache'e alınıyor. Sharp-edge normal tie sorgusu candidate
   normaline bağlı olduğu için cache kapsamına alınmadı.
 
-Baseline `HEAD` ile optimize edilmiş kodun target ve salvage core regresyon
-fixture'ları byte-level mesh SHA-256 kontrolünden geçiyor. Ayrıca benchmark'taki
-108 ve 972 triangle sonuçlarının full output fingerprint'leri baseline ile tam
-eşleşiyor. Candidate sırası, volume/surface/quality eşikleri, pass/recovery
-sözleşmesi veya final mesh sonucu hız uğruna değiştirilmedi.
+Bu ara dilimdeki versioned heap, candidate refresh ve BVH priority yolu daha
+sonra Bölüm 18.7'deki on-demand traversal ile tamamen kaldırılmıştır. Yukarıdaki
+maddeler mevcut scheduler sözleşmesi değil, performans sorununun hangi aşamalarla
+daraltıldığını gösteren tarihsel kayıttır.
 
-### 18.6 Önce/sonra performans ölçümü
+Bu ara dilimde baseline `HEAD` ile optimize edilmiş kodun target ve salvage core
+regresyon fixture'ları byte-level mesh SHA-256 kontrolünden geçiyor. Ayrıca
+benchmark'taki 108 ve 972 triangle sonuçlarının full output fingerprint'leri
+baseline ile tam eşleşiyor. Candidate sırası, volume/surface/quality eşikleri,
+pass/recovery sözleşmesi veya final mesh sonucu hız uğruna değiştirilmedi.
+
+### 18.6 Heap hot-path ara diliminin önce/sonra ölçümü
 
 Blender 5.0.1, shape-off, local/global limit `%100`, bir warm-up ve bir ölçülen
 tekrar ile alınan baseline sonucu:
@@ -985,13 +983,66 @@ Artifacts:
 results/performance/phase3-hotpath-10092-20260811/
 ```
 
-Bu hızlandırma diliminde 10.092 triangle üzerindeki meshler benchmark için
+Bu ara hızlandırma diliminde 10.092 triangle üzerindeki meshler benchmark için
 kullanılmadı. Her benchmark Blender süreci 170 saniyelik hard watchdog altında
 çalıştırıldı; böylece hiçbir benchmark 3 dakika sınırını aşamadı. Tek ölçülen
 tekrar nedeniyle değerler kabul edilmiş bir production SLA değil, aynı makinede
 alınmış kontrollü karşılaştırma ve üst-boyut smoke sonucudur.
 
-### 18.7 Paket ve kalan manuel kabul kapısı
+### 18.7 On-demand traversal sonucu
+
+Kullanıcının seçtiği agresif akışta pass başı global suitability testi ve heap
+kaldırıldı. Stable vertex id sırasındaki her canlı vertex yalnız bir kez ziyaret
+ediliyor; güncel plan o anda oluşturuluyor, pass içinde daha önce yaratılmış bir
+patch'in boundary vertex'i olmuşsa skip ediliyor ve bütün etkin kapılar geçerse
+removal ile cavity retriangulation hemen uygulanıyor. Sıfır-delta candidate'lar
+için özel faz veya öncelik yoktur.
+
+Shape-off ve local/global limit `%100` ölçümünde önceki optimize heap ara dilimi
+ile yeni on-demand traversal karşılaştırması:
+
+| Fixture | Heap ara dilimi core | On-demand core | Hızlanma | Candidate plan build |
+|---|---:|---:|---:|---:|
+| `closed_cube_108_triangles.obj` | 0.556711 s | 0.070993 s | 7.842× | 403 → 70 |
+| `closed_cube_972_triangles.obj` | 10.988322 s | 0.891400 s | 12.327× | 4.535 → 631 |
+
+On-demand iki noktalı ampirik exponent `1.152` oldu. Scheduler değiştiği için
+çıktı fingerprint'lerinin önceki heap ara dilimiyle eşleşmesi beklenmez. Ayrıntılı
+artifacts:
+
+```text
+results/performance/phase3-ondemand-20260811/
+```
+
+Kullanıcının ekranındaki kesin ayarlarla (`Volume Limit`, local `0.001`, total
+`0.001`, shape-off) 10.092 triangle üst-boyut fixture sonucu:
+
+| Fixture | Input → final triangle | Core | Operator | Final drift | Pass accepted/completed | Recovery |
+|---|---:|---:|---:|---:|---:|---|
+| `closed_cube_10092_triangles.obj` | 10.092 → 350 | 22.146270 s | 22.694516 s | %0,0998 | 17/18 | `not_needed` |
+
+Bu koşuda 4.871 removal commit edildi; 1.200 candidate accumulated total-volume
+sınırında reddedildi. Pass-sonu full-volume kontrolü fail-safe olarak çalışmaya
+devam etti, fakat prefix recovery gerekmedi. Ayrıntılı artifacts:
+
+```text
+results/performance/phase3-ondemand-10092-20260811/
+```
+
+Aynı sonucun input vertex sınıflarıyla karşılaştırması, düz yüz içindeki 4.704
+vertex'in 4.638'inin (`%98,60`), küp kenarlarındaki 336 vertex'in 225'inin
+(`%66,96`) ve sekiz köşenin tamamının silindiğini gösterdi. Örneklenen patch
+centroid/edge-midpoint noktalarında küp yüzeyinden en büyük içe sapma yaklaşık
+`0.04598` birimdir. Bu, istenen genel ve sıfır-delta'ya özel olmayan politikanın
+bilinen sonucudur: düz yüzler çok daha etkin sadeleşir, ancak shape protection
+kapalıyken hacim bütçesine sığan kenar ve köşe değişimleri ayrıca korunmaz.
+
+Her iki yeni benchmark bir warm-up + bir measured run kullandı; 10.092 triangle
+üzerinde fixture kullanılmadı ve Blender süreçleri 170 saniyelik hard watchdog
+altında tutuldu. Değerler production SLA değil, aynı makinedeki kontrollü
+regresyon/ölçek göstergesidir.
+
+### 18.8 Paket ve kalan manuel kabul kapısı
 
 Paket yolu:
 
@@ -999,10 +1050,10 @@ Paket yolu:
 dist/low-poly-mesh-optimizer-0.3.0.zip
 ```
 
-Son doğrulanan paket boyutu `36,077` byte, SHA-256 değeri:
+Son doğrulanan paket boyutu `35,290` byte, SHA-256 değeri:
 
 ```text
-E1A8A0ECB258850D94C86371B6E786D7EA4612953FDC8F3DC4ED1B3DCCFB8AE7
+6327270AA4CE0709D9FE835A444674A7B6B15C1500800DE99F13FE90D2E3FBCE
 ```
 
 Paket install/enable/disable testinden geçti; ardından gerçek Blender 5.0
@@ -1010,16 +1061,26 @@ kullanıcı profiline temiz biçimde yeniden kurulup etkinleştirildi,
 `userpref.blend` kaydedildi ve yeni background başlangıcında operatörün kayıtlı
 olduğu doğrulandı.
 
-Foreground Blender'da hâlâ kullanıcı kabulü gereken adımlar:
+Foreground Blender'da yeni on-demand akış için kullanıcı kabulü gereken adımlar:
 
-1. Add-on'u etkinleştirip kapalı triangulated bir kopya mesh üzerinde
-   `Triangle Target` ve `Volume Limit` modlarını ayrı çalıştır.
-2. Son triangle count, achieved ratio, gerçek volume drift, pass/removal ve
-   recovery özetinin panel/Info mesajıyla uyumlu olduğunu görsel olarak kontrol
-   et.
-3. İşlemden hemen sonra bir kez Undo yap; mesh'in işlem öncesi haline tek adımda
+1. Blender'ı yeniden başlat; `Edit → Preferences → Add-ons` altında
+   `Low-Poly Mesh Optimizer` etkinliğini doğrula.
+2. `closed_cube_10092_triangles.obj` dosyasını içe aktar, objeyi seç ve `N`
+   panelindeki `Low-Poly Optimizer` sekmesini aç.
+3. `Volume Limit`, `Max Local Volume Drift = 0.001`,
+   `Max Total Volume Drift = 0.001` ve `Preserve Surface Shape = Off` ayarlarıyla
+   `Optimize Low-Poly Mesh` düğmesine bas. Aynı fixture/sürümde referans sonuç
+   yaklaşık `10.092 → 350` triangle, `%0,0998` drift, `17 / 18` accepted/completed
+   pass ve `Recovery: not_needed` değerleridir; küçük süre farkları normaldir.
+4. Son triangle count, gerçek volume drift, pass/removal ve recovery özetinin
+   panel/Info mesajıyla uyumlu olduğunu kontrol et. Özellikle düz yüzlerin belirgin
+   sadeleştiğini, fakat shape protection kapalıyken köşe ve kenarların ayrıca
+   korunmadığını görsel olarak değerlendir.
+5. İşlemden hemen sonra bir kez Undo yap; mesh'in işlem öncesi haline tek adımda
    döndüğünü doğrula.
-4. Silüet, shading ve olası uzaktaki self-intersection'ı görsel olarak incele.
+6. İkinci bir kapalı triangulated kopyada `Triangle Target` ve gerekirse
+   `Preserve Surface Shape` açık `Volume Limit` yolunu smoke-test et. Silüet,
+   shading ve olası uzaktaki self-intersection'ı görsel olarak incele.
    Bu kontrol yeni bir self-intersection garantisi değildir; Bölüm 3'teki bilinen
    sınırlama devam eder.
 
