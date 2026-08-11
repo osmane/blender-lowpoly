@@ -5,7 +5,7 @@ topology, volume, and geometric quality constraints. The optimization core uses
 vertex removal with one-ring cavity retriangulation, and the Blender integration
 applies the result to the active object as a single operation.
 
-![Blender Low-Poly Mesh Optimizer preview](docs/images/blender-low-poly-optimizer-preview.jpg)
+![Blender Low-Poly Mesh Optimizer preview](assets/readme/blender-low-poly-optimizer-preview.jpg)
 
 ## Features
 
@@ -97,5 +97,3 @@ Run the Blender integration smoke test with:
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python .\tests\run_blender_tests.py
 ```
-
-See `docs/` for detailed architecture and acceptance notes.

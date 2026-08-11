@@ -80,8 +80,8 @@ def main() -> None:
         assert np.isclose(defaults.max_total_volume_drift, 0.01)
         passed.append("register_defaults_panel")
 
-        bpy.ops.wm.obj_import(filepath=str(ROOT / "closed_cube_108_triangles.obj"))
-        volume_cube = bpy.context.active_object
+        verts, tris = icosahedron()
+        volume_cube = _object("volume_limit_shape_off", verts, tris)
         _activate(volume_cube)
         settings = bpy.context.scene.low_poly_settings
         settings.optimization_mode = "VOLUME_LIMIT"
@@ -108,7 +108,7 @@ def main() -> None:
             operator_module.BlenderBVHReference = original_reference_type
         report = bpy.context.scene.low_poly_report
         assert report.optimization_mode == "VOLUME_LIMIT"
-        assert report.final_triangles < 108
+        assert report.final_triangles < len(tris)
         assert bvh_builds == 0
         assert report.committed_removals > 0
         assert report.attempted_removals >= report.committed_removals
@@ -118,7 +118,6 @@ def main() -> None:
         assert not report.preserve_surface_shape
         passed.append("volume_limit_shape_off_skips_unused_reference_bvh")
 
-        verts, tris = icosahedron()
         protected = _object("operator_shape_protected", verts, tris)
         _activate(protected)
         settings = bpy.context.scene.low_poly_settings
