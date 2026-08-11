@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -75,6 +77,38 @@ def minimum_triangle_angle_deg(verts: np.ndarray, tris: np.ndarray) -> float:
     return minimum
 
 
+def minimum_triangle_angle_from_rows(
+    rows: Sequence[tuple[float, float, float]],
+    tri_tuples: Sequence[tuple[int, int, int]],
+) -> float:
+    """Numpy-free equivalent of minimum_triangle_angle_deg for small patches."""
+
+    if len(tri_tuples) == 0:
+        return 180.0
+    minimum = 180.0
+    for a, b, c in tri_tuples:
+        pa = rows[a]
+        pb = rows[b]
+        pc = rows[c]
+        for p, q, r in ((pa, pb, pc), (pb, pc, pa), (pc, pa, pb)):
+            ux, uy, uz = q[0] - p[0], q[1] - p[1], q[2] - p[2]
+            vx, vy, vz = r[0] - p[0], r[1] - p[1], r[2] - p[2]
+            denominator = math.sqrt(ux * ux + uy * uy + uz * uz) * math.sqrt(
+                vx * vx + vy * vy + vz * vz
+            )
+            if denominator <= 1e-14:
+                return 0.0
+            cosine = (ux * vx + uy * vy + uz * vz) / denominator
+            if cosine > 1.0:
+                cosine = 1.0
+            elif cosine < -1.0:
+                cosine = -1.0
+            angle = math.degrees(math.acos(cosine))
+            if angle < minimum:
+                minimum = angle
+    return minimum
+
+
 def triangle_quality_reason(
     verts: np.ndarray,
     tris: np.ndarray,
@@ -99,7 +133,14 @@ def vertex_removal_triangle_quality_reason(
     verts: np.ndarray,
     plan: VertexRemovalPlan,
     min_triangle_angle_deg: float,
+    vert_rows: Sequence[tuple[float, float, float]] | None = None,
 ) -> str | None:
+    if vert_rows is not None and plan.triangulation_key:
+        threshold = float(min_triangle_angle_deg)
+        if not np.isfinite(threshold) or not 0.0 < threshold <= 60.0:
+            raise ValueError("min_triangle_angle_deg must satisfy 0 < value <= 60")
+        minimum = minimum_triangle_angle_from_rows(vert_rows, plan.triangulation_key)
+        return "triangle_quality" if minimum < threshold - ANGLE_TOLERANCE_DEG else None
     return triangle_quality_reason(verts, plan.new_tris, min_triangle_angle_deg)
 
 

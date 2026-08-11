@@ -14,7 +14,7 @@ from core.gates import (
     collapse_triangle_quality_reason,
     evaluate_collapse_surface,
     evaluate_vertex_removal_surface,
-    minimum_triangle_angle_deg,
+    minimum_triangle_angle_from_rows,
     vertex_removal_triangle_quality_reason,
 )
 from core.quadric import (
@@ -895,6 +895,15 @@ def simplify(
     current_pass_id = 0
     stop_reason = "no_progress"
 
+    # Cross-pass memoization: a candidate's plan and stable rejection depend only
+    # on its local one-ring and immutable references, so results stay valid until
+    # a committed removal touches the candidate's exact refresh frontier.
+    plan_cache: dict[int, tuple[VertexRemovalPlan | None, str | None]] = {}
+
+    def invalidate_candidates(plan: VertexRemovalPlan) -> None:
+        for vertex in plan.candidate_refresh_vertices:
+            plan_cache.pop(vertex, None)
+
     def record_rejection(reason: str | None) -> None:
         if reason is None:
             return
@@ -919,6 +928,13 @@ def simplify(
                 record_rejection(reason)
             return None, reason
 
+        cached = plan_cache.get(vertex_id)
+        if cached is not None:
+            cached_plan, cached_reason = cached
+            if cached_plan is None and record_rejections:
+                record_rejection(cached_reason)
+            return cached_plan, cached_reason
+
         diagnostics = VertexRemovalPlanDiagnostics()
         plans = topo.iter_vertex_removal_plans(
             vertex_id,
@@ -932,11 +948,16 @@ def simplify(
                 topo.verts,
                 raw_plan,
                 options.min_triangle_angle_deg,
+                topo.vert_rows,
             )
             if quality_reason is not None:
                 last_reason = quality_reason
                 continue
-            delta_volume = vertex_removal_volume_delta(topo.verts, raw_plan)
+            delta_volume = vertex_removal_volume_delta(
+                topo.verts,
+                raw_plan,
+                topo.vert_rows,
+            )
             local_evaluation = volume_state.evaluate_max_local_volume_drift(
                 delta_volume,
                 options.max_local_volume_drift,
@@ -971,9 +992,9 @@ def simplify(
                 # affect acceptance or ordering.
                 distance_ratio = 0.0
                 sampled_normal_deviation = 0.0
-            triangle_quality = 60.0 - minimum_triangle_angle_deg(
-                topo.verts,
-                raw_plan.new_tris,
+            triangle_quality = 60.0 - minimum_triangle_angle_from_rows(
+                topo.vert_rows,
+                raw_plan.triangulation_key,
             )
             plan = replace(
                 raw_plan,
@@ -988,6 +1009,7 @@ def simplify(
                     len(topo.v_neighbors.get(vertex_id, ())),
                     diagnostics.attempts,
                 )
+            plan_cache[vertex_id] = (plan, None)
             return plan, None
 
         rejection_reason = (
@@ -1000,6 +1022,7 @@ def simplify(
                 len(topo.v_neighbors.get(vertex_id, ())),
                 diagnostics.attempts,
             )
+        plan_cache[vertex_id] = (None, rejection_reason)
         if record_rejections:
             record_rejection(rejection_reason)
         return None, rejection_reason
@@ -1014,6 +1037,7 @@ def simplify(
     def restore_checkpoint(snapshot, checkpoint_volume: float) -> None:
         topo.restore(snapshot)
         volume_state.resync(checkpoint_volume)
+        plan_cache.clear()
 
     while report.completed_passes < initial_live_vertex_count:
         if (
@@ -1057,6 +1081,7 @@ def simplify(
             report.attempted_removals += 1
             accepted_valence = len(topo.v_neighbors[vertex_id])
             topo.apply_vertex_removal(replanned, current_pass_id)
+            invalidate_candidates(replanned)
             volume_state.accept(replanned.local_volume_delta)
             if stats is not None:
                 stats.record_accepted_vertex_valence(accepted_valence)
@@ -1153,6 +1178,7 @@ def simplify(
                 break
             try:
                 topo.apply_vertex_removal(replanned, current_pass_id)
+                invalidate_candidates(replanned)
                 volume_state.accept(replanned.local_volume_delta)
             except (AssertionError, ValueError):
                 replay_failure = "replay_validation_failed"

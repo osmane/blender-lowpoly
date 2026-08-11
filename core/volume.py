@@ -77,11 +77,60 @@ def collapse_volume_delta(
     return patch_volume_delta(verts, old_patch, new_patch)
 
 
+def _patch_signed_volume_rows(
+    rows,
+    tri_tuples,
+    origin_x: float,
+    origin_y: float,
+    origin_z: float,
+) -> float:
+    terms = []
+    for a, b, c in tri_tuples:
+        pa = rows[a]
+        pb = rows[b]
+        pc = rows[c]
+        x0, y0, z0 = pa[0] - origin_x, pa[1] - origin_y, pa[2] - origin_z
+        x1, y1, z1 = pb[0] - origin_x, pb[1] - origin_y, pb[2] - origin_z
+        x2, y2, z2 = pc[0] - origin_x, pc[1] - origin_y, pc[2] - origin_z
+        terms.append(
+            x0 * (y1 * z2 - z1 * y2) + y0 * (z1 * x2 - x1 * z2) + z0 * (x1 * y2 - y1 * x2)
+        )
+    return math.fsum(terms) / 6.0
+
+
 def vertex_removal_volume_delta(
     verts: np.ndarray,
     plan: VertexRemovalPlan,
+    vert_rows=None,
 ) -> float:
-    return patch_volume_delta(verts, plan.old_tris, plan.new_tris)
+    if vert_rows is None:
+        return patch_volume_delta(verts, plan.old_tris, plan.new_tris)
+    verts = np.asarray(verts, dtype=np.float64)
+    old_tris = np.asarray(plan.old_tris, dtype=np.int32)
+    new_tris = np.asarray(plan.new_tris, dtype=np.int32)
+    indices = np.concatenate((old_tris.ravel(), new_tris.ravel()))
+    origin_x, origin_y, origin_z = (
+        verts[np.unique(indices)].mean(axis=0, dtype=np.float64).tolist()
+    )
+    old_tuples = tuple(tuple(map(int, tri)) for tri in old_tris)
+    new_tuples = plan.triangulation_key or tuple(
+        tuple(map(int, tri)) for tri in new_tris
+    )
+    new_volume = _patch_signed_volume_rows(
+        vert_rows,
+        new_tuples,
+        origin_x,
+        origin_y,
+        origin_z,
+    )
+    old_volume = _patch_signed_volume_rows(
+        vert_rows,
+        old_tuples,
+        origin_x,
+        origin_y,
+        origin_z,
+    )
+    return new_volume - old_volume
 
 
 @dataclass(frozen=True)

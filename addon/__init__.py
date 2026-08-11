@@ -29,7 +29,7 @@ from addon.ui import LOWPOLY_PT_main
 bl_info = {
     "name": "Low-Poly Mesh Optimizer",
     "author": "Osman",
-    "version": (0, 3, 0),
+    "version": (0, 3, 1),
     "blender": (5, 0, 0),
     "location": "View3D > Sidebar > Low-Poly",
     "description": "Pass-based vertex-removal simplification for closed triangular meshes",

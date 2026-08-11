@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 
 import numpy as np
 
@@ -26,11 +27,6 @@ def _triangle_edges(tri: np.ndarray) -> tuple[tuple[int, int], ...]:
     return tuple(tuple(sorted(edge)) for edge in ((a, b), (b, c), (c, a)))
 
 
-def _directed_triangle_edges(tri: np.ndarray) -> tuple[tuple[int, int], ...]:
-    a, b, c = map(int, tri)
-    return ((a, b), (b, c), (c, a))
-
-
 def _canonical_oriented_triangle(tri: tuple[int, int, int]) -> tuple[int, int, int]:
     rotations = (tri, (tri[1], tri[2], tri[0]), (tri[2], tri[0], tri[1]))
     return min(rotations)
@@ -42,15 +38,18 @@ def _canonical_cycle(cycle: tuple[int, ...]) -> tuple[int, ...]:
     return min(cycle[index:] + cycle[:index] for index in range(len(cycle)))
 
 
-def _orient2d(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
-    return float((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+Point2D = tuple[float, float]
+
+
+def _orient2d(a: Point2D, b: Point2D, c: Point2D) -> float:
+    return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
 
 
 def _point_in_or_on_triangle(
-    point: np.ndarray,
-    a: np.ndarray,
-    b: np.ndarray,
-    c: np.ndarray,
+    point: Point2D,
+    a: Point2D,
+    b: Point2D,
+    c: Point2D,
     orientation: float,
     epsilon: float,
 ) -> bool:
@@ -63,10 +62,10 @@ def _point_in_or_on_triangle(
 
 
 def _segments_intersect(
-    a: np.ndarray,
-    b: np.ndarray,
-    c: np.ndarray,
-    d: np.ndarray,
+    a: Point2D,
+    b: Point2D,
+    c: Point2D,
+    d: Point2D,
     epsilon: float,
 ) -> bool:
     ab_c = _orient2d(a, b, c)
@@ -79,55 +78,62 @@ def _segments_intersect(
     )
 
 
-def _project_cycle(verts: np.ndarray, cycle: tuple[int, ...]) -> tuple[np.ndarray | None, str | None]:
+def _project_cycle(
+    verts: np.ndarray,
+    cycle: tuple[int, ...],
+) -> tuple[tuple[Point2D, ...] | None, float, float, str | None]:
+    """Project once per cavity; returns (points2d, epsilon, orientation, reason)."""
+
     points = np.asarray(verts, dtype=np.float64)[list(cycle)]
     normal = np.sum(np.cross(points, np.roll(points, -1, axis=0)), axis=0)
     if float(np.linalg.norm(normal)) <= GEOMETRY_EPSILON:
-        return None, "cavity_invalid"
+        return None, 0.0, 0.0, "cavity_invalid"
     drop_axis = int(np.argmax(np.abs(normal)))
     projected = np.delete(points, drop_axis, axis=1)
     scale = max(1.0, float(np.ptp(projected, axis=0).max(initial=0.0)))
     epsilon = GEOMETRY_EPSILON * scale * scale
+    points2d: tuple[Point2D, ...] = tuple(
+        (float(x), float(y)) for x, y in projected.tolist()
+    )
+    count = len(points2d)
+    zero: Point2D = (0.0, 0.0)
     signed_area_twice = sum(
-        _orient2d(projected[index], projected[(index + 1) % len(projected)], np.zeros(2))
-        for index in range(len(projected))
+        _orient2d(points2d[index], points2d[(index + 1) % count], zero)
+        for index in range(count)
     )
     if abs(signed_area_twice) <= epsilon:
-        return None, "cavity_invalid"
-    for first in range(len(projected)):
-        first_next = (first + 1) % len(projected)
-        for second in range(first + 1, len(projected)):
-            second_next = (second + 1) % len(projected)
+        return None, 0.0, 0.0, "cavity_invalid"
+    for first in range(count):
+        first_next = (first + 1) % count
+        for second in range(first + 1, count):
+            second_next = (second + 1) % count
             if first in (second, second_next) or first_next in (second, second_next):
                 continue
             if _segments_intersect(
-                projected[first],
-                projected[first_next],
-                projected[second],
-                projected[second_next],
+                points2d[first],
+                points2d[first_next],
+                points2d[second],
+                points2d[second_next],
                 epsilon,
             ):
-                return None, "cavity_invalid"
-    return projected, None
+                return None, 0.0, 0.0, "cavity_invalid"
+    area_twice = sum(
+        points2d[index][0] * points2d[(index + 1) % count][1]
+        - points2d[(index + 1) % count][0] * points2d[index][1]
+        for index in range(count)
+    )
+    orientation = 1.0 if area_twice > 0.0 else -1.0
+    return points2d, epsilon, orientation, None
 
 
 def _bounded_triangulations(
-    verts: np.ndarray,
     cycle: tuple[int, ...],
+    points2d: tuple[Point2D, ...],
+    epsilon: float,
+    orientation: float,
     max_attempts: int,
 ) -> Iterator[tuple[tuple[int, int, int], ...]]:
-    projected, reason = _project_cycle(verts, cycle)
-    if projected is None:
-        return
-    assert reason is None
-    area_twice = sum(
-        projected[index, 0] * projected[(index + 1) % len(projected), 1]
-        - projected[(index + 1) % len(projected), 0] * projected[index, 1]
-        for index in range(len(projected))
-    )
-    orientation = 1.0 if area_twice > 0.0 else -1.0
-    scale = max(1.0, float(np.ptp(projected, axis=0).max(initial=0.0)))
-    epsilon = GEOMETRY_EPSILON * scale * scale
+    projected = points2d
     yielded: set[tuple[tuple[int, int, int], ...]] = set()
 
     def visit(
@@ -225,6 +231,19 @@ class VertexRemovalPlan:
 
 
 @dataclass(frozen=True)
+class _CavityContext:
+    """Attempt-invariant cavity data computed once per candidate vertex."""
+
+    points2d: tuple[Point2D, ...]
+    epsilon2d: float
+    orientation2d: float
+    patch_normal: tuple[float, float, float]
+    orientation_epsilon: float
+    old_edges: frozenset[EdgeKey]
+    removed_face_set: frozenset[int]
+
+
+@dataclass(frozen=True)
 class TopologySnapshot:
     tris: np.ndarray
     v_alive: np.ndarray
@@ -243,6 +262,11 @@ class VertexRemovalPlanDiagnostics:
 class Topology:
     def __init__(self, verts: np.ndarray, tris: np.ndarray):
         self.verts = np.asarray(verts, dtype=np.float64).copy()
+        # Vertex positions never change during simplification; plain float rows
+        # let the per-candidate geometry kernels avoid numpy dispatch overhead.
+        self.vert_rows: list[tuple[float, float, float]] = [
+            tuple(row) for row in self.verts.tolist()
+        ]
         self.tris = np.asarray(tris, dtype=np.int32).copy()
         self.v_alive = np.ones(len(self.verts), dtype=bool)
         self.t_alive = np.ones(len(self.tris), dtype=bool)
@@ -497,72 +521,118 @@ class Topology:
         result = _canonical_cycle(tuple(cycle))
         return result, None
 
-    def _removal_patch_reason(
+    def _build_cavity_context(
         self,
-        vertex_id: int,
-        removed_faces: tuple[int, ...],
         boundary_cycle: tuple[int, ...],
-        new_tris: np.ndarray,
-    ) -> str | None:
-        if len(new_tris) != len(boundary_cycle) - 2:
-            return "cavity_invalid"
-        if len(new_tris) == 0 or any(len(set(map(int, tri))) != 3 for tri in new_tris):
-            return "duplicate_or_degenerate"
-        points = self.verts[new_tris]
-        doubled_areas = np.linalg.norm(
-            np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]),
-            axis=1,
+        removed_faces: tuple[int, ...],
+    ) -> tuple[_CavityContext | None, str | None]:
+        points2d, epsilon2d, orientation2d, reason = _project_cycle(
+            self.verts,
+            boundary_cycle,
         )
-        if np.any(doubled_areas <= GEOMETRY_EPSILON):
-            return "duplicate_or_degenerate"
-
-        projected, projection_reason = _project_cycle(self.verts, boundary_cycle)
-        if projected is None:
-            return projection_reason or "cavity_invalid"
+        if points2d is None:
+            return None, reason or "cavity_invalid"
         polygon_points = self.verts[list(boundary_cycle)]
         patch_normal = np.sum(
             np.cross(polygon_points, np.roll(polygon_points, -1, axis=0)),
             axis=0,
         )
-        triangle_crosses = np.cross(
-            points[:, 1] - points[:, 0],
-            points[:, 2] - points[:, 0],
-        )
         orientation_scale = max(1.0, float(np.linalg.norm(patch_normal)))
-        if np.any(triangle_crosses @ patch_normal <= GEOMETRY_EPSILON * orientation_scale):
-            return "patch_orientation"
+        normal_x, normal_y, normal_z = patch_normal.tolist()
+        old_edges = frozenset(
+            edge
+            for face_index in removed_faces
+            for edge in _triangle_edges(self.tris[face_index])
+        )
+        return _CavityContext(
+            points2d=points2d,
+            epsilon2d=epsilon2d,
+            orientation2d=orientation2d,
+            patch_normal=(float(normal_x), float(normal_y), float(normal_z)),
+            orientation_epsilon=GEOMETRY_EPSILON * orientation_scale,
+            old_edges=old_edges,
+            removed_face_set=frozenset(removed_faces),
+        ), None
 
-        changed_faces = set(removed_faces)
+    def _removal_patch_reason(
+        self,
+        vertex_id: int,
+        removed_faces: tuple[int, ...],
+        boundary_cycle: tuple[int, ...],
+        new_tris: np.ndarray | Sequence[tuple[int, int, int]],
+        context: _CavityContext | None = None,
+    ) -> str | None:
+        if isinstance(new_tris, np.ndarray):
+            tri_tuples = tuple(tuple(map(int, tri)) for tri in new_tris)
+        else:
+            tri_tuples = tuple(new_tris)
+        if len(tri_tuples) != len(boundary_cycle) - 2:
+            return "cavity_invalid"
+        if len(tri_tuples) == 0 or any(len(set(tri)) != 3 for tri in tri_tuples):
+            return "duplicate_or_degenerate"
+
+        rows = self.vert_rows
+        crosses: list[tuple[float, float, float]] = []
+        degenerate = False
+        for a, b, c in tri_tuples:
+            pa = rows[a]
+            pb = rows[b]
+            pc = rows[c]
+            ux, uy, uz = pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]
+            vx, vy, vz = pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]
+            cross_x = uy * vz - uz * vy
+            cross_y = uz * vx - ux * vz
+            cross_z = ux * vy - uy * vx
+            crosses.append((cross_x, cross_y, cross_z))
+            if (
+                math.sqrt(cross_x * cross_x + cross_y * cross_y + cross_z * cross_z)
+                <= GEOMETRY_EPSILON
+            ):
+                degenerate = True
+        if degenerate:
+            return "duplicate_or_degenerate"
+
+        if context is None:
+            context, projection_reason = self._build_cavity_context(
+                boundary_cycle,
+                removed_faces,
+            )
+            if context is None:
+                return projection_reason or "cavity_invalid"
+        normal_x, normal_y, normal_z = context.patch_normal
+        threshold = context.orientation_epsilon
+        for cross_x, cross_y, cross_z in crosses:
+            if cross_x * normal_x + cross_y * normal_y + cross_z * normal_z <= threshold:
+                return "patch_orientation"
+
+        changed_faces = context.removed_face_set
         keys: set[FaceKey] = set()
-        for tri in new_tris:
-            key = _face_key(tri)
+        for tri in tri_tuples:
+            key = tuple(sorted(tri))
             if key in keys:
                 return "duplicate_or_degenerate"
             if any(face_index not in changed_faces for face_index in self._face_tris.get(key, ())):
                 return "duplicate_or_degenerate"
             keys.add(key)
 
-        old_edges = {
-            edge
-            for face_index in removed_faces
-            for edge in _triangle_edges(self.tris[face_index])
-        }
-        new_edges = {edge for tri in new_tris for edge in _triangle_edges(tri)}
-        for edge in old_edges | new_edges:
-            remaining_faces = self.edge_tris.get(edge, set()) - changed_faces
-            directed = []
-            for face_index in sorted(remaining_faces):
-                directed.extend(
-                    candidate
-                    for candidate in _directed_triangle_edges(self.tris[face_index])
-                    if tuple(sorted(candidate)) == edge
-                )
-            for tri in new_tris:
-                directed.extend(
-                    candidate
-                    for candidate in _directed_triangle_edges(tri)
-                    if tuple(sorted(candidate)) == edge
-                )
+        new_edges: set[EdgeKey] = set()
+        directed_new: dict[EdgeKey, list[EdgeKey]] = {}
+        for a, b, c in tri_tuples:
+            for start, end in ((a, b), (b, c), (c, a)):
+                key = (start, end) if start < end else (end, start)
+                new_edges.add(key)
+                directed_new.setdefault(key, []).append((start, end))
+        for edge in context.old_edges | new_edges:
+            directed: list[EdgeKey] = []
+            remaining_faces = self.edge_tris.get(edge)
+            if remaining_faces:
+                for face_index in sorted(remaining_faces - changed_faces):
+                    tri = self.tris[face_index]
+                    a, b, c = int(tri[0]), int(tri[1]), int(tri[2])
+                    for candidate in ((a, b), (b, c), (c, a)):
+                        if candidate == edge or candidate[::-1] == edge:
+                            directed.append(candidate)
+            directed.extend(directed_new.get(edge, ()))
             if not directed:
                 continue
             if len(directed) != 2 or directed[0] != directed[1][::-1]:
@@ -590,42 +660,44 @@ class Topology:
         if len(boundary_cycle) > max_valence:
             diagnostics.rejection_reason = "cavity_valence_limit"
             return
-        projected, projection_reason = _project_cycle(self.verts, boundary_cycle)
-        if projected is None:
+        removed_faces = tuple(sorted(self.v_tris[vertex_id]))
+        context, projection_reason = self._build_cavity_context(
+            boundary_cycle,
+            removed_faces,
+        )
+        if context is None:
             diagnostics.rejection_reason = projection_reason or "cavity_invalid"
             return
 
-        removed_faces = tuple(sorted(self.v_tris[vertex_id]))
-        removed_face_set = set(removed_faces)
+        removed_face_set = context.removed_face_set
         old_tris = self.tris[list(removed_faces)].copy()
         old_tris.setflags(write=False)
         new_face_slots = removed_faces[: len(boundary_cycle) - 2]
-        old_patch_edges = {
-            edge
-            for face_index in removed_faces
-            for edge in _triangle_edges(self.tris[face_index])
-        }
+        old_patch_edges = context.old_edges
         yielded = False
         last_reason: str | None = None
         for triangulation in _bounded_triangulations(
-            self.verts,
             boundary_cycle,
+            context.points2d,
+            context.epsilon2d,
+            context.orientation2d,
             max_triangulations,
         ):
             diagnostics.attempts += 1
-            new_tris = np.asarray(triangulation, dtype=np.int32).reshape((-1, 3))
             patch_reason = self._removal_patch_reason(
                 vertex_id,
                 removed_faces,
                 boundary_cycle,
-                new_tris,
+                triangulation,
+                context,
             )
             if patch_reason is not None:
                 last_reason = patch_reason
                 continue
 
+            new_tris = np.asarray(triangulation, dtype=np.int32).reshape((-1, 3))
             new_edge_set = {
-                edge for tri in new_tris for edge in _triangle_edges(tri)
+                edge for tri in triangulation for edge in _triangle_edges(tri)
             }
             removed_edge_set = {
                 edge
