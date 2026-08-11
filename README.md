@@ -1,11 +1,13 @@
-# Low-Poly Mesh Optimizer
+# VoluLithe
 
-A Blender add-on that simplifies closed, triangulated meshes while enforcing
+**Volume-Aware Mesh Simplifier for Blender**
+
+VoluLithe simplifies closed, triangulated meshes while enforcing
 topology, volume, and geometric quality constraints. The optimization core uses
 vertex removal with one-ring cavity retriangulation, and the Blender integration
 applies the result to the active object as a single operation.
 
-![Blender Low-Poly Mesh Optimizer preview](assets/readme/blender-low-poly-optimizer-preview.jpg)
+![VoluLithe preview](assets/readme/volulithe-preview.jpg)
 
 ## Features
 
@@ -43,16 +45,16 @@ Build the installation package from the repository root in PowerShell:
 
 ```powershell
 .\tools\build_addon.ps1 `
-  -OutputPath .\dist\low-poly-mesh-optimizer.zip
+  -OutputPath .\dist\volulithe.zip
 ```
 
 Then, in Blender:
 
 1. Open **Edit > Preferences > Add-ons**.
 2. Choose **Install from Disk** and select
-   `dist/low-poly-mesh-optimizer.zip`.
-3. Enable **Low-Poly Mesh Optimizer**.
-4. In the 3D Viewport, press `N` and open the **Low-Poly** tab.
+   `dist/volulithe.zip`.
+3. Enable **VoluLithe**.
+4. In the 3D Viewport, press `N` and open the **VoluLithe** tab.
 
 ## Usage
 
@@ -62,7 +64,7 @@ Then, in Blender:
 3. Select **Triangle Target** or **Volume Limit**.
 4. Set the target ratio or volume limits. If needed, configure surface-distance
    and normal-deviation protection in the advanced section.
-5. Click **Optimize Low-Poly Mesh** and review the **Last Result** report.
+5. Click **Optimize with VoluLithe** and review the **Last Result** report.
 
 `Max Surface Distance` is interpreted as a ratio of the object's bounding-box
 diagonal. Triangle count is not a stopping target in Volume Limit mode; the

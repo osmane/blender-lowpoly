@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = "dist/low-poly-mesh-optimizer-0.3.0.zip"
+    [string]$OutputPath = "dist/volulithe-0.3.1.zip"
 )
 
 $ErrorActionPreference = "Stop"
@@ -15,14 +15,14 @@ if ([IO.Path]::GetExtension($outputFull) -ne ".zip") {
 
 $tempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $stageRoot = [IO.Path]::GetFullPath(
-    (Join-Path $tempBase ("blender-lowpoly-package-" + [guid]::NewGuid().ToString("N")))
+    (Join-Path $tempBase ("volulithe-package-" + [guid]::NewGuid().ToString("N")))
 )
 if (-not $stageRoot.StartsWith($tempBase, [StringComparison]::OrdinalIgnoreCase)) {
     throw "Temporary staging path escaped the system temp directory"
 }
 
 try {
-    $packageRoot = Join-Path $stageRoot "blender_lowpoly"
+    $packageRoot = Join-Path $stageRoot "volulithe"
     New-Item -ItemType Directory -Path $stageRoot | Out-Null
     Copy-Item -LiteralPath (Join-Path $repoRoot "addon") -Destination $packageRoot -Recurse
     Copy-Item -LiteralPath (Join-Path $repoRoot "core") -Destination (Join-Path $packageRoot "core") -Recurse

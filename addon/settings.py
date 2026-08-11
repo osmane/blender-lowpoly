@@ -7,7 +7,7 @@ import bpy
 from core.contracts import SimplifyOptions, SimplifyReport
 
 
-class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
+class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
     optimization_mode: bpy.props.EnumProperty(
         name="Optimization Goal",
         description="Choose a triangle target or pass-based volume-limited vertex removal",
@@ -85,7 +85,7 @@ class LOWPOLY_PG_settings(bpy.types.PropertyGroup):
         )
 
 
-class LOWPOLY_PG_report(bpy.types.PropertyGroup):
+class VOLULITHE_PG_report(bpy.types.PropertyGroup):
     has_report: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
     initial_triangles: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     final_triangles: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})

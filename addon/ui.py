@@ -5,17 +5,17 @@ import json
 import bpy
 
 
-class LOWPOLY_PT_main(bpy.types.Panel):
-    bl_label = "Low-Poly Optimizer"
-    bl_idname = "LOWPOLY_PT_main"
+class VOLULITHE_PT_main(bpy.types.Panel):
+    bl_label = "VoluLithe"
+    bl_idname = "VOLULITHE_PT_main"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
-    bl_category = "Low-Poly"
+    bl_category = "VoluLithe"
 
     def draw(self, context):
         layout = self.layout
-        settings = context.scene.low_poly_settings
-        report = context.scene.low_poly_report
+        settings = context.scene.volulithe_settings
+        report = context.scene.volulithe_report
 
         layout.prop(settings, "optimization_mode", expand=True)
         if settings.optimization_mode == "VOLUME_LIMIT":
@@ -57,7 +57,7 @@ class LOWPOLY_PT_main(bpy.types.Panel):
                 box.prop(settings, "max_normal_deviation_deg")
 
         layout.separator()
-        layout.operator("object.low_poly_optimize", icon="MOD_DECIM")
+        layout.operator("object.volulithe_optimize", icon="MOD_DECIM")
 
         if report.has_report:
             box = layout.box()

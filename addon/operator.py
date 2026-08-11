@@ -14,16 +14,16 @@ from core.simplify import simplify
 from core.volume import VolumeState
 
 
-LOG_PREFIX = "BLENDER_LOW_POLY"
+LOG_PREFIX = "VOLULITHE"
 
 
 def _log(event: str, **payload) -> None:
     print(f"{LOG_PREFIX} {json.dumps({'event': event, **payload}, sort_keys=True)}")
 
 
-class LOWPOLY_OT_optimize(bpy.types.Operator):
-    bl_idname = "object.low_poly_optimize"
-    bl_label = "Optimize Low-Poly Mesh"
+class VOLULITHE_OT_optimize(bpy.types.Operator):
+    bl_idname = "object.volulithe_optimize"
+    bl_label = "Optimize with VoluLithe"
     bl_description = "Simplify the active closed triangular mesh within quality limits"
     bl_options = {"REGISTER", "UNDO"}
 
@@ -33,10 +33,10 @@ class LOWPOLY_OT_optimize(bpy.types.Operator):
     )
 
     def execute(self, context):
-        report_state = context.scene.low_poly_report
+        report_state = context.scene.volulithe_report
         report_state.clear()
         try:
-            options = context.scene.low_poly_settings.to_options()
+            options = context.scene.volulithe_settings.to_options()
         except ValueError as exc:
             _log("invalid_options", error=str(exc))
             self.report({"ERROR"}, str(exc))

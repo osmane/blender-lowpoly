@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 
 import addon
 from addon.bridge import mesh_arrays
-from addon.operator import LOWPOLY_OT_optimize
+from addon.operator import VOLULITHE_OT_optimize
 from spike.phase0a_common import icosahedron
 
 
@@ -53,11 +53,11 @@ def _popup(title: str, lines: list[str], icon: str = "INFO") -> None:
 
 def _pair():
     verts, tris = icosahedron()
-    mesh = bpy.data.meshes.new("low_poly_manual_mesh")
+    mesh = bpy.data.meshes.new("volulithe_manual_mesh")
     mesh.from_pydata(verts.tolist(), [], tris.tolist())
     mesh.update(calc_edges=True)
-    active = bpy.data.objects.new("low_poly_manual_active", mesh)
-    sibling = bpy.data.objects.new("low_poly_manual_sibling", mesh)
+    active = bpy.data.objects.new("volulithe_manual_active", mesh)
+    sibling = bpy.data.objects.new("volulithe_manual_sibling", mesh)
     bpy.context.scene.collection.objects.link(active)
     bpy.context.scene.collection.objects.link(sibling)
     active.select_set(True)
@@ -89,8 +89,8 @@ def _undo_post(*_args) -> None:
     if STATE is None or not STATE.get("commit_seen"):
         return
     try:
-        active = bpy.data.objects["low_poly_manual_active"]
-        sibling = bpy.data.objects["low_poly_manual_sibling"]
+        active = bpy.data.objects["volulithe_manual_active"]
+        sibling = bpy.data.objects["volulithe_manual_sibling"]
         assert _fingerprint(active) == STATE["active_before"]
         assert _fingerprint(sibling) == STATE["sibling_before"]
         assert active.data is sibling.data
@@ -99,8 +99,8 @@ def _undo_post(*_args) -> None:
             {
                 "status": "passed",
                 "runtime": "foreground_blender_manual_ui",
-                "operator": LOWPOLY_OT_optimize.bl_idname,
-                "operator_options": sorted(LOWPOLY_OT_optimize.bl_options),
+                "operator": VOLULITHE_OT_optimize.bl_idname,
+                "operator_options": sorted(VOLULITHE_OT_optimize.bl_options),
                 "undo_calls": 1,
                 "geometry_restored": True,
                 "shared_data_link_restored": True,
@@ -108,7 +108,7 @@ def _undo_post(*_args) -> None:
             },
         )
         _popup(
-            "Low-Poly Acceptance Passed",
+            "VoluLithe Acceptance Passed",
             ["One UI click committed the result.", "One automatic Undo restored geometry and shared data."],
             "CHECKMARK",
         )
@@ -123,18 +123,18 @@ def _undo_post(*_args) -> None:
                 "traceback": traceback.format_exc(),
             },
         )
-        _popup("Low-Poly Acceptance Failed", ["Undo verification failed. See the result JSON."], "ERROR")
+        _popup("VoluLithe Acceptance Failed", ["Undo verification failed. See the result JSON."], "ERROR")
 
 
 def _watch_commit():
     if STATE is None:
         return None
     try:
-        active = bpy.data.objects["low_poly_manual_active"]
-        sibling = bpy.data.objects["low_poly_manual_sibling"]
+        active = bpy.data.objects["volulithe_manual_active"]
+        sibling = bpy.data.objects["volulithe_manual_sibling"]
         if int(active.data.as_pointer()) == STATE["active_before"]["data_pointer"]:
             return 0.2
-        report = bpy.context.scene.low_poly_report
+        report = bpy.context.scene.volulithe_report
         assert report.has_report and report.stop_reason == "target_reached"
         assert report.initial_triangles == 20 and report.final_triangles == 18
         assert active.data is not sibling.data
@@ -150,7 +150,7 @@ def _watch_commit():
                 "traceback": traceback.format_exc(),
             },
         )
-        _popup("Low-Poly Acceptance Failed", ["Commit verification failed. See the result JSON."], "ERROR")
+        _popup("VoluLithe Acceptance Failed", ["Commit verification failed. See the result JSON."], "ERROR")
     return None
 
 
@@ -159,13 +159,13 @@ def _start(output: Path):
     try:
         addon.register()
         active, sibling = _pair()
-        settings = bpy.context.scene.low_poly_settings
+        settings = bpy.context.scene.volulithe_settings
         settings.target_ratio = 0.90
         settings.max_total_volume_drift = 1.0
         settings.max_local_volume_drift = 1.0
         settings.max_surface_distance_ratio = 1.0
         settings.max_normal_deviation_deg = 180.0
-        baseline = sorted(set(bpy.ops.ed.undo_push(message="Low-Poly manual acceptance baseline")))
+        baseline = sorted(set(bpy.ops.ed.undo_push(message="VoluLithe manual acceptance baseline")))
         STATE = {
             "output": output,
             "active_before": _fingerprint(active),
@@ -184,14 +184,14 @@ def _start(output: Path):
 
         def draw(self, _context):
             self.layout.label(text="This runs the real add-on operator, then one automatic Undo.")
-            self.layout.operator(LOWPOLY_OT_optimize.bl_idname, text="Optimize and Verify", icon="PLAY")
+            self.layout.operator(VOLULITHE_OT_optimize.bl_idname, text="Optimize and Verify", icon="PLAY")
             self.layout.label(text="Do not click the scene or press Ctrl+Z while it runs.")
 
-        bpy.context.window_manager.popup_menu(draw, title="Low-Poly Manual Acceptance", icon="INFO")
+        bpy.context.window_manager.popup_menu(draw, title="VoluLithe Manual Acceptance", icon="INFO")
         bpy.app.timers.register(_watch_commit, first_interval=0.2)
     except Exception:
         _write(output, {"status": "failed", "stage": "setup", "traceback": traceback.format_exc()})
-        _popup("Low-Poly Acceptance Failed", ["Setup failed. See the result JSON."], "ERROR")
+        _popup("VoluLithe Acceptance Failed", ["Setup failed. See the result JSON."], "ERROR")
     return None
 
 
