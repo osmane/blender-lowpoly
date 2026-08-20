@@ -25,9 +25,11 @@ from core.quadric import (
 from core.reference import ReferenceSurface
 from core.topology import Topology, VertexRemovalPlan, VertexRemovalPlanDiagnostics
 from core.volume import (
+    OpenVolumeState,
     VolumeState,
     bbox_diagonal,
     collapse_volume_delta,
+    patch_area_from_rows,
     vertex_removal_volume_delta,
 )
 
@@ -508,6 +510,7 @@ class RecoveryJournalEntry:
     current_pass_id: int
     sampled_surface_distance_ratio: float
     sampled_normal_deviation_deg: float
+    local_displacement_ratio: float = 0.0
 
 
 class _CompensatedAccumulator:
@@ -536,6 +539,7 @@ def recovery_guard_ratio(
     failed_full_volume: float,
     deltas: Iterable[float],
     original_volume: float,
+    denominator: float | None = None,
 ) -> float:
     values = tuple(map(float, deltas))
     incremental_failed = float(checkpoint_volume) + math.fsum(values)
@@ -546,7 +550,11 @@ def recovery_guard_ratio(
         * np.finfo(np.float64).eps
         * (abs(float(checkpoint_volume)) + math.fsum(abs(value) for value in values)),
     )
-    return guard_abs / abs(float(original_volume))
+    # The closed budget normalises by |V0|, the open one by A0 * D; both arrive
+    # as the state's denominator, so passing it explicitly leaves the closed
+    # result unchanged.
+    scale = abs(float(original_volume)) if denominator is None else float(denominator)
+    return guard_abs / scale
 
 
 def select_longest_valid_prefix(
@@ -555,9 +563,10 @@ def select_longest_valid_prefix(
     original_volume: float,
     max_total_volume_drift: float,
     guard_ratio: float,
+    denominator: float | None = None,
 ) -> tuple[int, float | None]:
     original = float(original_volume)
-    denominator = abs(original)
+    denominator = abs(original) if denominator is None else float(denominator)
     safe_limit = float(max_total_volume_drift) - float(guard_ratio)
     if denominator == 0.0 or safe_limit < 0.0:
         return 0, None
@@ -862,27 +871,65 @@ def simplify(
     tris: np.ndarray,
     locked: np.ndarray | None,
     reference: ReferenceSurface | None,
-    volume_state: VolumeState,
+    volume_state: VolumeState | OpenVolumeState,
     options: SimplifyOptions,
     stats: SimplifyStats | None = None,
 ) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
-    """Run the Phase 3 vertex-removal, pass-based simplifier."""
+    """Run the Phase 3 vertex-removal, pass-based simplifier.
 
-    topo = Topology(verts, tris)
+    The open-mesh branch (Phase 4, Mode A) is selected by the volume state, not
+    by a flag: an ``OpenVolumeState`` swaps the volume-drift normalisation for
+    the displacement budget of handoff section 4.1 and relaxes the topology
+    invariants to accept boundary edges.  Everything else -- traversal order,
+    pass structure, journal, recovery -- is shared, so the closed path stays
+    byte-identical.
+    """
+
+    open_mode = bool(getattr(volume_state, "is_open_mesh", False))
+    if open_mode != bool(options.open_mesh_enabled):
+        raise ValueError("open_mesh_enabled must match the supplied volume state")
+    if open_mode and options.boundary_mode != "PRESERVE":
+        raise ValueError("boundary_simplify_unsupported")
+    goal = options.open_goal if open_mode else options.optimization_mode
+    target_goal = goal == "TARGET_RATIO"
+    total_budget_limit = (
+        options.max_open_total_volume_ratio
+        if open_mode
+        else options.max_total_volume_drift
+    )
+    budget_stop_reason = (
+        "displacement_budget_exhausted" if open_mode else "total_volume_limit_reached"
+    )
+
+    topo = Topology(verts, tris, allow_boundary=open_mode)
     topo.validate_invariants()
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
     initial_triangle_count = topo.alive_triangle_count
     initial_live_vertex_count = int(topo.v_alive.sum())
     target_triangles = int(initial_triangle_count * options.target_ratio)
     initial_bbox_diagonal = bbox_diagonal(topo.verts)
-    surface_shape_enabled = (
-        options.optimization_mode == "TARGET_RATIO" or options.preserve_surface_shape
-    )
+    surface_shape_enabled = target_goal or options.preserve_surface_shape
     if surface_shape_enabled and reference is None:
         raise ValueError("surface-shape evaluation requires an original reference surface")
     locked_array = None if locked is None else np.asarray(locked, dtype=bool).copy()
     if locked_array is not None and locked_array.shape != (len(topo.verts),):
         raise ValueError("locked must have shape (N,)")
+    boundary_mask = (
+        topo.boundary_vertex_mask()
+        if open_mode
+        else np.zeros(len(topo.verts), dtype=bool)
+    )
+    if open_mode:
+        # PRESERVE: the boundary is frozen by locking it, which keeps every dV
+        # anchored to an unchanged one-ring and keeps the pass-end full-mesh
+        # reconciliation of section 4.4 valid.
+        report.boundary_vertex_count = int(boundary_mask.sum())
+        report.boundary_locked_count = report.boundary_vertex_count
+        locked_array = (
+            boundary_mask.copy()
+            if locked_array is None
+            else (locked_array | boundary_mask)
+        )
     initial_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
     if not np.isclose(
         initial_full_volume,
@@ -943,6 +990,8 @@ def simplify(
             diagnostics=diagnostics,
         )
         last_reason: str | None = None
+        # The old patch is attempt-invariant, so its area is computed once.
+        patch_area: float | None = None
         for raw_plan in plans:
             quality_reason = vertex_removal_triangle_quality_reason(
                 topo.verts,
@@ -958,10 +1007,24 @@ def simplify(
                 raw_plan,
                 topo.vert_rows,
             )
-            local_evaluation = volume_state.evaluate_max_local_volume_drift(
-                delta_volume,
-                options.max_local_volume_drift,
-            )
+            local_displacement_ratio = 0.0
+            if open_mode:
+                if patch_area is None:
+                    patch_area = patch_area_from_rows(
+                        topo.vert_rows,
+                        tuple(tuple(map(int, tri)) for tri in raw_plan.old_tris),
+                    )
+                local_evaluation = volume_state.evaluate_local_displacement(
+                    delta_volume,
+                    patch_area,
+                    options.max_open_local_displacement_ratio,
+                )
+                local_displacement_ratio = local_evaluation.displacement_ratio
+            else:
+                local_evaluation = volume_state.evaluate_max_local_volume_drift(
+                    delta_volume,
+                    options.max_local_volume_drift,
+                )
             if local_evaluation.rejection_reason is not None:
                 last_reason = local_evaluation.rejection_reason
                 continue
@@ -1003,6 +1066,7 @@ def simplify(
                 triangle_quality=triangle_quality,
                 sampled_surface_distance_ratio=distance_ratio,
                 sampled_normal_deviation_deg=sampled_normal_deviation,
+                local_displacement_ratio=local_displacement_ratio,
             )
             if stats is not None:
                 stats.record_candidate_plan(
@@ -1033,6 +1097,14 @@ def simplify(
                 entry.sampled_surface_distance_ratio,
                 entry.sampled_normal_deviation_deg,
             )
+            if not open_mode:
+                continue
+            report.open_max_local_displacement_ratio = max(
+                report.open_max_local_displacement_ratio,
+                entry.local_displacement_ratio,
+            )
+            if boundary_mask[entry.stable_vertex_id]:
+                report.boundary_removed_count += 1
 
     def restore_checkpoint(snapshot, checkpoint_volume: float) -> None:
         topo.restore(snapshot)
@@ -1040,10 +1112,7 @@ def simplify(
         plan_cache.clear()
 
     while report.completed_passes < initial_live_vertex_count:
-        if (
-            options.optimization_mode == "TARGET_RATIO"
-            and topo.alive_triangle_count <= target_triangles
-        ):
+        if target_goal and topo.alive_triangle_count <= target_triangles:
             stop_reason = "target_reached"
             break
 
@@ -1057,10 +1126,7 @@ def simplify(
         total_volume_rejected = False
 
         for vertex_id in range(len(topo.v_alive)):
-            if (
-                options.optimization_mode == "TARGET_RATIO"
-                and topo.alive_triangle_count <= target_triangles
-            ):
+            if target_goal and topo.alive_triangle_count <= target_triangles:
                 break
             if not topo.v_alive[vertex_id]:
                 continue
@@ -1071,7 +1137,7 @@ def simplify(
                 continue
             total_evaluation = volume_state.evaluate_max_total_volume_drift(
                 replanned.local_volume_delta,
-                options.max_total_volume_drift,
+                total_budget_limit,
             )
             if total_evaluation.rejection_reason is not None:
                 total_volume_rejected = True
@@ -1095,6 +1161,7 @@ def simplify(
                 current_pass_id=current_pass_id,
                 sampled_surface_distance_ratio=replanned.sampled_surface_distance_ratio,
                 sampled_normal_deviation_deg=replanned.sampled_normal_deviation_deg,
+                local_displacement_ratio=replanned.local_displacement_ratio,
             )
             journal.append(entry)
 
@@ -1107,7 +1174,7 @@ def simplify(
         if not journal:
             restore_checkpoint(checkpoint, checkpoint_volume)
             stop_reason = (
-                "total_volume_limit_reached"
+                budget_stop_reason
                 if total_volume_rejected
                 else "no_progress"
             )
@@ -1116,18 +1183,12 @@ def simplify(
         topo.validate_invariants()
         full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
         full_error = volume_state.full_volume_error(full_volume)
-        if volume_state.full_volume_within_limit(
-            full_volume,
-            options.max_total_volume_drift,
-        ):
+        if volume_state.full_volume_within_limit(full_volume, total_budget_limit):
             volume_state.resync(full_volume)
             report.committed_removals += len(journal)
             report.accepted_passes += 1
             observe_committed(journal)
-            if (
-                options.optimization_mode == "TARGET_RATIO"
-                and topo.alive_triangle_count <= target_triangles
-            ):
+            if target_goal and topo.alive_triangle_count <= target_triangles:
                 stop_reason = "target_reached"
                 break
             continue
@@ -1140,13 +1201,15 @@ def simplify(
             full_volume,
             (entry.local_volume_delta for entry in journal),
             volume_state.initial_closed_volume,
+            volume_state.denominator,
         )
         prefix_length, predicted_error = select_longest_valid_prefix(
             checkpoint_volume,
             (entry.local_volume_delta for entry in journal),
             volume_state.initial_closed_volume,
-            options.max_total_volume_drift,
+            total_budget_limit,
             guard_ratio,
+            volume_state.denominator,
         )
         if stats is not None:
             stats.prefix_scan_seconds += time.perf_counter() - scan_started
@@ -1157,7 +1220,7 @@ def simplify(
 
         if prefix_length == 0:
             report.recovery_status = "no_valid_prefix"
-            stop_reason = "total_volume_limit_reached"
+            stop_reason = budget_stop_reason
             break
 
         replay_started = time.perf_counter()
@@ -1191,7 +1254,7 @@ def simplify(
         if replay_failure is not None:
             restore_checkpoint(checkpoint, checkpoint_volume)
             report.recovery_status = replay_failure
-            stop_reason = "total_volume_limit_reached"
+            stop_reason = budget_stop_reason
             break
 
         try:
@@ -1203,15 +1266,15 @@ def simplify(
         except (AssertionError, ValueError):
             restore_checkpoint(checkpoint, checkpoint_volume)
             report.recovery_status = "replay_validation_failed"
-            stop_reason = "total_volume_limit_reached"
+            stop_reason = budget_stop_reason
             break
         if not volume_state.full_volume_within_limit(
             replay_full_volume,
-            options.max_total_volume_drift,
+            total_budget_limit,
         ):
             restore_checkpoint(checkpoint, checkpoint_volume)
             report.recovery_status = "full_volume_failed"
-            stop_reason = "total_volume_limit_reached"
+            stop_reason = budget_stop_reason
             break
 
         volume_state.resync(replay_full_volume)
@@ -1220,7 +1283,7 @@ def simplify(
         report.recovery_status = "salvaged"
         report.salvaged_prefix_length = prefix_length
         observe_committed(replayed)
-        stop_reason = "total_volume_limit_reached"
+        stop_reason = budget_stop_reason
         break
     else:
         report.safety_limit_reached = True
@@ -1232,10 +1295,17 @@ def simplify(
     volume_state.resync(final_full_volume)
     final_error = volume_state.full_volume_error(final_full_volume)
     report.final_full_volume_error = final_error
+    if open_mode:
+        # An open mesh has no meaningful retained-volume ratio; the displacement
+        # budget is the reported quantity instead.
+        report.open_total_displacement_ratio = final_error
+        retained_volume_ratio = 1.0
+    else:
+        retained_volume_ratio = abs(final_full_volume) / volume_state.denominator
     report.finish(
         topo.alive_triangle_count,
         final_error,
-        abs(final_full_volume) / volume_state.denominator,
+        retained_volume_ratio,
         stop_reason,
     )
     return compact_mesh(topo), report

@@ -217,6 +217,7 @@ class VertexRemovalPlan:
     triangle_quality: float = 0.0
     sampled_surface_distance_ratio: float = 0.0
     sampled_normal_deviation_deg: float = 0.0
+    local_displacement_ratio: float = 0.0
     triangulation_key: tuple[tuple[int, int, int], ...] = ()
 
     @property

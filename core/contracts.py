@@ -5,9 +5,12 @@ from typing import Literal
 
 
 OptimizationMode = Literal["TARGET_RATIO", "VOLUME_LIMIT"]
+OpenGoal = Literal["TARGET_RATIO", "DISPLACEMENT_LIMIT"]
+BoundaryMode = Literal["PRESERVE", "SIMPLIFY"]
 StopReason = Literal[
     "target_reached",
     "total_volume_limit_reached",
+    "displacement_budget_exhausted",
     "shape_budget_exhausted",
     "quality_budget_exhausted",
     "no_progress",
@@ -36,6 +39,18 @@ class SimplifyOptions:
     max_cavity_valence: int = 24
     max_triangulation_attempts: int = 32
 
+    # Open Mesh (Phase 4).  Every field below is inert while
+    # ``open_mesh_enabled`` is False, which is what keeps the closed contract
+    # bit-identical.
+    open_mesh_enabled: bool = False
+    open_goal: OpenGoal = "TARGET_RATIO"
+    max_open_local_displacement_ratio: float = 0.001
+    max_open_total_volume_ratio: float = 0.005
+    boundary_mode: BoundaryMode = "PRESERVE"
+    max_boundary_distance_ratio: float = 0.005
+    temp_hole_fill: bool = False
+    max_fill_loop_edges: int = 64
+
     def __post_init__(self) -> None:
         if self.optimization_mode not in ("TARGET_RATIO", "VOLUME_LIMIT"):
             raise ValueError("optimization_mode must be TARGET_RATIO or VOLUME_LIMIT")
@@ -56,6 +71,23 @@ class SimplifyOptions:
             raise ValueError("max_cavity_valence must be an integer >= 3")
         if not isinstance(self.max_triangulation_attempts, int) or self.max_triangulation_attempts < 1:
             raise ValueError("max_triangulation_attempts must be a positive integer")
+        if self.open_goal not in ("TARGET_RATIO", "DISPLACEMENT_LIMIT"):
+            raise ValueError("open_goal must be TARGET_RATIO or DISPLACEMENT_LIMIT")
+        if self.boundary_mode not in ("PRESERVE", "SIMPLIFY"):
+            raise ValueError("boundary_mode must be PRESERVE or SIMPLIFY")
+        for name in ("open_mesh_enabled", "temp_hole_fill"):
+            if not isinstance(getattr(self, name), bool):
+                raise ValueError(f"{name} must be a bool")
+        for name in (
+            "max_open_local_displacement_ratio",
+            "max_open_total_volume_ratio",
+            "max_boundary_distance_ratio",
+        ):
+            value = getattr(self, name)
+            if not 0.0 <= value <= 1.0:
+                raise ValueError(f"{name} must satisfy 0 <= value <= 1")
+        if not isinstance(self.max_fill_loop_edges, int) or not 3 <= self.max_fill_loop_edges <= 1024:
+            raise ValueError("max_fill_loop_edges must be an integer within [3, 1024]")
 
 
 @dataclass
@@ -98,6 +130,20 @@ class SimplifyReport:
     final_retained_volume_ratio: float = 1.0
     stop_reason: StopReason = "target_reached"
     warnings: list[str] = field(default_factory=list)
+    # Open Mesh (Phase 4).
+    open_mesh_enabled: bool = False
+    open_goal: OpenGoal = "TARGET_RATIO"
+    boundary_mode: BoundaryMode = "PRESERVE"
+    max_open_local_displacement_ratio: float = 0.0
+    max_open_total_volume_ratio: float = 0.0
+    boundary_vertex_count: int = 0
+    boundary_locked_count: int = 0
+    boundary_removed_count: int = 0
+    filled_loop_count: int = 0
+    skipped_loop_count: int = 0
+    virtual_triangle_count: int = 0
+    open_total_displacement_ratio: float = 0.0
+    open_max_local_displacement_ratio: float = 0.0
 
     @classmethod
     def initial(cls, initial_triangles: int, options: SimplifyOptions) -> SimplifyReport:
@@ -115,6 +161,11 @@ class SimplifyReport:
             max_normal_deviation_deg=options.max_normal_deviation_deg,
             min_triangle_angle_deg=options.min_triangle_angle_deg,
             achieved_ratio=1.0,
+            open_mesh_enabled=options.open_mesh_enabled,
+            open_goal=options.open_goal,
+            boundary_mode=options.boundary_mode,
+            max_open_local_displacement_ratio=options.max_open_local_displacement_ratio,
+            max_open_total_volume_ratio=options.max_open_total_volume_ratio,
         )
 
     def reject(self, reason: str) -> None:
