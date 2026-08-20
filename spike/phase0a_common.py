@@ -297,3 +297,122 @@ class VolumeState:
 
     def accept(self, delta: float) -> None:
         self.current += delta
+
+
+def subdivided_icosphere(level: int) -> tuple[ArrayF, ArrayI]:
+    """Numpy-only midpoint-subdivided icosphere used by the open-mesh fixtures."""
+
+    verts, tris = icosahedron()
+    vertices = [vertex.copy() for vertex in verts]
+    faces = [tuple(map(int, tri)) for tri in tris]
+    for _ in range(int(level)):
+        cache: dict[tuple[int, int], int] = {}
+
+        def midpoint(a: int, b: int) -> int:
+            edge = tuple(sorted((a, b)))
+            if edge not in cache:
+                point = (vertices[edge[0]] + vertices[edge[1]]) * 0.5
+                point /= np.linalg.norm(point)
+                cache[edge] = len(vertices)
+                vertices.append(point)
+            return cache[edge]
+
+        subdivided = []
+        for a, b, c in faces:
+            ab, bc, ca = midpoint(a, b), midpoint(b, c), midpoint(c, a)
+            subdivided.extend(((a, ab, ca), (b, bc, ab), (c, ca, bc), (ab, bc, ca)))
+        faces = subdivided
+    return np.asarray(vertices, dtype=np.float64), _triangles_array(faces)
+
+
+def flag_grid(columns: int = 8, rows: int = 6, amplitude: float = 0.25) -> tuple[ArrayF, ArrayI]:
+    """A sine-displaced open sheet: the canonical 'no meaningful volume' input."""
+
+    columns = int(columns)
+    rows = int(rows)
+    if columns < 1 or rows < 1:
+        raise ValueError("flag_grid needs at least one cell per axis")
+    xs = np.linspace(0.0, 1.0, columns + 1)
+    ys = np.linspace(0.0, 0.6, rows + 1)
+    grid_x, grid_y = np.meshgrid(xs, ys, indexing="ij")
+    grid_z = float(amplitude) * np.sin(2.0 * np.pi * grid_x) * np.cos(np.pi * grid_y)
+    verts = np.stack((grid_x, grid_y, grid_z), axis=-1).reshape((-1, 3)).astype(np.float64)
+
+    def index(i: int, j: int) -> int:
+        return i * (rows + 1) + j
+
+    faces = []
+    for i in range(columns):
+        for j in range(rows):
+            a, b, c, d = index(i, j), index(i + 1, j), index(i + 1, j + 1), index(i, j + 1)
+            faces.extend(((a, b, c), (a, c, d)))
+    return verts, _triangles_array(faces)
+
+
+def open_cylinder(segments: int = 16, rings: int = 6, radius: float = 0.5, height: float = 2.0) -> tuple[ArrayF, ArrayI]:
+    """An uncapped tube: two boundary loops, meaningful volume once capped."""
+
+    segments = int(segments)
+    rings = int(rings)
+    if segments < 3 or rings < 1:
+        raise ValueError("open_cylinder needs at least 3 segments and 1 ring")
+    angles = np.linspace(0.0, 2.0 * np.pi, segments, endpoint=False)
+    levels = np.linspace(-0.5 * height, 0.5 * height, rings + 1)
+    verts = np.asarray(
+        [
+            (radius * np.cos(angle), radius * np.sin(angle), level)
+            for level in levels
+            for angle in angles
+        ],
+        dtype=np.float64,
+    )
+
+    def index(ring: int, segment: int) -> int:
+        return ring * segments + (segment % segments)
+
+    faces = []
+    for ring in range(rings):
+        for segment in range(segments):
+            a = index(ring, segment)
+            b = index(ring, segment + 1)
+            c = index(ring + 1, segment + 1)
+            d = index(ring + 1, segment)
+            faces.extend(((a, b, c), (a, c, d)))
+    return verts, _triangles_array(faces)
+
+
+def sphere_with_holes(level: int = 2, hole_count: int = 1) -> tuple[ArrayF, ArrayI]:
+    """A closed icosphere with ``hole_count`` well-separated faces punched out."""
+
+    verts, tris = subdivided_icosphere(level)
+    hole_count = int(hole_count)
+    if hole_count < 1 or hole_count > len(tris) // 8:
+        raise ValueError("hole_count must be positive and leave the sphere mostly intact")
+    stride = len(tris) // hole_count
+    removed: set[int] = set()
+    blocked: set[int] = set()
+    face_vertices = [set(map(int, tri)) for tri in tris]
+    for slot in range(hole_count):
+        for offset in range(stride):
+            candidate = (slot * stride + offset) % len(tris)
+            if candidate in blocked:
+                continue
+            removed.add(candidate)
+            for other, vertices in enumerate(face_vertices):
+                if vertices & face_vertices[candidate]:
+                    blocked.add(other)
+            break
+        else:
+            raise ValueError("could not place disjoint holes on this sphere")
+    keep = [index for index in range(len(tris)) if index not in removed]
+    return verts, tris[keep].copy()
+
+
+def pinched_boundary() -> tuple[ArrayF, ArrayI]:
+    """Two open triangles meeting at one vertex: four boundary edges on vertex 0."""
+
+    verts = np.asarray(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0]],
+        dtype=np.float64,
+    )
+    return verts, _triangles_array([(0, 1, 2), (0, 3, 4)])
