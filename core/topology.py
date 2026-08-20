@@ -260,7 +260,20 @@ class VertexRemovalPlanDiagnostics:
 
 
 class Topology:
-    def __init__(self, verts: np.ndarray, tris: np.ndarray):
+    def __init__(
+        self,
+        verts: np.ndarray,
+        tris: np.ndarray,
+        allow_boundary: bool = False,
+    ):
+        # ``allow_boundary`` relaxes exactly one invariant: an edge may carry a
+        # single face.  Everything else -- orientation, fan connectivity, the
+        # cavity plan machinery -- is identical, because an interior vertex of
+        # an open mesh has the same closed one-ring star as any closed-mesh
+        # vertex.  Boundary vertices are simply never plannable: their star is a
+        # half disk, so ordered_one_ring cannot close a cycle and reports
+        # cavity_invalid.
+        self.allow_boundary = bool(allow_boundary)
         self.verts = np.asarray(verts, dtype=np.float64).copy()
         # Vertex positions never change during simplification; plain float rows
         # let the per-candidate geometry kernels avoid numpy dispatch overhead.
@@ -282,6 +295,16 @@ class Topology:
     @property
     def alive_triangle_count(self) -> int:
         return self._alive_triangle_count
+
+    def boundary_edges(self) -> tuple[EdgeKey, ...]:
+        return tuple(sorted(edge for edge, faces in self.edge_tris.items() if len(faces) == 1))
+
+    def boundary_vertex_mask(self) -> np.ndarray:
+        mask = np.zeros(len(self.verts), dtype=bool)
+        for a, b in self.boundary_edges():
+            mask[a] = True
+            mask[b] = True
+        return mask
 
     def compact_tris(self, tris=None, t_alive=None) -> np.ndarray:
         tris = self.tris if tris is None else tris
@@ -475,7 +498,12 @@ class Topology:
             self._attach_face(face_index, tri)
         self._alive_triangle_count -= len(delta.removed_faces)
 
-        if any(len(self.edge_tris[edge]) != 2 for edge in affected_edges if edge in self.edge_tris):
+        legal_incidence = (1, 2) if self.allow_boundary else (2,)
+        if any(
+            len(self.edge_tris[edge]) not in legal_incidence
+            for edge in affected_edges
+            if edge in self.edge_tris
+        ):
             raise AssertionError("collapse broke local edge incidence")
         for vertex in affected_vertices:
             if not self.v_alive[vertex]:
@@ -634,6 +662,15 @@ class Topology:
                             directed.append(candidate)
             directed.extend(directed_new.get(edge, ()))
             if not directed:
+                continue
+            if len(directed) == 1:
+                # A cavity ring edge that already had a single face keeps it:
+                # the removal rebuilds the interior of the star and never
+                # touches the boundary.  Any other single-faced outcome would be
+                # a boundary the retriangulation invented, so it stays illegal.
+                existing = self.edge_tris.get(edge)
+                if not self.allow_boundary or existing is None or len(existing) != 1:
+                    return "topology_edge_incidence"
                 continue
             if len(directed) != 2 or directed[0] != directed[1][::-1]:
                 return "topology_edge_incidence"
@@ -820,12 +857,14 @@ class Topology:
         self._alive_triangle_count -= len(plan.removed_faces) - len(plan.new_tris)
         self.topology_version += 1
 
-        if self._alive_triangle_count < 4:
-            raise AssertionError("vertex removal produced too few faces for a closed mesh")
+        minimum_faces = 1 if self.allow_boundary else 4
+        if self._alive_triangle_count < minimum_faces:
+            raise AssertionError("vertex removal produced too few faces for the surface")
+        legal_incidence = (1, 2) if self.allow_boundary else (2,)
         for edge in set(plan.removed_edges) | set(plan.added_edges) | {
             edge for tri in plan.new_tris for edge in _triangle_edges(tri)
         }:
-            if edge in self.edge_tris and len(self.edge_tris[edge]) != 2:
+            if edge in self.edge_tris and len(self.edge_tris[edge]) not in legal_incidence:
                 raise AssertionError("vertex removal broke local edge incidence")
         for changed_vertex in plan.adjacency_changed_vertices:
             if not 0 <= changed_vertex < len(self.v_alive) or not self.v_alive[changed_vertex]:
@@ -840,8 +879,8 @@ class Topology:
         live = self.compact_tris()
         if len(live) != self._alive_triangle_count:
             raise AssertionError("alive triangle counter does not match mask")
-        if topology_preflight(live) is not None:
-            raise AssertionError("live topology is not a closed oriented 2-manifold")
+        if topology_preflight(live, allow_boundary=self.allow_boundary) is not None:
+            raise AssertionError("live topology is not an oriented 2-manifold")
 
         expected_v_tris = {index: set() for index, alive in enumerate(self.v_alive) if alive}
         expected_neighbors = {index: set() for index, alive in enumerate(self.v_alive) if alive}
@@ -866,5 +905,6 @@ class Topology:
             raise AssertionError("edge-face adjacency is stale")
         if self._face_tris != expected_face_tris:
             raise AssertionError("face-key index is stale")
-        if any(len(faces) != 2 for faces in self.edge_tris.values()):
-            raise AssertionError("live edge incidence is not two")
+        legal_incidence = (1, 2) if self.allow_boundary else (2,)
+        if any(len(faces) not in legal_incidence for faces in self.edge_tris.values()):
+            raise AssertionError("live edge incidence violates the surface contract")
