@@ -7,7 +7,11 @@ import numpy as np
 from spike.phase0a_common import (
     bow_tie_vertex,
     cube_with_hole,
+    flag_grid,
     icosahedron,
+    open_cylinder,
+    pinched_boundary,
+    sphere_with_holes,
     triangulated_cube,
 )
 
@@ -21,6 +25,8 @@ class ModelCase:
     verts: np.ndarray
     tris: np.ndarray
     provenance: dict
+    #: Phase 4: the case is only supported once the Open Mesh contract is on.
+    open_mesh: bool = False
 
 
 def _subdivide_sphere(level: int) -> tuple[np.ndarray, np.ndarray]:
@@ -132,6 +138,61 @@ def _static_prop(level: int) -> tuple[np.ndarray, np.ndarray]:
     # A deterministic low-poly prop-like asymmetry without topology changes.
     verts[:, 2] += 0.12 * (verts[:, 0] ** 2 - verts[:, 1] ** 2)
     return verts, tris
+
+
+def build_open_cases(profile: str) -> list[ModelCase]:
+    """Phase 4 fixtures: manifolds with boundary, plus the pinched rejection."""
+
+    columns, rows = (10, 8) if profile == "smoke" else (40, 30)
+    segments, rings = (12, 4) if profile == "smoke" else (32, 12)
+    sphere_level = 2 if profile == "smoke" else 4
+    return [
+        ModelCase(
+            "flag_sheet",
+            f"Sine-displaced {columns}x{rows} flag sheet",
+            True,
+            None,
+            *flag_grid(columns, rows),
+            {"generator": "sine_grid", "columns": columns, "rows": rows},
+            open_mesh=True,
+        ),
+        ModelCase(
+            "uncapped_cylinder",
+            f"Uncapped {segments}x{rings} cylinder",
+            True,
+            None,
+            *open_cylinder(segments, rings),
+            {"generator": "open_tube", "segments": segments, "rings": rings},
+            open_mesh=True,
+        ),
+        ModelCase(
+            "sphere_one_hole",
+            f"Subdiv {sphere_level} sphere with one hole",
+            True,
+            None,
+            *sphere_with_holes(sphere_level, 1),
+            {"generator": "punched_icosphere", "level": sphere_level, "holes": 1},
+            open_mesh=True,
+        ),
+        ModelCase(
+            "sphere_many_holes",
+            f"Subdiv {sphere_level} sphere with four holes",
+            True,
+            None,
+            *sphere_with_holes(sphere_level, 4),
+            {"generator": "punched_icosphere", "level": sphere_level, "holes": 4},
+            open_mesh=True,
+        ),
+        ModelCase(
+            "pinched_boundary",
+            "Two sheets welded at one boundary vertex",
+            False,
+            "boundary_non_manifold",
+            *pinched_boundary(),
+            {"generator": "two_triangles_sharing_a_vertex"},
+            open_mesh=True,
+        ),
+    ]
 
 
 def build_cases(profile: str) -> list[ModelCase]:

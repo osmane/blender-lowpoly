@@ -2,7 +2,7 @@
 
 **Volume-Aware Mesh Simplifier for Blender**
 
-VoluLithe simplifies closed, triangulated meshes while enforcing
+VoluLithe simplifies triangulated meshes -- closed or open -- while enforcing
 topology, volume, and geometric quality constraints. The optimization core uses
 vertex removal with one-ring cavity retriangulation, and the Blender integration
 applies the result to the active object as a single operation.
@@ -15,7 +15,14 @@ applies the result to the active object as a single operation.
   volume constraints may stop the process before the target is reached.
 - **Volume Limit:** Removes vertices in passes according to local and total
   volume-drift budgets, without using triangle count as a target.
-- Both modes enforce closed 2-manifold topology, consistent winding, minimum
+- **Open Mesh:** A separate panel for meshes that have boundary edges. Instead
+  of a percentage of the enclosed volume -- which is zero for a sheet -- each
+  removal is bounded by its mean displacement height, the patch volume change
+  divided by the patch area, as a fraction of the bounding-box diagonal.
+  Boundary loops are preserved by default and can optionally be simplified
+  while staying closed. Nearly closed meshes can instead be capped
+  temporarily, run through the closed pipeline, and uncapped again.
+- All modes enforce oriented 2-manifold topology, consistent winding, minimum
   triangle-angle, and local volume checks.
 - Sampled surface-distance and normal-deviation checks are always used in
   Triangle Target mode and can be enabled in Volume Limit mode.
@@ -31,8 +38,10 @@ applies the result to the active object as a single operation.
   with Blender 5.0.1.
 - One active mesh object in Object Mode.
 - Applied object scale `(1, 1, 1)` and an empty modifier stack.
-- Fully triangulated, closed/watertight 2-manifold geometry with consistent
-  winding.
+- Fully triangulated, oriented 2-manifold geometry with consistent winding.
+  Closed/watertight for the main panel; boundary edges are accepted by the
+  Open Mesh panel, where every boundary vertex must touch exactly two boundary
+  edges.
 - At most one material, with no UV layers, shape keys, vertex groups, or custom
   mesh attributes.
 
@@ -45,14 +54,14 @@ Build the installation package from the repository root in PowerShell:
 
 ```powershell
 .\tools\build_addon.ps1 `
-  -OutputPath .\dist\volulithe.zip
+  -OutputPath .\dist\volulithe-0.4.0.zip
 ```
 
 Then, in Blender:
 
 1. Open **Edit > Preferences > Add-ons**.
 2. Choose **Install from Disk** and select
-   `dist/volulithe.zip`.
+   `dist/volulithe-0.4.0.zip`.
 3. Enable **VoluLithe**.
 4. In the 3D Viewport, press `N` and open the **VoluLithe** tab.
 
@@ -71,9 +80,33 @@ diagonal. Triangle count is not a stopping target in Volume Limit mode; the
 operation finishes when no further valid removals are found or the volume
 budget prevents additional progress.
 
+### Open Mesh
+
+Open the **Open Mesh** panel and enable **Open Mesh Mode** for meshes that have
+boundary edges. The main panel greys out while it is on: one operator runs one
+mode.
+
+1. Choose **Triangle Target** or **Displacement Limit**.
+2. `Max Local Displacement` bounds a single removal; `Max Total Displacement`
+   bounds the accumulated, signed change over the whole run. Both are relative
+   to the bounding-box diagonal.
+3. **Boundary: Preserve** never removes a boundary vertex. **Simplify** allows
+   it while the loop stays closed, bounded by the vertex's distance to the
+   chord between its two boundary neighbours.
+4. **Temporary Hole Fill** (Advanced) caps small boundary loops, runs the
+   closed volume-budget pipeline, and removes the caps again. Inputs that
+   enclose no meaningful volume once capped -- sheets -- fall back to the local
+   displacement criterion and say so in the report.
+
+Mode A also applies to closed meshes; the add-on says so and does not block it.
+
 ## Known limitations
 
-- Open, non-manifold, or non-triangulated meshes are not supported.
+- Non-manifold or non-triangulated meshes are not supported. Open meshes need
+  the Open Mesh panel; a boundary vertex touching more than two boundary edges
+  is rejected.
+- Temporary Hole Fill uses a centroid fan and does not test it for
+  self-intersection; the report shows how many loops were filled or skipped.
 - UV layers, shape keys, vertex groups, multiple materials, and custom mesh
   attributes are rejected during preflight.
 - The current version does not guarantee that a patch cannot intersect remote,
@@ -98,4 +131,11 @@ Run the Blender integration smoke test with:
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python .\tests\run_blender_tests.py
+```
+
+Run the Open Mesh add-on suite with:
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python .\tests\test_addon_open_mesh.py
 ```

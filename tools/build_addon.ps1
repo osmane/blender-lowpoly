@@ -1,5 +1,5 @@
 param(
-    [string]$OutputPath = "dist/volulithe-0.3.1.zip"
+    [string]$OutputPath = "dist/volulithe-0.4.0.zip"
 )
 
 $ErrorActionPreference = "Stop"
