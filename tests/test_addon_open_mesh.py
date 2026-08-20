@@ -222,6 +222,62 @@ def main() -> None:
         assert advisory_report.final_triangles < len(sphere_tris)
         passed.append("closed_input_only_advises_and_still_runs_mode_a")
 
+        # Mode B: cap, run the closed pipeline, strip, and report the caps.
+        fill_verts, fill_tris = sphere_with_holes(2, 2)
+        filled = _object("open_fill_sphere", fill_verts, fill_tris)
+        _activate(filled)
+        _open_settings(
+            target_ratio=0.70,
+            temp_hole_fill=True,
+            max_fill_loop_edges=64,
+            max_local_volume_drift=0.05,
+            max_total_volume_drift=0.10,
+        )
+        assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
+        fill_report = bpy.context.scene.volulithe_report
+        assert fill_report.open_mesh_enabled
+        assert fill_report.filled_loop_count == 2
+        assert fill_report.virtual_triangle_count == 6
+        assert fill_report.skipped_loop_count == 0
+        assert fill_report.initial_triangles == len(fill_tris)
+        assert fill_report.final_triangles < len(fill_tris)
+        assert _loops_match(
+            _loop_points(fill_verts, fill_tris),
+            _loop_points(*mesh_arrays(filled.data)),
+        )
+        passed.append("temporary_hole_fill_runs_the_closed_pipeline_and_strips_it")
+
+        # T6: a sheet cannot be capped meaningfully, so Mode A finishes the job.
+        sheet = _object("open_fill_sheet", flag_verts, flag_tris)
+        _activate(sheet)
+        _open_settings(target_ratio=0.60, temp_hole_fill=True)
+        assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
+        sheet_report = bpy.context.scene.volulithe_report
+        assert sheet_report.filled_loop_count == 0
+        assert sheet_report.virtual_triangle_count == 0
+        assert sheet_report.boundary_locked_count > 0
+        assert sheet_report.final_triangles < len(flag_tris)
+        assert _loops_match(
+            _loop_points(flag_verts, flag_tris),
+            _loop_points(*mesh_arrays(sheet.data)),
+        )
+        passed.append("sheet_input_falls_back_from_mode_b_to_mode_a")
+
+        # A loop longer than the budget is reported, not silently half-filled.
+        wide_verts, wide_tris = open_cylinder(20, 3)
+        wide = _object("open_fill_wide", wide_verts, wide_tris)
+        _activate(wide)
+        _open_settings(target_ratio=0.70, temp_hole_fill=True, max_fill_loop_edges=8)
+        assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
+        wide_report = bpy.context.scene.volulithe_report
+        assert wide_report.filled_loop_count == 0
+        assert wide_report.skipped_loop_count == 2
+        assert _loops_match(
+            _loop_points(wide_verts, wide_tris),
+            _loop_points(*mesh_arrays(wide.data)),
+        )
+        passed.append("oversized_fill_loops_fall_back_and_are_counted")
+
         # R1 through the add-on: the closed path is untouched while the toggle
         # is off, whatever the open properties are set to.
         settings = bpy.context.scene.volulithe_settings

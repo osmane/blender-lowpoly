@@ -10,12 +10,28 @@ from addon.bvh_ref import BlenderBVHReference
 from addon.preflight import open_mesh_advisory, preflight
 from addon.transaction import run_transaction
 from core.contracts import OperationCancelled
+from core.hole_fill import HoleFillUnavailable, simplify_with_temporary_fill
 from core.mesh_validation import boundary_vertex_mask
 from core.simplify import simplify
 from core.volume import OpenVolumeState, VolumeState
 
 
 LOG_PREFIX = "VOLULITHE"
+
+FILL_FALLBACK_MESSAGES = {
+    "sheet_like_input": (
+        "This mesh encloses no volume once capped; "
+        "the local displacement criterion was used instead."
+    ),
+    "fill_loop_too_large": (
+        "A boundary loop is longer than Max Fill Loop Edges; "
+        "the local displacement criterion was used instead."
+    ),
+    "already_closed": (
+        "This mesh has no holes to fill; "
+        "the local displacement criterion was used instead."
+    ),
+}
 
 
 def _log(event: str, **payload) -> None:
@@ -69,6 +85,21 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
                 if surface_shape_enabled
                 else None
             )
+            fill_fallback = None
+            if open_mesh and options.temp_hole_fill:
+                try:
+                    result, report = simplify_with_temporary_fill(
+                        verts,
+                        tris,
+                        reference,
+                        options,
+                    )
+                except HoleFillUnavailable as exc:
+                    fill_fallback = exc
+                else:
+                    report_box["report"] = report
+                    return result
+
             if open_mesh:
                 volume_state = OpenVolumeState.from_mesh(verts, tris)
                 advisory = open_mesh_advisory(verts, tris)
@@ -93,6 +124,12 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
                 volume_state=volume_state,
                 options=options,
             )
+            if fill_fallback is not None:
+                report.skipped_loop_count = fill_fallback.skipped_loop_count
+                report_box["advisory"] = FILL_FALLBACK_MESSAGES.get(
+                    fill_fallback.reason,
+                    f"Temporary hole fill was skipped ({fill_fallback.reason}).",
+                )
             report_box["report"] = report
             return result
 

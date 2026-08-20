@@ -85,36 +85,52 @@ class VOLULITHE_PT_main(bpy.types.Panel):
         box.label(text="Last Result", icon="CHECKMARK")
         box.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
         if report.open_mesh_enabled:
-            # An open mesh has no meaningful volume percentage; the displacement
-            # budget and the boundary counters take its place.
-            box.label(
-                text=(
-                    "Total displacement: "
-                    f"{report.open_total_displacement_ratio:.4%} "
-                    f"(limit {report.max_open_total_volume_ratio:.4%})"
+            if report.filled_loop_count:
+                # Mode B ran the closed pipeline on a capped mesh, so the closed
+                # volume budget is the number that actually constrained it.
+                box.label(
+                    text=(
+                        "Temporary hole fill: "
+                        f"{report.filled_loop_count} loops, "
+                        f"{report.virtual_triangle_count} virtual triangles"
+                    ),
+                    icon="MESH_CIRCLE",
                 )
-            )
-            box.label(
-                text=(
-                    "Max local displacement: "
-                    f"{report.open_max_local_displacement_ratio:.4%} of BBox "
-                    f"(limit {report.max_open_local_displacement_ratio:.4%})"
+                box.label(
+                    text=(
+                        "Volume drift: "
+                        f"{report.final_volume_drift:.4%} "
+                        f"(limit {report.max_total_volume_drift:.4%})"
+                    )
                 )
-            )
+            else:
+                # An open mesh has no meaningful volume percentage; the
+                # displacement budget and boundary counters take its place.
+                box.label(
+                    text=(
+                        "Total displacement: "
+                        f"{report.open_total_displacement_ratio:.4%} "
+                        f"(limit {report.max_open_total_volume_ratio:.4%})"
+                    )
+                )
+                box.label(
+                    text=(
+                        "Max local displacement: "
+                        f"{report.open_max_local_displacement_ratio:.4%} of BBox "
+                        f"(limit {report.max_open_local_displacement_ratio:.4%})"
+                    )
+                )
+                if report.skipped_loop_count:
+                    box.label(
+                        text=f"Skipped fill loops: {report.skipped_loop_count}",
+                        icon="INFO",
+                    )
             box.label(
                 text=(
                     "Boundary vertices locked / removed: "
                     f"{report.boundary_locked_count} / {report.boundary_removed_count}"
                 )
             )
-            if report.filled_loop_count or report.skipped_loop_count:
-                box.label(
-                    text=(
-                        "Filled / skipped loops: "
-                        f"{report.filled_loop_count} / {report.skipped_loop_count} "
-                        f"({report.virtual_triangle_count} virtual triangles)"
-                    )
-                )
             if report.max_sampled_surface_distance_ratio >= 0.0:
                 box.label(
                     text=(
@@ -241,6 +257,9 @@ class VOLULITHE_PT_open_mesh(bpy.types.Panel):
             box.prop(settings, "temp_hole_fill")
             if settings.temp_hole_fill:
                 box.prop(settings, "max_fill_loop_edges")
+                box.prop(settings, "max_local_volume_drift")
+                box.prop(settings, "max_total_volume_drift")
+                box.label(text="Capped meshes use the closed volume budget", icon="INFO")
                 box.label(text="Sheet-like inputs fall back to the local criterion", icon="INFO")
 
         layout.separator()
