@@ -138,8 +138,24 @@ def vertex_removal_volume_delta(
     plan: VertexRemovalPlan,
     vert_rows=None,
 ) -> float:
+    """Signed volume between the old and new patch of one removal.
+
+    A boundary-vertex plan carries a virtual cap triangle; adding it to the old
+    patch makes both patches span the same closed cycle, which is the condition
+    that makes the difference independent of the origin.  The cap uses only
+    vertices the star already contains, so the shared local origin is unchanged.
+    """
+
     if vert_rows is None:
-        return patch_volume_delta(verts, plan.old_tris, plan.new_tris)
+        old_tris = plan.old_tris
+        if plan.cap_triangle is not None:
+            old_tris = np.vstack(
+                (
+                    np.asarray(old_tris, dtype=np.int32),
+                    np.asarray((plan.cap_triangle,), dtype=np.int32),
+                )
+            )
+        return patch_volume_delta(verts, old_tris, plan.new_tris)
     verts = np.asarray(verts, dtype=np.float64)
     old_tris = np.asarray(plan.old_tris, dtype=np.int32)
     new_tris = np.asarray(plan.new_tris, dtype=np.int32)
@@ -148,6 +164,8 @@ def vertex_removal_volume_delta(
         verts[np.unique(indices)].mean(axis=0, dtype=np.float64).tolist()
     )
     old_tuples = tuple(tuple(map(int, tri)) for tri in old_tris)
+    if plan.cap_triangle is not None:
+        old_tuples = old_tuples + (plan.cap_triangle,)
     new_tuples = plan.triangulation_key or tuple(
         tuple(map(int, tri)) for tri in new_tris
     )

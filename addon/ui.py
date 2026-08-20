@@ -131,6 +131,13 @@ class VOLULITHE_PT_main(bpy.types.Panel):
                     f"{report.boundary_locked_count} / {report.boundary_removed_count}"
                 )
             )
+            if report.boundary_mode == "SIMPLIFY":
+                box.label(
+                    text=(
+                        "Boundary chord limit: "
+                        f"{report.max_boundary_distance_ratio:.4%} of BBox"
+                    )
+                )
             if report.max_sampled_surface_distance_ratio >= 0.0:
                 box.label(
                     text=(
@@ -234,7 +241,12 @@ class VOLULITHE_PT_open_mesh(bpy.types.Panel):
         layout.prop(settings, "max_open_local_displacement_ratio")
         layout.prop(settings, "max_open_total_volume_ratio")
         layout.label(text="Both limits are relative to the BBox diagonal", icon="INFO")
-        layout.label(text="Boundary vertices are preserved", icon="LOCKED")
+        layout.prop(settings, "boundary_mode", expand=True)
+        if settings.boundary_mode == "SIMPLIFY":
+            layout.prop(settings, "max_boundary_distance_ratio")
+            layout.label(text="Boundary loops stay closed but lose vertices", icon="INFO")
+        else:
+            layout.label(text="Boundary vertices are never removed", icon="LOCKED")
 
         row = layout.row(align=True)
         row.prop(

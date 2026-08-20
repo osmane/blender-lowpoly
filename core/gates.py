@@ -109,6 +109,69 @@ def minimum_triangle_angle_from_rows(
     return minimum
 
 
+def point_segment_distance_from_rows(
+    rows: Sequence[tuple[float, float, float]],
+    point_id: int,
+    start_id: int,
+    end_id: int,
+) -> float:
+    """Distance from a vertex to the chord its two boundary neighbours span."""
+
+    px, py, pz = rows[point_id]
+    ax, ay, az = rows[start_id]
+    bx, by, bz = rows[end_id]
+    ux, uy, uz = bx - ax, by - ay, bz - az
+    length_squared = ux * ux + uy * uy + uz * uz
+    if length_squared <= 1e-28:
+        dx, dy, dz = px - ax, py - ay, pz - az
+        return math.sqrt(dx * dx + dy * dy + dz * dz)
+    t = ((px - ax) * ux + (py - ay) * uy + (pz - az) * uz) / length_squared
+    if t < 0.0:
+        t = 0.0
+    elif t > 1.0:
+        t = 1.0
+    dx = px - (ax + t * ux)
+    dy = py - (ay + t * uy)
+    dz = pz - (az + t * uz)
+    return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+
+def boundary_chord_reason(
+    rows: Sequence[tuple[float, float, float]],
+    plan: VertexRemovalPlan,
+    bbox_diagonal: float,
+    max_boundary_distance_ratio: float,
+) -> tuple[str | None, float]:
+    """Visvalingam-style curve gate for a boundary-vertex removal.
+
+    Returns the rejection reason and the measured distance ratio.  Interior
+    removals carry no chord and are always accepted here.
+    """
+
+    if plan.boundary_chord is None:
+        return None, 0.0
+    diagonal = float(bbox_diagonal)
+    limit = float(max_boundary_distance_ratio)
+    if not np.isfinite(diagonal) or diagonal <= 0.0:
+        raise ValueError("bbox_diagonal must be finite and positive")
+    if not np.isfinite(limit) or not 0.0 <= limit <= 1.0:
+        raise ValueError("max_boundary_distance_ratio must satisfy 0 <= value <= 1")
+    cycle = plan.boundary_cycle
+    distance = point_segment_distance_from_rows(
+        rows,
+        int(plan.vertex_id),
+        int(cycle[0]),
+        int(cycle[-1]),
+    )
+    ratio = distance / diagonal
+    reason = (
+        "boundary_chord_distance"
+        if ratio > limit + float(np.finfo(np.float64).eps * 8.0)
+        else None
+    )
+    return reason, ratio
+
+
 def triangle_quality_reason(
     verts: np.ndarray,
     tris: np.ndarray,

@@ -44,7 +44,7 @@ class SimplifyOptions:
     # bit-identical.
     open_mesh_enabled: bool = False
     open_goal: OpenGoal = "TARGET_RATIO"
-    max_open_local_displacement_ratio: float = 0.001
+    max_open_local_displacement_ratio: float = 0.005
     max_open_total_volume_ratio: float = 0.005
     boundary_mode: BoundaryMode = "PRESERVE"
     max_boundary_distance_ratio: float = 0.005
@@ -136,6 +136,7 @@ class SimplifyReport:
     boundary_mode: BoundaryMode = "PRESERVE"
     max_open_local_displacement_ratio: float = 0.0
     max_open_total_volume_ratio: float = 0.0
+    max_boundary_distance_ratio: float = 0.0
     boundary_vertex_count: int = 0
     boundary_locked_count: int = 0
     boundary_removed_count: int = 0
@@ -166,6 +167,7 @@ class SimplifyReport:
             boundary_mode=options.boundary_mode,
             max_open_local_displacement_ratio=options.max_open_local_displacement_ratio,
             max_open_total_volume_ratio=options.max_open_total_volume_ratio,
+            max_boundary_distance_ratio=options.max_boundary_distance_ratio,
         )
 
     def reject(self, reason: str) -> None:

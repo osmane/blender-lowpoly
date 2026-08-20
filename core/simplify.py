@@ -10,6 +10,7 @@ import numpy as np
 
 from core.contracts import SimplifyOptions, SimplifyReport
 from core.gates import (
+    boundary_chord_reason,
     collapse_normal_flip_reason,
     collapse_triangle_quality_reason,
     evaluate_collapse_surface,
@@ -888,8 +889,7 @@ def simplify(
     open_mode = bool(getattr(volume_state, "is_open_mesh", False))
     if open_mode != bool(options.open_mesh_enabled):
         raise ValueError("open_mesh_enabled must match the supplied volume state")
-    if open_mode and options.boundary_mode != "PRESERVE":
-        raise ValueError("boundary_simplify_unsupported")
+    boundary_removal = open_mode and options.boundary_mode == "SIMPLIFY"
     goal = options.open_goal if open_mode else options.optimization_mode
     target_goal = goal == "TARGET_RATIO"
     total_budget_limit = (
@@ -920,16 +920,17 @@ def simplify(
         else np.zeros(len(topo.verts), dtype=bool)
     )
     if open_mode:
-        # PRESERVE: the boundary is frozen by locking it, which keeps every dV
-        # anchored to an unchanged one-ring and keeps the pass-end full-mesh
-        # reconciliation of section 4.4 valid.
         report.boundary_vertex_count = int(boundary_mask.sum())
-        report.boundary_locked_count = report.boundary_vertex_count
-        locked_array = (
-            boundary_mask.copy()
-            if locked_array is None
-            else (locked_array | boundary_mask)
-        )
+        if not boundary_removal:
+            # PRESERVE: freezing the boundary keeps every dV anchored to an
+            # unchanged one-ring, which is what keeps the pass-end full-mesh
+            # reconciliation of section 4.4 valid.
+            report.boundary_locked_count = report.boundary_vertex_count
+            locked_array = (
+                boundary_mask.copy()
+                if locked_array is None
+                else (locked_array | boundary_mask)
+            )
     initial_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
     if not np.isclose(
         initial_full_volume,
@@ -988,6 +989,7 @@ def simplify(
             max_valence=options.max_cavity_valence,
             max_triangulations=options.max_triangulation_attempts,
             diagnostics=diagnostics,
+            allow_boundary_removal=boundary_removal,
         )
         last_reason: str | None = None
         # The old patch is attempt-invariant, so its area is computed once.
@@ -1002,6 +1004,16 @@ def simplify(
             if quality_reason is not None:
                 last_reason = quality_reason
                 continue
+            if boundary_removal:
+                chord_reason, _chord_ratio = boundary_chord_reason(
+                    topo.vert_rows,
+                    raw_plan,
+                    initial_bbox_diagonal,
+                    options.max_boundary_distance_ratio,
+                )
+                if chord_reason is not None:
+                    last_reason = chord_reason
+                    continue
             delta_volume = vertex_removal_volume_delta(
                 topo.verts,
                 raw_plan,
@@ -1181,7 +1193,14 @@ def simplify(
             break
 
         topo.validate_invariants()
-        full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+        # Section 4.4 duality: once the boundary itself moves, the full-mesh
+        # signed volume stops being origin free, so the journal's capped deltas
+        # become the only authority a pass may be reconciled against.
+        full_volume = (
+            checkpoint_volume + journal[-1].cumulative_volume_delta
+            if boundary_removal
+            else volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+        )
         full_error = volume_state.full_volume_error(full_volume)
         if volume_state.full_volume_within_limit(full_volume, total_budget_limit):
             volume_state.resync(full_volume)
@@ -1259,9 +1278,10 @@ def simplify(
 
         try:
             topo.validate_invariants()
-            replay_full_volume = volume_state.full_mesh_volume(
-                topo.verts,
-                topo.compact_tris(),
+            replay_full_volume = (
+                checkpoint_volume + replayed[-1].cumulative_volume_delta
+                if boundary_removal
+                else volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
             )
         except (AssertionError, ValueError):
             restore_checkpoint(checkpoint, checkpoint_volume)
@@ -1291,7 +1311,11 @@ def simplify(
         stop_reason = "pass_safety_limit"
 
     topo.validate_invariants()
-    final_full_volume = volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+    final_full_volume = (
+        volume_state.current_closed_volume
+        if boundary_removal
+        else volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
+    )
     volume_state.resync(final_full_volume)
     final_error = volume_state.full_volume_error(final_full_volume)
     report.final_full_volume_error = final_error

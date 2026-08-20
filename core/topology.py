@@ -219,6 +219,11 @@ class VertexRemovalPlan:
     sampled_normal_deviation_deg: float = 0.0
     local_displacement_ratio: float = 0.0
     triangulation_key: tuple[tuple[int, int, int], ...] = ()
+    #: Set only for a boundary-vertex removal: the single new boundary edge the
+    #: retriangulation is allowed to create, and the virtual cap triangle that
+    #: makes the old patch share that same closed boundary with the new one.
+    boundary_chord: EdgeKey | None = None
+    cap_triangle: tuple[int, int, int] | None = None
 
     @property
     def signature(self) -> tuple:
@@ -550,6 +555,60 @@ class Topology:
         result = _canonical_cycle(tuple(cycle))
         return result, None
 
+    def ordered_boundary_path(
+        self,
+        vertex_id: int,
+    ) -> tuple[tuple[int, ...] | None, str | None]:
+        """Return p0..pk for a boundary vertex, in incident-face winding order.
+
+        The half-disk star of a boundary vertex fixes ``successor[p_i] = p_(i+1)``
+        exactly as ``ordered_one_ring`` does, but the chain does not close: p0 is
+        the only neighbour that is never a successor and pk the only one that is
+        never a predecessor.  Those two are the boundary neighbours, and the
+        chord ``pk -> p0`` is what replaces the vertex on the boundary loop.
+        """
+
+        vertex_id = int(vertex_id)
+        if not 0 <= vertex_id < len(self.v_alive) or not self.v_alive[vertex_id]:
+            return None, "topology_invalid_vertex"
+        incident_faces = tuple(sorted(self.v_tris.get(vertex_id, ())))
+        if len(incident_faces) < 2:
+            # One face would leave a zero-triangle cavity, which is a deletion
+            # rather than a simplification.
+            return None, "cavity_invalid"
+
+        successor: dict[int, int] = {}
+        predecessor: dict[int, int] = {}
+        for face_index in incident_faces:
+            tri = tuple(map(int, self.tris[face_index]))
+            positions = [index for index, value in enumerate(tri) if value == vertex_id]
+            if len(positions) != 1:
+                return None, "cavity_invalid"
+            position = positions[0]
+            start = tri[(position + 1) % 3]
+            end = tri[(position + 2) % 3]
+            if start == end or start in successor or end in predecessor:
+                return None, "cavity_invalid"
+            successor[start] = end
+            predecessor[end] = start
+
+        neighbors = set(self.v_neighbors.get(vertex_id, ()))
+        if set(successor) | set(predecessor) != neighbors:
+            return None, "cavity_invalid"
+        starts = tuple(sorted(set(successor) - set(predecessor)))
+        ends = tuple(sorted(set(predecessor) - set(successor)))
+        if len(starts) != 1 or len(ends) != 1:
+            return None, "cavity_invalid"
+        path = [starts[0]]
+        while path[-1] in successor:
+            following = successor[path[-1]]
+            if following in path:
+                return None, "cavity_invalid"
+            path.append(following)
+        if path[-1] != ends[0] or len(path) != len(neighbors) or len(path) < 3:
+            return None, "cavity_invalid"
+        return tuple(path), None
+
     def _build_cavity_context(
         self,
         boundary_cycle: tuple[int, ...],
@@ -590,6 +649,7 @@ class Topology:
         boundary_cycle: tuple[int, ...],
         new_tris: np.ndarray | Sequence[tuple[int, int, int]],
         context: _CavityContext | None = None,
+        boundary_chord: EdgeKey | None = None,
     ) -> str | None:
         if isinstance(new_tris, np.ndarray):
             tri_tuples = tuple(tuple(map(int, tri)) for tri in new_tris)
@@ -667,12 +727,19 @@ class Topology:
             if len(directed) == 1:
                 # A cavity ring edge that already had a single face keeps it:
                 # the removal rebuilds the interior of the star and never
-                # touches the boundary.  Any other single-faced outcome would be
-                # a boundary the retriangulation invented, so it stays illegal.
+                # touches the boundary.  A boundary-vertex removal may also
+                # create exactly one brand-new boundary edge, the chord that
+                # replaces the removed vertex on its loop.  Anything else would
+                # be a boundary the retriangulation invented, so it stays
+                # illegal.
                 existing = self.edge_tris.get(edge)
-                if not self.allow_boundary or existing is None or len(existing) != 1:
+                if not self.allow_boundary:
                     return "topology_edge_incidence"
-                continue
+                if existing is not None and len(existing) == 1:
+                    continue
+                if existing is None and edge == boundary_chord:
+                    continue
+                return "topology_edge_incidence"
             if len(directed) != 2 or directed[0] != directed[1][::-1]:
                 return "topology_edge_incidence"
         return None
@@ -684,6 +751,7 @@ class Topology:
         max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
         max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
         diagnostics: VertexRemovalPlanDiagnostics | None = None,
+        allow_boundary_removal: bool = False,
     ) -> Iterator[VertexRemovalPlan]:
         vertex_id = int(vertex_id)
         diagnostics = diagnostics or VertexRemovalPlanDiagnostics()
@@ -691,7 +759,25 @@ class Topology:
         diagnostics.rejection_reason = None
         if max_valence < 3 or max_triangulations < 1:
             raise ValueError("vertex-removal budgets must be positive and max_valence >= 3")
+        boundary_chord: EdgeKey | None = None
+        cap_triangle: tuple[int, int, int] | None = None
         boundary_cycle, reason = self.ordered_one_ring(vertex_id)
+        if boundary_cycle is None and allow_boundary_removal and self.allow_boundary:
+            path, path_reason = self.ordered_boundary_path(vertex_id)
+            if path is not None:
+                chord = (min(path[0], path[-1]), max(path[0], path[-1]))
+                if chord in self.edge_tris:
+                    # Creating an edge that already exists would weld two parts
+                    # of the boundary together instead of shortening one loop.
+                    path, path_reason = None, "topology_edge_incidence"
+                else:
+                    boundary_cycle = path
+                    boundary_chord = chord
+                    # (p0, v, pk) closes the old half disk onto the same cycle
+                    # the new patch spans, which is what makes dV origin free.
+                    cap_triangle = (path[0], vertex_id, path[-1])
+            if path is None:
+                reason = path_reason or reason
         if boundary_cycle is None:
             diagnostics.rejection_reason = reason or "cavity_invalid"
             return
@@ -728,6 +814,7 @@ class Topology:
                 boundary_cycle,
                 triangulation,
                 context,
+                boundary_chord,
             )
             if patch_reason is not None:
                 last_reason = patch_reason
@@ -770,6 +857,8 @@ class Topology:
                 adjacency_changed_vertices=tuple(sorted(adjacency_changed)),
                 candidate_refresh_vertices=tuple(sorted(refresh_vertices)),
                 triangulation_key=tuple(tuple(map(int, tri)) for tri in new_tris),
+                boundary_chord=boundary_chord,
+                cap_triangle=cap_triangle,
             )
         if not yielded:
             diagnostics.rejection_reason = (
@@ -784,6 +873,7 @@ class Topology:
         *,
         max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
         max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
+        allow_boundary_removal: bool = False,
     ) -> tuple[tuple[VertexRemovalPlan, ...], str | None, int]:
         diagnostics = VertexRemovalPlanDiagnostics()
         plans = tuple(
@@ -792,6 +882,7 @@ class Topology:
                 max_valence=max_valence,
                 max_triangulations=max_triangulations,
                 diagnostics=diagnostics,
+                allow_boundary_removal=allow_boundary_removal,
             )
         )
         return plans, diagnostics.rejection_reason, diagnostics.attempts
@@ -803,6 +894,7 @@ class Topology:
         alternative_index: int = 0,
         max_valence: int = DEFAULT_MAX_CAVITY_VALENCE,
         max_triangulations: int = DEFAULT_MAX_TRIANGULATION_ATTEMPTS,
+        allow_boundary_removal: bool = False,
     ) -> tuple[VertexRemovalPlan | None, str | None]:
         diagnostics = VertexRemovalPlanDiagnostics()
         for index, plan in enumerate(
@@ -811,6 +903,7 @@ class Topology:
                 max_valence=max_valence,
                 max_triangulations=max_triangulations,
                 diagnostics=diagnostics,
+                allow_boundary_removal=allow_boundary_removal,
             )
         ):
             if index == alternative_index:
@@ -832,6 +925,8 @@ class Topology:
             plan.removed_faces,
             plan.boundary_cycle,
             plan.new_tris,
+            None,
+            plan.boundary_chord,
         )
         if reason is not None:
             raise ValueError(f"vertex-removal plan failed pre-apply validation: {reason}")

@@ -102,7 +102,7 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             "(patch volume change divided by patch area) as a fraction of the "
             "bounding-box diagonal"
         ),
-        default=0.001,
+        default=0.005,
         min=0.0,
         max=1.0,
         soft_max=0.05,
@@ -127,7 +127,11 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
         description="How boundary vertices are treated",
         items=(
             ("PRESERVE", "Preserve", "Boundary vertices are never removed"),
-            ("SIMPLIFY", "Simplify", "Boundary vertices may be removed (not available yet)"),
+            (
+                "SIMPLIFY",
+                "Simplify",
+                "Boundary vertices may be removed while their loop stays closed",
+            ),
         ),
         default="PRESERVE",
     )
@@ -268,6 +272,10 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         default=0.0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
+    max_boundary_distance_ratio: bpy.props.FloatProperty(
+        default=0.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
     boundary_vertex_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     boundary_locked_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     boundary_removed_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
@@ -326,6 +334,7 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         self.boundary_mode = report.boundary_mode
         self.max_open_local_displacement_ratio = report.max_open_local_displacement_ratio
         self.max_open_total_volume_ratio = report.max_open_total_volume_ratio
+        self.max_boundary_distance_ratio = report.max_boundary_distance_ratio
         self.boundary_vertex_count = report.boundary_vertex_count
         self.boundary_locked_count = report.boundary_locked_count
         self.boundary_removed_count = report.boundary_removed_count

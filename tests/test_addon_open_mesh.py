@@ -90,6 +90,13 @@ def _open_settings(**overrides) -> None:
     settings.preserve_surface_shape = False
     settings.max_surface_distance_ratio = 0.05
     settings.max_normal_deviation_deg = 90.0
+    # Reset every carry-over so each case states exactly what it exercises.
+    settings.boundary_mode = "PRESERVE"
+    settings.max_boundary_distance_ratio = 0.005
+    settings.temp_hole_fill = False
+    settings.max_fill_loop_edges = 64
+    settings.max_local_volume_drift = 0.005
+    settings.max_total_volume_drift = 0.01
     for name, value in overrides.items():
         setattr(settings, name, value)
 
@@ -114,7 +121,7 @@ def main() -> None:
         assert settings.open_mesh_enabled is False
         assert settings.open_goal == "TARGET_RATIO"
         assert settings.boundary_mode == "PRESERVE"
-        assert np.isclose(settings.max_open_local_displacement_ratio, 0.001)
+        assert np.isclose(settings.max_open_local_displacement_ratio, 0.005)
         assert np.isclose(settings.max_open_total_volume_ratio, 0.005)
         assert settings.max_fill_loop_edges == 64
         assert settings.temp_hole_fill is False
@@ -277,6 +284,42 @@ def main() -> None:
             _loop_points(*mesh_arrays(wide.data)),
         )
         passed.append("oversized_fill_loops_fall_back_and_are_counted")
+
+        # v2: SIMPLIFY lets the boundary loop shorten while staying a loop.
+        curve_verts, curve_tris = open_cylinder(12, 5)
+        curved = _object("open_boundary_simplify", curve_verts, curve_tris)
+        _activate(curved)
+        _open_settings(
+            target_ratio=0.45,
+            boundary_mode="SIMPLIFY",
+            max_boundary_distance_ratio=0.05,
+            max_open_local_displacement_ratio=0.02,
+            max_open_total_volume_ratio=0.2,
+            max_surface_distance_ratio=0.05,
+            max_normal_deviation_deg=60.0,
+        )
+        assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
+        curve_report = bpy.context.scene.volulithe_report
+        assert curve_report.boundary_mode == "SIMPLIFY"
+        assert curve_report.boundary_locked_count == 0
+        assert curve_report.boundary_removed_count > 0
+        curve_result = mesh_arrays(curved.data)
+        result_loops = boundary_loops(curve_result[1])
+        assert len(result_loops) == 2
+        assert all(len(loop) < 12 for loop in result_loops)
+        # No boundary point was invented: every surviving one is an original.
+        original_points = {
+            tuple(np.round(curve_verts[vertex], 5))
+            for loop in boundary_loops(curve_tris)
+            for vertex in loop
+        }
+        result_points = {
+            tuple(np.round(curve_result[0][vertex], 5))
+            for loop in result_loops
+            for vertex in loop
+        }
+        assert result_points <= original_points
+        passed.append("boundary_simplify_shortens_loops_through_the_operator")
 
         # R1 through the add-on: the closed path is untouched while the toggle
         # is off, whatever the open properties are set to.

@@ -65,6 +65,24 @@ def _point_loops(verts, tris) -> list[tuple[tuple[float, float, float], ...]]:
     return loops
 
 
+def _closed_polyline_distance(point: np.ndarray, loop: np.ndarray) -> float:
+    """Distance from ``point`` to the closed polyline through ``loop``."""
+
+    following = np.roll(loop, -1, axis=0)
+    segment = following - loop
+    lengths = np.einsum("ij,ij->i", segment, segment)
+    offsets = point[None, :] - loop
+    with np.errstate(divide="ignore", invalid="ignore"):
+        parameters = np.where(
+            lengths > 0.0,
+            np.einsum("ij,ij->i", offsets, segment) / np.where(lengths > 0.0, lengths, 1.0),
+            0.0,
+        )
+    parameters = np.clip(parameters, 0.0, 1.0)
+    closest = loop + parameters[:, None] * segment
+    return float(np.linalg.norm(closest - point[None, :], axis=1).min())
+
+
 def _open_options(**overrides) -> SimplifyOptions:
     values = dict(
         open_mesh_enabled=True,
@@ -164,11 +182,6 @@ def main() -> None:
         raise AssertionError("a closed state with the open contract must be refused")
     except ValueError as exc:
         assert "open_mesh_enabled must match" in str(exc), exc
-    try:
-        _run_open(flag_verts, flag_tris, _open_options(boundary_mode="SIMPLIFY"))
-        raise AssertionError("boundary SIMPLIFY is a v2 feature")
-    except ValueError as exc:
-        assert str(exc) == "boundary_simplify_unsupported", exc
     cases.append("open_contract_selection_is_explicit_and_checked")
 
     # T2: the flag simplifies inside its interior and never touches its boundary.
@@ -295,6 +308,169 @@ def main() -> None:
         (flag_verts, np.asarray(flag_tris, dtype=np.int32))
     )
     cases.append("open_local_gate_reports_its_own_rejection_reason")
+
+    # --- v2: boundary simplification -------------------------------------
+    simplify_options = _open_options(
+        target_ratio=0.45,
+        boundary_mode="SIMPLIFY",
+        max_boundary_distance_ratio=0.02,
+    )
+    simplify_mesh, simplify_report, simplify_state = _run_open(
+        flag_verts,
+        flag_tris,
+        simplify_options,
+    )
+    simplify_verts, simplify_tris = simplify_mesh
+    assert topology_preflight(simplify_tris, allow_boundary=True) is None
+    assert simplify_report.boundary_mode == "SIMPLIFY"
+    assert simplify_report.boundary_locked_count == 0
+    assert simplify_report.boundary_vertex_count > 0
+    assert simplify_report.boundary_removed_count > 0
+    assert simplify_report.final_triangles < len(flag_tris)
+    # The loop shortens but stays a single closed loop made only of original
+    # boundary points: the chord replaces a vertex, it never invents one.
+    original_loops = boundary_loops(flag_tris)
+    result_loops = boundary_loops(simplify_tris)
+    assert len(result_loops) == len(original_loops) == 1
+    assert len(result_loops[0]) < len(original_loops[0])
+    assert len(result_loops[0]) == len(original_loops[0]) - simplify_report.boundary_removed_count
+    original_boundary_points = {
+        tuple(np.round(flag_verts[vertex], 12)) for vertex in original_loops[0]
+    }
+    result_boundary_points = {
+        tuple(np.round(simplify_verts[vertex], 12)) for vertex in result_loops[0]
+    }
+    assert result_boundary_points <= original_boundary_points
+    repeat_mesh, repeat_report, _state = _run_open(
+        flag_verts,
+        flag_tris,
+        simplify_options,
+    )
+    assert _fingerprint(simplify_mesh) == _fingerprint(repeat_mesh)
+    assert repeat_report.boundary_removed_count == simplify_report.boundary_removed_count
+    cases.append("boundary_simplify_shortens_the_loop_without_inventing_points")
+
+    # The chord gate measures deviation rather than counting vertices: a zero
+    # budget still allows a boundary vertex that lies exactly on its own chord,
+    # and blocks every one that does not.  The flag has two straight edges and
+    # two sine-curved ones, so both halves of that statement are exercised.
+    strict_chord_mesh, strict_chord_report, _state = _run_open(
+        flag_verts,
+        flag_tris,
+        _open_options(
+            target_ratio=0.45,
+            boundary_mode="SIMPLIFY",
+            max_boundary_distance_ratio=0.0,
+        ),
+    )
+    assert "boundary_chord_distance" in strict_chord_report.rejected_by_reason
+    strict_loop_points = strict_chord_mesh[0][
+        list(boundary_loops(strict_chord_mesh[1])[0])
+    ]
+    flag_diagonal = bbox_diagonal(flag_verts)
+    for vertex in original_loops[0]:
+        assert _closed_polyline_distance(flag_verts[vertex], strict_loop_points) <= (
+            1e-12 * flag_diagonal
+        ), vertex
+    cases.append("zero_chord_budget_only_drops_vertices_that_lie_on_their_chord")
+
+    # Nothing on a circular boundary is collinear, so there the same budget
+    # freezes the loop outright.
+    circle_mesh, circle_report, _state = _run_open(
+        cylinder_verts,
+        cylinder_tris,
+        _open_options(
+            target_ratio=0.45,
+            boundary_mode="SIMPLIFY",
+            max_boundary_distance_ratio=0.0,
+        ),
+    )
+    assert circle_report.boundary_removed_count == 0
+    assert "boundary_chord_distance" in circle_report.rejected_by_reason
+    assert _point_loops(*circle_mesh) == _point_loops(cylinder_verts, cylinder_tris)
+    cases.append("zero_chord_budget_freezes_a_curved_boundary_outright")
+
+    # T5: the pass-end authority differs between the two boundary modes.
+    class CountingOpenState(OpenVolumeState):
+        full_mesh_volume_calls: int = 0
+
+        def full_mesh_volume(self, verts, tris):
+            self.full_mesh_volume_calls += 1
+            return super().full_mesh_volume(verts, tris)
+
+    def _counted(boundary_mode: str):
+        base = OpenVolumeState.from_mesh(flag_verts, flag_tris)
+        state = CountingOpenState(
+            initial_area=base.initial_area,
+            diagonal=base.diagonal,
+            denominator=base.denominator,
+            initial_signed_volume=base.initial_signed_volume,
+            accumulated_delta=base.accumulated_delta,
+            volume_epsilon=base.volume_epsilon,
+            area_epsilon=base.area_epsilon,
+            volume_origin=base.volume_origin,
+        )
+        mesh, report = simplify(
+            flag_verts,
+            flag_tris,
+            locked=None,
+            reference=BruteForceReference(flag_verts, flag_tris),
+            volume_state=state,
+            options=_open_options(
+                target_ratio=0.45,
+                boundary_mode=boundary_mode,
+                max_boundary_distance_ratio=0.02,
+            ),
+        )
+        return mesh, report, state
+
+    _preserve_mesh, preserve_report, preserve_state = _counted("PRESERVE")
+    _simplify_mesh, simplify_counted_report, simplify_counted_state = _counted("SIMPLIFY")
+    assert preserve_report.committed_removals > 0
+    assert simplify_counted_report.committed_removals > 0
+    # PRESERVE reconciles every accepted pass and the final mesh against a fresh
+    # full-mesh measurement; SIMPLIFY may only use it once, to validate the
+    # input, because the boundary moves afterwards.
+    assert preserve_state.full_mesh_volume_calls > 1, preserve_state.full_mesh_volume_calls
+    assert simplify_counted_state.full_mesh_volume_calls == 1, (
+        simplify_counted_state.full_mesh_volume_calls
+    )
+    # And the journal is a faithful authority: the accumulated delta still
+    # matches the capped deltas the run committed.
+    assert np.isclose(
+        simplify_counted_state.accumulated_delta,
+        simplify_counted_state.current_closed_volume
+        - simplify_counted_state.initial_signed_volume,
+    )
+    assert simplify_counted_report.open_total_displacement_ratio <= (
+        _open_options().max_open_total_volume_ratio + THRESHOLD_TOLERANCE
+    )
+    cases.append("pass_end_authority_is_the_journal_once_the_boundary_moves")
+
+    # An uncapped cylinder loses boundary vertices from both loops, and both
+    # loops survive as loops.
+    cylinder_simplified, cylinder_simplify_report, _state = _run_open(
+        cylinder_verts,
+        cylinder_tris,
+        _open_options(
+            target_ratio=0.45,
+            boundary_mode="SIMPLIFY",
+            max_boundary_distance_ratio=0.05,
+            max_open_local_displacement_ratio=0.02,
+            max_open_total_volume_ratio=0.2,
+            max_surface_distance_ratio=0.05,
+            max_normal_deviation_deg=60.0,
+        ),
+    )
+    assert topology_preflight(cylinder_simplified[1], allow_boundary=True) is None
+    cylinder_result_loops = boundary_loops(cylinder_simplified[1])
+    assert len(cylinder_result_loops) == 2
+    assert [len(loop) for loop in cylinder_result_loops] == [6, 6]
+    assert cylinder_simplify_report.boundary_removed_count == 12
+    # The chord gate is what stops the hexagon from collapsing further: the
+    # sagitta grows as the ring loses vertices.
+    assert "boundary_chord_distance" in cylinder_simplify_report.rejected_by_reason
+    cases.append("boundary_simplify_keeps_every_loop_a_loop")
 
     print(json.dumps({"status": "passed", "tests": len(cases), "cases": cases}, indent=2))
 
