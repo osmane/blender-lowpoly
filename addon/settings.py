@@ -73,6 +73,94 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
         max=180.0,
     )
 
+    # --- Open Mesh (Phase 4) ------------------------------------------------
+    open_mesh_enabled: bpy.props.BoolProperty(
+        name="Open Mesh Mode",
+        description=(
+            "Simplify meshes that have boundary edges using the local "
+            "displacement criterion instead of the closed volume budget"
+        ),
+        default=False,
+    )
+    open_goal: bpy.props.EnumProperty(
+        name="Open Mesh Goal",
+        description="Choose a triangle target or run until the displacement budget stops",
+        items=(
+            ("TARGET_RATIO", "Triangle Target", "Stop at the requested triangle ratio"),
+            (
+                "DISPLACEMENT_LIMIT",
+                "Displacement Limit",
+                "Run removal passes until progress or the displacement budget stops them",
+            ),
+        ),
+        default="TARGET_RATIO",
+    )
+    max_open_local_displacement_ratio: bpy.props.FloatProperty(
+        name="Max Local Displacement",
+        description=(
+            "Maximum mean displacement height of one vertex removal "
+            "(patch volume change divided by patch area) as a fraction of the "
+            "bounding-box diagonal"
+        ),
+        default=0.001,
+        min=0.0,
+        max=1.0,
+        soft_max=0.05,
+        precision=5,
+        subtype="FACTOR",
+    )
+    max_open_total_volume_ratio: bpy.props.FloatProperty(
+        name="Max Total Displacement",
+        description=(
+            "Maximum accumulated signed volume change divided by "
+            "(initial surface area x bounding-box diagonal)"
+        ),
+        default=0.005,
+        min=0.0,
+        max=1.0,
+        soft_max=0.1,
+        precision=5,
+        subtype="FACTOR",
+    )
+    boundary_mode: bpy.props.EnumProperty(
+        name="Boundary",
+        description="How boundary vertices are treated",
+        items=(
+            ("PRESERVE", "Preserve", "Boundary vertices are never removed"),
+            ("SIMPLIFY", "Simplify", "Boundary vertices may be removed (not available yet)"),
+        ),
+        default="PRESERVE",
+    )
+    max_boundary_distance_ratio: bpy.props.FloatProperty(
+        name="Max Boundary Distance",
+        description=(
+            "Maximum distance from a removed boundary vertex to the chord of "
+            "its neighbours, as a fraction of the bounding-box diagonal"
+        ),
+        default=0.005,
+        min=0.0,
+        max=1.0,
+        soft_max=0.05,
+        precision=5,
+        subtype="FACTOR",
+    )
+    temp_hole_fill: bpy.props.BoolProperty(
+        name="Temporary Hole Fill",
+        description=(
+            "Cap small boundary loops with virtual geometry, run the closed "
+            "pipeline, then strip the caps again"
+        ),
+        default=False,
+    )
+    max_fill_loop_edges: bpy.props.IntProperty(
+        name="Max Fill Loop Edges",
+        description="Boundary loops longer than this are left open",
+        default=64,
+        min=3,
+        max=1024,
+    )
+    show_open_advanced: bpy.props.BoolProperty(name="Advanced", default=False)
+
     def to_options(self) -> SimplifyOptions:
         return SimplifyOptions(
             optimization_mode=str(self.optimization_mode),
@@ -82,6 +170,16 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             max_total_volume_drift=round(float(self.max_total_volume_drift), 6),
             max_surface_distance_ratio=round(float(self.max_surface_distance_ratio), 6),
             max_normal_deviation_deg=round(float(self.max_normal_deviation_deg), 6),
+            open_mesh_enabled=bool(self.open_mesh_enabled),
+            open_goal=str(self.open_goal),
+            max_open_local_displacement_ratio=round(
+                float(self.max_open_local_displacement_ratio), 6
+            ),
+            max_open_total_volume_ratio=round(float(self.max_open_total_volume_ratio), 6),
+            boundary_mode=str(self.boundary_mode),
+            max_boundary_distance_ratio=round(float(self.max_boundary_distance_ratio), 6),
+            temp_hole_fill=bool(self.temp_hole_fill),
+            max_fill_loop_edges=int(self.max_fill_loop_edges),
         )
 
 
@@ -159,6 +257,31 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         options={"HIDDEN", "SKIP_SAVE"},
     )
     stop_reason: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+    open_mesh_enabled: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
+    open_goal: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+    boundary_mode: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+    max_open_local_displacement_ratio: bpy.props.FloatProperty(
+        default=0.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
+    max_open_total_volume_ratio: bpy.props.FloatProperty(
+        default=0.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
+    boundary_vertex_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    boundary_locked_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    boundary_removed_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    filled_loop_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    skipped_loop_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    virtual_triangle_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    open_total_displacement_ratio: bpy.props.FloatProperty(
+        default=0.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
+    open_max_local_displacement_ratio: bpy.props.FloatProperty(
+        default=0.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
     rejected_by_reason_json: bpy.props.StringProperty(default="{}", options={"HIDDEN", "SKIP_SAVE"})
     warnings_json: bpy.props.StringProperty(default="[]", options={"HIDDEN", "SKIP_SAVE"})
 
@@ -198,6 +321,19 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         self.final_volume_drift = report.final_volume_drift
         self.final_retained_volume_ratio = report.final_retained_volume_ratio
         self.stop_reason = report.stop_reason
+        self.open_mesh_enabled = report.open_mesh_enabled
+        self.open_goal = report.open_goal
+        self.boundary_mode = report.boundary_mode
+        self.max_open_local_displacement_ratio = report.max_open_local_displacement_ratio
+        self.max_open_total_volume_ratio = report.max_open_total_volume_ratio
+        self.boundary_vertex_count = report.boundary_vertex_count
+        self.boundary_locked_count = report.boundary_locked_count
+        self.boundary_removed_count = report.boundary_removed_count
+        self.filled_loop_count = report.filled_loop_count
+        self.skipped_loop_count = report.skipped_loop_count
+        self.virtual_triangle_count = report.virtual_triangle_count
+        self.open_total_displacement_ratio = report.open_total_displacement_ratio
+        self.open_max_local_displacement_ratio = report.open_max_local_displacement_ratio
         self.rejected_by_reason_json = json.dumps(report.rejected_by_reason, sort_keys=True)
         self.warnings_json = json.dumps(report.warnings)
         self.has_report = True

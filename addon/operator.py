@@ -7,11 +7,12 @@ from dataclasses import asdict
 import bpy
 
 from addon.bvh_ref import BlenderBVHReference
-from addon.preflight import preflight
+from addon.preflight import open_mesh_advisory, preflight
 from addon.transaction import run_transaction
 from core.contracts import OperationCancelled
+from core.mesh_validation import boundary_vertex_mask
 from core.simplify import simplify
-from core.volume import VolumeState
+from core.volume import OpenVolumeState, VolumeState
 
 
 LOG_PREFIX = "VOLULITHE"
@@ -43,7 +44,8 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
             return {"CANCELLED"}
 
         obj = context.active_object
-        issue = preflight(context, obj)
+        open_mesh = bool(options.open_mesh_enabled)
+        issue = preflight(context, obj, open_mesh=open_mesh)
         if issue is not None:
             _log(
                 "preflight_rejected",
@@ -58,20 +60,35 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
         report_box = {}
 
         def compute(verts, tris):
+            goal = options.open_goal if open_mesh else options.optimization_mode
             surface_shape_enabled = (
-                options.optimization_mode == "TARGET_RATIO"
-                or options.preserve_surface_shape
+                goal == "TARGET_RATIO" or options.preserve_surface_shape
             )
             reference = (
                 BlenderBVHReference.from_mesh(verts, tris)
                 if surface_shape_enabled
                 else None
             )
-            volume_state = VolumeState.from_mesh(verts, tris)
+            if open_mesh:
+                volume_state = OpenVolumeState.from_mesh(verts, tris)
+                advisory = open_mesh_advisory(verts, tris)
+                if advisory is not None:
+                    report_box["advisory"] = advisory
+                # simplify locks the boundary itself under PRESERVE; passing the
+                # mask keeps the operator's input explicit and lets a future
+                # caller union it with its own locked set.
+                locked = (
+                    boundary_vertex_mask(tris, len(verts))
+                    if options.boundary_mode == "PRESERVE"
+                    else None
+                )
+            else:
+                volume_state = VolumeState.from_mesh(verts, tris)
+                locked = None
             result, report = simplify(
                 verts,
                 tris,
-                locked=None,
+                locked=locked,
                 reference=reference,
                 volume_state=volume_state,
                 options=options,
@@ -103,7 +120,17 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
             report=asdict(report),
             shared_data_split=commit.shared_data_split,
         )
-        if report.stop_reason == "total_volume_limit_reached":
+        advisory = report_box.get("advisory")
+        if advisory is not None:
+            self.report({"INFO"}, advisory)
+        if report.stop_reason == "displacement_budget_exhausted":
+            self.report(
+                {"INFO"},
+                f"Displacement budget stopped at "
+                f"{report.open_total_displacement_ratio:.4%} "
+                f"({report.final_triangles} triangles).",
+            )
+        elif report.stop_reason == "total_volume_limit_reached":
             self.report(
                 {"INFO"},
                 f"Total volume drift stopped at {report.final_volume_drift:.1%} "

@@ -4,8 +4,8 @@ import numpy as np
 
 from addon.bridge import mesh_arrays
 from core.contracts import PreflightIssue
-from core.mesh_validation import topology_preflight
-from core.volume import VolumeState
+from core.mesh_validation import boundary_loops, topology_preflight
+from core.volume import OpenVolumeState, VolumeState
 
 
 MESSAGES = {
@@ -14,7 +14,26 @@ MESSAGES = {
     "scale_not_applied": ("Object scale must be (1, 1, 1).", "Apply Scale."),
     "modifiers_unsupported": ("Modifier stack must be empty.", "Apply or remove modifiers."),
     "mesh_not_triangulated": ("All faces must be triangles.", "Triangulate the mesh."),
-    "open_mesh_unsupported": ("Open meshes are unsupported in this version.", "Close holes before optimization."),
+    "open_mesh_unsupported": (
+        "This mesh has boundary edges.",
+        "Enable the Open Mesh panel, or close the holes first.",
+    ),
+    "boundary_non_manifold": (
+        "A boundary vertex touches more than two boundary edges.",
+        "Repair the pinched boundary.",
+    ),
+    "sheet_like_input": (
+        "Temporary hole filling needs an input that encloses a volume once capped.",
+        "Turn off Temporary Hole Fill and use the local displacement criterion.",
+    ),
+    "fill_loop_too_large": (
+        "A boundary loop is longer than the temporary fill limit.",
+        "Raise Max Fill Loop Edges or turn off Temporary Hole Fill.",
+    ),
+    "initial_area_too_small": (
+        "Mesh surface area is too small for the displacement budget.",
+        "Use a mesh with a numerically meaningful surface area.",
+    ),
     "non_manifold_edge": ("Non-manifold edges are unsupported.", "Repair manifold topology."),
     "non_manifold_vertex": ("Non-manifold vertex fans are unsupported.", "Repair manifold topology."),
     "inconsistent_winding": ("Face winding is inconsistent.", "Recalculate face orientation."),
@@ -35,7 +54,18 @@ def _issue(code: str) -> PreflightIssue:
     return PreflightIssue(code, message, action)
 
 
-def preflight(context, obj=None) -> PreflightIssue | None:
+def open_mesh_advisory(verts, tris) -> str | None:
+    """Non-blocking note shown when the open contract runs on an odd input."""
+
+    if not len(boundary_loops(tris)):
+        return (
+            "This mesh is already closed; the main VoluLithe panel is the "
+            "usual choice. The local displacement criterion still applies."
+        )
+    return None
+
+
+def preflight(context, obj=None, open_mesh: bool = False) -> PreflightIssue | None:
     if context.mode != "OBJECT":
         return _issue("object_mode_required")
     obj = obj or context.active_object
@@ -68,13 +98,16 @@ def preflight(context, obj=None) -> PreflightIssue | None:
     if custom_attributes:
         return _issue("custom_attributes_unsupported")
     verts, tris = mesh_arrays(mesh)
-    topology_code = topology_preflight(tris)
+    topology_code = topology_preflight(tris, allow_boundary=open_mesh)
     if topology_code is not None:
         return _issue(topology_code)
     try:
-        VolumeState.from_mesh(verts, tris)
+        if open_mesh:
+            OpenVolumeState.from_mesh(verts, tris)
+        else:
+            VolumeState.from_mesh(verts, tris)
     except ValueError as exc:
-        if str(exc) == "initial_volume_too_small":
-            return _issue("initial_volume_too_small")
+        if str(exc) in ("initial_volume_too_small", "initial_area_too_small"):
+            return _issue(str(exc))
         raise
     return None
