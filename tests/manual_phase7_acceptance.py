@@ -146,12 +146,22 @@ def _invoke_undo() -> None:
 
 
 def _capture(window, region, path: Path, *, scroll_down: int = 0) -> None:
-    x = region.x + region.width // 2
-    y = region.y + region.height // 2
-    for _ in range(30):
-        window.event_simulate(type="WHEELUPMOUSE", value="PRESS", x=x, y=y)
-    for _ in range(scroll_down):
-        window.event_simulate(type="WHEELDOWNMOUSE", value="PRESS", x=x, y=y)
+    area = next(
+        area
+        for area in window.screen.areas
+        if any(candidate.as_pointer() == region.as_pointer() for candidate in area.regions)
+    )
+    override = {
+        "window": window,
+        "screen": window.screen,
+        "area": area,
+        "region": region,
+    }
+    with bpy.context.temp_override(**override):
+        for _ in range(30):
+            bpy.ops.view2d.scroll_up(deltay=40)
+        for _ in range(scroll_down):
+            bpy.ops.view2d.scroll_down(deltay=40)
     bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=5)
     path.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.screen.screenshot(filepath=str(path), check_existing=False)
