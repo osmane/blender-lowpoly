@@ -1,10 +1,15 @@
 # Phase 9 — Gerçek Mesh Yüksek-Poligon Ölçekleme Handoff'u
 
-**Hazırlanma tarihi:** 2026-08-22  
-**Durum:** Uygulamaya hazır bağlayıcı sözleşme; benchmark henüz başlatılmadı  
-**Çalışma dalı:** `phase8-open-halfedge-collapse`  
-**Bağlayıcı taban:** `be8811a` (`docs: close Phase 8 acceptance`)  
-**Mevcut ürün sürümü:** VoluLithe `0.6.0`  
+**Hazırlanma tarihi:** 2026-08-22
+
+**Durum:** Uygulamaya hazır bağlayıcı sözleşme; benchmark henüz başlatılmadı
+
+**Çalışma dalı:** `phase8-open-halfedge-collapse`
+
+**Bağlayıcı taban:** `be8811a` (`docs: close Phase 8 acceptance`)
+
+**Mevcut ürün sürümü:** VoluLithe `0.6.0`
+
 **Belge kapsamı:** Dokümantasyon ve sonraki faz planı; bu hazırlık adımında motor
 veya add-on kodu değişmez
 
@@ -722,7 +727,7 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 
 | Dilim | Durum | Commit | En büyük LOD | Sonuç | Not |
 |---|---|---|---:|---|---|
-| Sözleşme | Hazır | Belge commit'i bekleniyor | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
+| Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
 | 0 — Preflight | Bekliyor | — | 10K altı suite | — | Phase 8 kapıları uygulama başlangıcında yeniden koşulacak |
 | 1 — Asset/LOD | Bekliyor | — | 50K dosya preflight | — | Provenance açık Closed + Open aile zorunlu |
 | 2 — Runner | Bekliyor | — | küçük fixture | — | timeout/RSS/Open/artefact testleri |
