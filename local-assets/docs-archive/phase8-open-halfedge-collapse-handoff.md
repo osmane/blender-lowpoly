@@ -2,7 +2,7 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 3 Open `SIMPLIFY + FUSE` `efbca6c` ile geçti; Dilim 4 başlamadı
+**Durum:** Dilim 4 Open `BOTH` / Automatic `0f03461` ile geçti; Dilim 5 başlamadı
 
 **Taban branch:** `phase7-ui-hierarchy`
 
@@ -598,7 +598,7 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 | 1 — Topology | Geçti | `343ea5a` | Phase 8 Topology 7/7; Open Topology 11/11; Core Fuse 12/12; max 319 T | Gerekmez | 104 boundary yönünde row/full parity ve bağımsız apply invariant'ı; 4 bridge + yönlü `boundary_target` reddi donduruldu |
 | 2 — PRESERVE Fuse | Geçti | `eb2ae88` | Phase 8 Open Fuse 4/4; Core Fuse 12/12; Open Simplify 14/14; Phase 6 performance 10/10 ve baseline hash eşit; max 5.120 T | Gerekmez | Flag ve cylinder 96→66 T, 15'er fuse; boundary döngüleri bit-exact, deterministic mesh/report; local/total bütçe kapıları geçti |
 | 3 — SIMPLIFY Fuse | Geçti | `efbca6c` | Phase 8 Boundary Fuse 5/5; Phase 8 Preserve Fuse 4/4; Open Simplify 14/14; Core Fuse 12/12; max 319 T | Gerekmez | Relaxed: flag 96→48 T / 18 boundary fuse, cylinder 96→47 T / 17; tight curved cylinder 0 boundary fuse; 3-edge hole 0; Removal baseline byte-identical |
-| 4 — Automatic | Bekliyor | — | — | — | — |
+| 4 — Automatic | Geçti | `0f03461` | Phase 8 Open BOTH 6/6; Boundary Fuse 5/5; Core Fuse 12/12; Phase 6 performance 10/10 ve Closed baseline byte-identical; max 5.120 T | Gerekmez | Flag: 2 removal + 31 fuse / 8 tie; cylinder: 33 fuse / 4 tie; raw `|dV|` ters fixture'ında normalize oran kazandı; kalıcı journal sayaçları eşit |
 | 5 — Temporary Fill | Bekliyor | — | — | — | — |
 | 6 — Add-on/UI | Bekliyor | — | — | — | — |
 | 7 — Final kabul | Bekliyor | — | — | Zorunlu | Foreground bitmeden tamamlanamaz |
