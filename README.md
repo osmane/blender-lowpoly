@@ -8,7 +8,7 @@ offers two local operations -- vertex removal with one-ring cavity
 retriangulation, and fusing a vertex onto a neighbour -- and the Blender
 integration applies the result to the active object as a single operation.
 
-![VoluLithe preview](assets/readme/volulithe-preview.jpg)
+![VoluLithe Phase 7 interface](assets/readme/volulithe-ui-phase7.png)
 
 ## Features
 
@@ -24,8 +24,9 @@ integration applies the result to the active object as a single operation.
   4x4-subdivided cube it stops at 68 triangles where Automatic reaches the
   theoretical minimum of 12 with all eight corners intact, while on a sphere
   the two finish within a few percent of each other.
-- **Open Mesh:** A separate panel for meshes that have boundary edges. Instead
-  of a percentage of the enclosed volume -- which is zero for a sheet -- each
+- **Closed Mesh / Open Mesh:** Two equal, top-level mesh modes share one
+  **Optimize with VoluLithe** action and one separate **Last Result** panel.
+  For meshes with boundary edges, each
   removal is bounded by its mean displacement height, the patch volume change
   divided by the patch area, as a fraction of the bounding-box diagonal.
   Boundary loops are preserved by default and can optionally be simplified
@@ -37,8 +38,9 @@ integration applies the result to the active object as a single operation.
   Triangle Target mode and can be enabled in Volume Limit mode.
 - Deterministic traversal prevents newly created patches from being processed
   again during the same pass.
-- Fusing is only available for closed meshes; Open Mesh mode falls back to
-  vertex removal and says so in the report.
+- *Fuse to Neighbour* and *Automatic* are available only in Closed Mesh mode.
+  Open Mesh is explicitly removal-only; it neither exposes nor silently falls
+  back from those methods.
 - The result panel reports triangle counts, the achieved ratio, volume drift,
   the stop reason, and rejected candidate counts.
 - Failed preflight checks or computation errors leave the source mesh unchanged.
@@ -50,9 +52,8 @@ integration applies the result to the active object as a single operation.
 - One active mesh object in Object Mode.
 - Applied object scale `(1, 1, 1)` and an empty modifier stack.
 - Fully triangulated, oriented 2-manifold geometry with consistent winding.
-  Closed/watertight for the main panel; boundary edges are accepted by the
-  Open Mesh panel, where every boundary vertex must touch exactly two boundary
-  edges.
+  Closed/watertight in Closed Mesh mode; boundary edges are accepted in Open
+  Mesh mode, where every boundary vertex must touch exactly two boundary edges.
 - At most one material, with no UV layers, shape keys, vertex groups, or custom
   mesh attributes.
 
@@ -78,17 +79,18 @@ Then, in Blender:
 
 ## Usage
 
-1. Triangulate the mesh, close any holes, correct face orientation, and apply
-   the object scale.
+1. Triangulate the mesh, correct face orientation, and apply the object scale.
 2. Make the mesh the active object in Object Mode.
-3. Select **Triangle Target** or **Volume Limit**.
-4. Set the target ratio or volume limits. If needed, configure surface-distance
+3. Choose **Closed Mesh** or **Open Mesh** at the top of the panel.
+4. Select a goal and set its target or limits. If needed, configure surface-distance
    and normal-deviation protection in the advanced section.
-5. Pick a **Method**. Selecting anything other than *Remove Vertex* switches
+5. In Closed Mesh mode, pick a **Method**. Selecting anything other than
+   *Remove Vertex* switches
    **Preserve Surface Shape** on, because the volume budget alone does not
    protect sharp corners: a merge can shave a cube corner without spending a
    measurable amount of it.
-6. Click **Optimize with VoluLithe** and review the **Last Result** report. In
+6. Click the single **Optimize with VoluLithe** button and review the separate,
+   shared **Last Result** panel. In
    *Fuse* or *Automatic* mode it also reports how many vertices were removed
    and how many were fused.
 
@@ -99,9 +101,10 @@ budget prevents additional progress.
 
 ### Open Mesh
 
-Open the **Open Mesh** panel and enable **Open Mesh Mode** for meshes that have
-boundary edges. The main panel greys out while it is on: one operator runs one
-mode.
+Choose **Open Mesh** in the top-level **Mesh Type** selector for meshes that
+have boundary edges. It is a first-class mode beside Closed Mesh and uses the
+same Optimize button and Last Result panel. Its method is fixed to
+**Remove Vertex**; Fuse and Automatic are not enabled in this phase.
 
 1. Choose **Triangle Target** or **Displacement Limit**.
 2. `Max Local Displacement` bounds a single removal; `Max Total Displacement`
@@ -119,8 +122,8 @@ Mode A also applies to closed meshes; the add-on says so and does not block it.
 
 ## Known limitations
 
-- Non-manifold or non-triangulated meshes are not supported. Open meshes need
-  the Open Mesh panel; a boundary vertex touching more than two boundary edges
+- Non-manifold or non-triangulated meshes are not supported. In Open Mesh mode,
+  a boundary vertex touching more than two boundary edges
   is rejected.
 - Temporary Hole Fill uses a centroid fan and does not test it for
   self-intersection; the report shows how many loops were filled or skipped.
@@ -165,4 +168,11 @@ Run the Open Mesh add-on suite with:
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python .\tests\test_addon_open_mesh.py
+```
+
+Run the Phase 7 UI contract suite with:
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python .\tests\test_addon_ui_hierarchy.py
 ```

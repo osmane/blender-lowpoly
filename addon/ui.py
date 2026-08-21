@@ -176,8 +176,8 @@ def _draw_method(layout, settings, *, open_mode: bool) -> None:
     layout.label(text="Method")
     if open_mode:
         layout.label(text="Remove Vertex", icon="CHECKMARK")
-        layout.label(text="Fuse and Automatic require Open Mesh")
-        layout.label(text="halfedge-collapse support.", icon="INFO")
+        layout.label(text="Fuse and Automatic are not available")
+        layout.label(text="for Open Mesh in this phase.", icon="INFO")
         return
     layout.prop(settings, "simplify_primitive", text="")
     if settings.simplify_primitive == "REMOVAL":

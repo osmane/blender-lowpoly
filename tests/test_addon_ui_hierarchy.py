@@ -138,6 +138,8 @@ def main() -> None:
         } <= set(opened.properties)
         assert not {"optimization_mode", "simplify_primitive"} & set(opened.properties)
         assert "Remove Vertex" in opened.labels
+        assert "Fuse and Automatic are not available" in opened.labels
+        assert "for Open Mesh in this phase." in opened.labels
         passed.append("open_mode_draws_open_constraints_and_a_fixed_remove_method")
 
         assert closed.operators == ["object.volulithe_optimize"]
