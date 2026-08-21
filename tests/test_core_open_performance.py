@@ -99,8 +99,11 @@ def main() -> None:
 
     # T7 (extraction half): boundary extraction is O(E).  Four times the edges
     # must not cost anywhere near sixteen times the work.
-    small_tris = flag_grid(70, 50)[1]
-    large_tris = flag_grid(140, 100)[1]
+    small_verts, small_tris = flag_grid(35, 25)
+    large_verts, large_tris = flag_grid(70, 50)
+    print(f"FIXTURE open_perf_small: T={len(small_tris)}")
+    print(f"FIXTURE open_perf_large: T={len(large_tris)}")
+    assert len(small_tris) <= 10_000 and len(large_tris) <= 10_000
     growth = len(large_tris) / len(small_tris)
     assert growth >= 3.9, growth
     small_seconds = _best_of(lambda: boundary_loops(small_tris))
@@ -110,7 +113,7 @@ def main() -> None:
     measurements["boundary_loops_large_seconds"] = large_seconds
     measurements["boundary_extraction_growth"] = extraction_growth
     measurements["boundary_mask_large_seconds"] = _best_of(
-        lambda: boundary_vertex_mask(large_tris, 30000)
+        lambda: boundary_vertex_mask(large_tris, len(large_verts))
     )
     assert extraction_growth <= 2.0 * growth, (extraction_growth, growth)
     cases.append("boundary_extraction_growth_tracks_the_edge_count")

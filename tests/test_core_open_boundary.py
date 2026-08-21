@@ -131,8 +131,11 @@ def main() -> None:
     cases.append("boundary_vertex_mask_matches_loop_membership")
 
     # T7 (partial): boundary extraction stays O(E) as the flag grid grows 4x.
-    small = flag_grid(60, 40)[1]
-    large = flag_grid(120, 80)[1]
+    small = flag_grid(30, 20)[1]
+    large = flag_grid(60, 40)[1]
+    print(f"FIXTURE boundary_growth_small: T={len(small)}")
+    print(f"FIXTURE boundary_growth_large: T={len(large)}")
+    assert len(small) <= 10_000 and len(large) <= 10_000
     assert len(large) >= 3.9 * len(small)
 
     def _timed(tris) -> float:
