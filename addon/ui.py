@@ -15,6 +15,148 @@ def _draw_rejections(box, report) -> None:
         column.label(text=f"{reason}: {count}")
 
 
+def _draw_result(layout, report) -> None:
+    if not report.has_report:
+        layout.label(text="No optimization has been run yet", icon="INFO")
+        return
+
+    layout.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
+    if report.simplify_primitive != "REMOVAL":
+        layout.label(
+            text=(
+                "Removed / fused vertices: "
+                f"{report.accepted_removals} / {report.accepted_fuses}"
+            )
+        )
+    if report.open_mesh_enabled:
+        if report.filled_loop_count:
+            # Mode B ran the closed pipeline on a capped mesh, so the closed
+            # volume budget is the number that actually constrained it.
+            layout.label(
+                text=(
+                    "Temporary hole fill: "
+                    f"{report.filled_loop_count} loops, "
+                    f"{report.virtual_triangle_count} virtual triangles"
+                ),
+                icon="MESH_CIRCLE",
+            )
+            layout.label(
+                text=(
+                    "Volume drift: "
+                    f"{report.final_volume_drift:.4%} "
+                    f"(limit {report.max_total_volume_drift:.4%})"
+                )
+            )
+        else:
+            # An open mesh has no meaningful volume percentage; the
+            # displacement budget and boundary counters take its place.
+            layout.label(
+                text=(
+                    "Total displacement: "
+                    f"{report.open_total_displacement_ratio:.4%} "
+                    f"(limit {report.max_open_total_volume_ratio:.4%})"
+                )
+            )
+            layout.label(
+                text=(
+                    "Max local displacement: "
+                    f"{report.open_max_local_displacement_ratio:.4%} of BBox "
+                    f"(limit {report.max_open_local_displacement_ratio:.4%})"
+                )
+            )
+            if report.skipped_loop_count:
+                layout.label(
+                    text=f"Skipped fill loops: {report.skipped_loop_count}",
+                    icon="INFO",
+                )
+        layout.label(
+            text=(
+                "Boundary vertices locked / removed: "
+                f"{report.boundary_locked_count} / {report.boundary_removed_count}"
+            )
+        )
+        if report.boundary_mode == "SIMPLIFY":
+            layout.label(
+                text=(
+                    "Boundary chord limit: "
+                    f"{report.max_boundary_distance_ratio:.4%} of BBox"
+                )
+            )
+        if report.max_sampled_surface_distance_ratio >= 0.0:
+            layout.label(
+                text=(
+                    "Accepted max sampled distance: "
+                    f"{report.max_sampled_surface_distance_ratio:.4%} of BBox"
+                )
+            )
+        layout.label(text=f"Achieved: {report.achieved_ratio:.1%}")
+        layout.label(text=f"Committed removals: {report.committed_removals}")
+        layout.label(text=f"Stop: {report.stop_reason}")
+        _draw_rejections(layout, report)
+        return
+
+    if report.optimization_mode == "VOLUME_LIMIT":
+        layout.label(text=f"Retained volume: {report.final_retained_volume_ratio:.4%}")
+        layout.label(text=f"Local-drift limit: {report.max_local_volume_drift:.4%}")
+        layout.label(text=f"Total-drift limit: {report.max_total_volume_drift:.4%}")
+        layout.label(
+            text=(
+                "Completed / accepted passes: "
+                f"{report.completed_passes} / {report.accepted_passes}"
+            )
+        )
+        layout.label(
+            text=(
+                "Attempted / committed removals: "
+                f"{report.attempted_removals} / {report.committed_removals}"
+            )
+        )
+        if report.recovery_status == "salvaged":
+            layout.label(
+                text=f"Recovered prefix: {report.salvaged_prefix_length}",
+                icon="RECOVER_LAST",
+            )
+        elif report.recovery_status not in ("", "not_needed"):
+            layout.label(text=f"Recovery: {report.recovery_status}", icon="INFO")
+        if not report.preserve_surface_shape:
+            layout.label(text="Surface shape gates: Off")
+        else:
+            layout.label(
+                text=(
+                    "Surface distance / BBox: "
+                    f"{report.max_surface_distance_ratio:.4%}"
+                )
+            )
+            layout.label(
+                text=(
+                    "Normal / min angle: "
+                    f"{report.max_normal_deviation_deg:.1f} / "
+                    f"{report.min_triangle_angle_deg:.1f} degrees"
+                )
+            )
+            if report.max_sampled_surface_distance_ratio >= 0.0:
+                layout.label(
+                    text=(
+                        "Accepted max sampled distance: "
+                        f"{report.max_sampled_surface_distance_ratio:.4%} of BBox"
+                    )
+                )
+            if report.max_sampled_normal_deviation_deg >= 0.0:
+                layout.label(
+                    text=(
+                        "Accepted max sampled normal: "
+                        f"{report.max_sampled_normal_deviation_deg:.2f} degrees"
+                    )
+                )
+    else:
+        layout.label(text=f"Requested: {report.requested_ratio:.1%}")
+    layout.label(text=f"Achieved: {report.achieved_ratio:.1%}")
+    layout.label(text=f"Committed removals: {report.committed_removals}")
+    layout.label(text=f"Volume drift: {report.final_volume_drift:.4%}")
+    layout.label(text=f"Stop: {report.stop_reason}")
+    _draw_rejections(layout, report)
+
+
 class VOLULITHE_PT_main(bpy.types.Panel):
     bl_label = "VoluLithe"
     bl_idname = "VOLULITHE_PT_main"
@@ -26,7 +168,6 @@ class VOLULITHE_PT_main(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         settings = context.scene.volulithe_settings
-        report = context.scene.volulithe_report
 
         if settings.open_mesh_enabled:
             note = layout.box()
@@ -98,146 +239,17 @@ class VOLULITHE_PT_main(bpy.types.Panel):
         layout.separator()
         layout.operator("object.volulithe_optimize", icon="MOD_DECIM")
 
-        if not report.has_report:
-            return
 
-        box = layout.box()
-        box.label(text="Last Result", icon="CHECKMARK")
-        box.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
-        if report.simplify_primitive != "REMOVAL":
-            box.label(
-                text=(
-                    "Removed / fused vertices: "
-                    f"{report.accepted_removals} / {report.accepted_fuses}"
-                )
-            )
-        if report.open_mesh_enabled:
-            if report.filled_loop_count:
-                # Mode B ran the closed pipeline on a capped mesh, so the closed
-                # volume budget is the number that actually constrained it.
-                box.label(
-                    text=(
-                        "Temporary hole fill: "
-                        f"{report.filled_loop_count} loops, "
-                        f"{report.virtual_triangle_count} virtual triangles"
-                    ),
-                    icon="MESH_CIRCLE",
-                )
-                box.label(
-                    text=(
-                        "Volume drift: "
-                        f"{report.final_volume_drift:.4%} "
-                        f"(limit {report.max_total_volume_drift:.4%})"
-                    )
-                )
-            else:
-                # An open mesh has no meaningful volume percentage; the
-                # displacement budget and boundary counters take its place.
-                box.label(
-                    text=(
-                        "Total displacement: "
-                        f"{report.open_total_displacement_ratio:.4%} "
-                        f"(limit {report.max_open_total_volume_ratio:.4%})"
-                    )
-                )
-                box.label(
-                    text=(
-                        "Max local displacement: "
-                        f"{report.open_max_local_displacement_ratio:.4%} of BBox "
-                        f"(limit {report.max_open_local_displacement_ratio:.4%})"
-                    )
-                )
-                if report.skipped_loop_count:
-                    box.label(
-                        text=f"Skipped fill loops: {report.skipped_loop_count}",
-                        icon="INFO",
-                    )
-            box.label(
-                text=(
-                    "Boundary vertices locked / removed: "
-                    f"{report.boundary_locked_count} / {report.boundary_removed_count}"
-                )
-            )
-            if report.boundary_mode == "SIMPLIFY":
-                box.label(
-                    text=(
-                        "Boundary chord limit: "
-                        f"{report.max_boundary_distance_ratio:.4%} of BBox"
-                    )
-                )
-            if report.max_sampled_surface_distance_ratio >= 0.0:
-                box.label(
-                    text=(
-                        "Accepted max sampled distance: "
-                        f"{report.max_sampled_surface_distance_ratio:.4%} of BBox"
-                    )
-                )
-            box.label(text=f"Achieved: {report.achieved_ratio:.1%}")
-            box.label(text=f"Committed removals: {report.committed_removals}")
-            box.label(text=f"Stop: {report.stop_reason}")
-            _draw_rejections(box, report)
-            return
+class VOLULITHE_PT_result(bpy.types.Panel):
+    bl_label = "Last Result"
+    bl_idname = "VOLULITHE_PT_result"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "VoluLithe"
+    bl_order = 2
 
-        if report.optimization_mode == "VOLUME_LIMIT":
-            box.label(text=f"Retained volume: {report.final_retained_volume_ratio:.4%}")
-            box.label(text=f"Local-drift limit: {report.max_local_volume_drift:.4%}")
-            box.label(text=f"Total-drift limit: {report.max_total_volume_drift:.4%}")
-            box.label(
-                text=(
-                    "Completed / accepted passes: "
-                    f"{report.completed_passes} / {report.accepted_passes}"
-                )
-            )
-            box.label(
-                text=(
-                    "Attempted / committed removals: "
-                    f"{report.attempted_removals} / {report.committed_removals}"
-                )
-            )
-            if report.recovery_status == "salvaged":
-                box.label(
-                    text=f"Recovered prefix: {report.salvaged_prefix_length}",
-                    icon="RECOVER_LAST",
-                )
-            elif report.recovery_status not in ("", "not_needed"):
-                box.label(text=f"Recovery: {report.recovery_status}", icon="INFO")
-            if not report.preserve_surface_shape:
-                box.label(text="Surface shape gates: Off")
-            else:
-                box.label(
-                    text=(
-                        "Surface distance / BBox: "
-                        f"{report.max_surface_distance_ratio:.4%}"
-                    )
-                )
-                box.label(
-                    text=(
-                        "Normal / min angle: "
-                        f"{report.max_normal_deviation_deg:.1f} / "
-                        f"{report.min_triangle_angle_deg:.1f} degrees"
-                    )
-                )
-                if report.max_sampled_surface_distance_ratio >= 0.0:
-                    box.label(
-                        text=(
-                            "Accepted max sampled distance: "
-                            f"{report.max_sampled_surface_distance_ratio:.4%} of BBox"
-                        )
-                    )
-                if report.max_sampled_normal_deviation_deg >= 0.0:
-                    box.label(
-                        text=(
-                            "Accepted max sampled normal: "
-                            f"{report.max_sampled_normal_deviation_deg:.2f} degrees"
-                        )
-                    )
-        else:
-            box.label(text=f"Requested: {report.requested_ratio:.1%}")
-        box.label(text=f"Achieved: {report.achieved_ratio:.1%}")
-        box.label(text=f"Committed removals: {report.committed_removals}")
-        box.label(text=f"Volume drift: {report.final_volume_drift:.4%}")
-        box.label(text=f"Stop: {report.stop_reason}")
-        _draw_rejections(box, report)
+    def draw(self, context):
+        _draw_result(self.layout, context.scene.volulithe_report)
 
 
 class VOLULITHE_PT_open_mesh(bpy.types.Panel):
@@ -308,6 +320,3 @@ class VOLULITHE_PT_open_mesh(bpy.types.Panel):
                 box.prop(settings, "max_total_volume_drift")
                 box.label(text="Capped meshes use the closed volume budget", icon="INFO")
                 box.label(text="Sheet-like inputs fall back to the local criterion", icon="INFO")
-
-        layout.separator()
-        layout.operator("object.volulithe_optimize", icon="MOD_DECIM")
