@@ -29,10 +29,10 @@ from addon.ui import VOLULITHE_PT_main, VOLULITHE_PT_open_mesh
 bl_info = {
     "name": "VoluLithe",
     "author": "Osman",
-    "version": (0, 4, 0),
+    "version": (0, 5, 0),
     "blender": (5, 0, 0),
     "location": "View3D > Sidebar > VoluLithe",
-    "description": "Volume-aware vertex-removal simplification for triangular meshes, closed or open",
+    "description": "Volume-aware simplification for triangular meshes, closed or open, by vertex removal or fusing",
     "category": "Object",
 }
 

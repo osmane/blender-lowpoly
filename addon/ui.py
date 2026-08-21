@@ -49,6 +49,26 @@ class VOLULITHE_PT_main(bpy.types.Panel):
             body.prop(settings, "target_ratio")
             body.prop(settings, "max_total_volume_drift")
 
+        body.separator()
+        body.prop(settings, "simplify_primitive")
+        if settings.simplify_primitive == "REMOVAL":
+            body.label(text="Sharp edges resist vertex removal", icon="INFO")
+        else:
+            body.label(
+                text="Merged vertices stay on the original surface",
+                icon="INFO",
+            )
+            if (
+                settings.optimization_mode == "VOLUME_LIMIT"
+                and not settings.preserve_surface_shape
+            ):
+                # Section 6.2: the volume budget alone does not protect corners,
+                # and Volume Limit is the only mode where the gate can be off.
+                body.label(
+                    text="Enable Preserve Surface Shape to protect sharp corners",
+                    icon="ERROR",
+                )
+
         row = body.row(align=True)
         row.prop(
             settings,
@@ -84,6 +104,13 @@ class VOLULITHE_PT_main(bpy.types.Panel):
         box = layout.box()
         box.label(text="Last Result", icon="CHECKMARK")
         box.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
+        if report.simplify_primitive != "REMOVAL":
+            box.label(
+                text=(
+                    "Removed / fused vertices: "
+                    f"{report.accepted_removals} / {report.accepted_fuses}"
+                )
+            )
         if report.open_mesh_enabled:
             if report.filled_loop_count:
                 # Mode B ran the closed pipeline on a capped mesh, so the closed
@@ -232,6 +259,14 @@ class VOLULITHE_PT_open_mesh(bpy.types.Panel):
         if not settings.open_mesh_enabled:
             layout.label(text="Simplifies meshes that have boundary edges", icon="INFO")
             return
+
+        if settings.simplify_primitive != "REMOVAL":
+            # A boundary edge carries one face, so a merge across it cannot even
+            # be simulated yet; the operator falls back and says so.
+            layout.label(
+                text="Open Mesh currently supports vertex removal only",
+                icon="INFO",
+            )
 
         layout.prop(settings, "open_goal", expand=True)
         if settings.open_goal == "TARGET_RATIO":

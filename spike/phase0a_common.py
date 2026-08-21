@@ -325,6 +325,52 @@ def subdivided_icosphere(level: int) -> tuple[ArrayF, ArrayI]:
     return np.asarray(vertices, dtype=np.float64), _triangles_array(faces)
 
 
+def subdivided_cube(divisions: int = 4) -> tuple[ArrayF, ArrayI]:
+    """A cube whose faces are split into ``divisions`` x ``divisions`` quads.
+
+    The canonical hard-surface fixture: every vertex is either a corner, a
+    crease vertex sitting on a 90-degree edge, or a flat face vertex.  Corner
+    and crease vertices are exactly the ones one-ring retriangulation cannot
+    remove, because their ring folds onto itself in any planar projection.
+    """
+
+    divisions = int(divisions)
+    if divisions < 1:
+        raise ValueError("subdivided_cube needs at least one division per axis")
+
+    steps = np.linspace(-1.0, 1.0, divisions + 1)
+    points: list[tuple[float, float, float]] = []
+    index_of: dict[tuple[float, float, float], int] = {}
+
+    def vertex(point) -> int:
+        key = tuple(round(float(value), 12) + 0.0 for value in point)
+        if key not in index_of:
+            index_of[key] = len(points)
+            points.append(key)
+        return index_of[key]
+
+    # (fixed axis, fixed value, first spanned axis, second spanned axis).
+    faces = []
+    for axis in range(3):
+        first, second = (axis + 1) % 3, (axis + 2) % 3
+        for value in (-1.0, 1.0):
+            for i in range(divisions):
+                for j in range(divisions):
+                    corners = []
+                    for u, v in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                        point = [0.0, 0.0, 0.0]
+                        point[axis] = value
+                        point[first] = float(steps[u])
+                        point[second] = float(steps[v])
+                        corners.append(vertex(point))
+                    a, b, c, d = corners
+                    faces.append((a, b, c))
+                    faces.append((a, c, d))
+
+    verts = np.asarray(points, dtype=np.float64)
+    return verts, orient_outward(verts, _triangles_array(faces))
+
+
 def flag_grid(columns: int = 8, rows: int = 6, amplitude: float = 0.25) -> tuple[ArrayF, ArrayI]:
     """A sine-displaced open sheet: the canonical 'no meaningful volume' input."""
 

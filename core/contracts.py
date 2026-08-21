@@ -5,6 +5,11 @@ from typing import Literal
 
 
 OptimizationMode = Literal["TARGET_RATIO", "VOLUME_LIMIT"]
+#: Which local operator the pass loop may apply.  ``REMOVAL`` is the Phase 3/4
+#: vertex removal with one-ring cavity retriangulation, ``FUSE`` the Phase 5
+#: half-edge merge, and ``BOTH`` lets the two compete per vertex on local
+#: volume change (Phase 5 handoff section 4.3).
+SimplifyPrimitive = Literal["REMOVAL", "FUSE", "BOTH"]
 OpenGoal = Literal["TARGET_RATIO", "DISPLACEMENT_LIMIT"]
 BoundaryMode = Literal["PRESERVE", "SIMPLIFY"]
 StopReason = Literal[
@@ -38,6 +43,9 @@ class SimplifyOptions:
     min_triangle_angle_deg: float = 5.0
     max_cavity_valence: int = 24
     max_triangulation_attempts: int = 32
+    # Phase 5.  REMOVAL is binding as the default: it is what keeps the
+    # existing fixture matrix byte-identical (handoff section 9, R1).
+    simplify_primitive: SimplifyPrimitive = "REMOVAL"
 
     # Open Mesh (Phase 4).  Every field below is inert while
     # ``open_mesh_enabled`` is False, which is what keeps the closed contract
@@ -71,6 +79,8 @@ class SimplifyOptions:
             raise ValueError("max_cavity_valence must be an integer >= 3")
         if not isinstance(self.max_triangulation_attempts, int) or self.max_triangulation_attempts < 1:
             raise ValueError("max_triangulation_attempts must be a positive integer")
+        if self.simplify_primitive not in ("REMOVAL", "FUSE", "BOTH"):
+            raise ValueError("simplify_primitive must be REMOVAL, FUSE or BOTH")
         if self.open_goal not in ("TARGET_RATIO", "DISPLACEMENT_LIMIT"):
             raise ValueError("open_goal must be TARGET_RATIO or DISPLACEMENT_LIMIT")
         if self.boundary_mode not in ("PRESERVE", "SIMPLIFY"):
@@ -145,6 +155,16 @@ class SimplifyReport:
     virtual_triangle_count: int = 0
     open_total_displacement_ratio: float = 0.0
     open_max_local_displacement_ratio: float = 0.0
+    # Phase 5.  ``simplify_primitive`` is the *effective* primitive, which is
+    # not always the requested one: Open Mesh forces REMOVAL (handoff section
+    # 9, R2).  The two accepted counters partition ``committed_removals``.
+    simplify_primitive: SimplifyPrimitive = "REMOVAL"
+    accepted_removals: int = 0
+    accepted_fuses: int = 0
+    fuse_tie_wins: int = 0
+    #: Highest vertex valence seen in an accepted patch, the section 2.4 sliver
+    #: watch: fuse trades one valence step for better-shaped triangles.
+    max_accepted_valence: int = 0
 
     @classmethod
     def initial(cls, initial_triangles: int, options: SimplifyOptions) -> SimplifyReport:
@@ -168,6 +188,7 @@ class SimplifyReport:
             max_open_local_displacement_ratio=options.max_open_local_displacement_ratio,
             max_open_total_volume_ratio=options.max_open_total_volume_ratio,
             max_boundary_distance_ratio=options.max_boundary_distance_ratio,
+            simplify_primitive=options.simplify_primitive,
         )
 
     def reject(self, reason: str) -> None:

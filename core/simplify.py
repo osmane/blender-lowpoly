@@ -24,7 +24,12 @@ from core.quadric import (
     merge_vertex_quadrics,
 )
 from core.reference import ReferenceSurface
-from core.topology import Topology, VertexRemovalPlan, VertexRemovalPlanDiagnostics
+from core.topology import (
+    CollapseDelta,
+    Topology,
+    VertexRemovalPlan,
+    VertexRemovalPlanDiagnostics,
+)
 from core.volume import (
     OpenVolumeState,
     VolumeState,
@@ -449,6 +454,90 @@ def collapse_refresh_vertices(plan) -> set[int]:
     return set(plan.adjacency_changed_vertices) | set(plan.quadric_changed_vertices)
 
 
+def fuse_refresh_vertices(topo: Topology, delta: CollapseDelta) -> tuple[int, ...]:
+    """The two-ring frontier a merge invalidates.
+
+    ``iter_vertex_removal_plans`` closes its own frontier over the neighbours of
+    every adjacency-changed vertex, and Phase 5 needs the same reach for the
+    opposite reason: a *fuse* candidate reads the two-ring, because the link
+    condition compares the shared neighbours of the source and each target.  A
+    merge changes adjacency for the source, the target and the source's ring, so
+    closing over their neighbours covers every candidate whose plan can differ.
+    """
+
+    changed = {int(vertex) for vertex in delta.adjacency_changed_vertices}
+    changed.add(int(delta.source))
+    changed.add(int(delta.target))
+    refresh = set(changed)
+    for vertex in changed:
+        refresh.update(map(int, topo.v_neighbors.get(vertex, ())))
+    return tuple(sorted(refresh))
+
+
+@dataclass(frozen=True)
+class FusePlan:
+    """One evaluated half-edge merge, wearing the vertex-removal plan's surface.
+
+    The pass loop, the journal and the recovery replay only ever read fields the
+    two primitives share, so exposing ``signature`` / ``boundary_cycle`` /
+    ``triangulation_key`` here is what lets handoff section 7's "journal, prefix
+    recovery and the current-pass lock do not change" stay literally true.
+    """
+
+    delta: CollapseDelta
+    candidate_refresh_vertices: tuple[int, ...]
+    local_volume_delta: float = 0.0
+    geometric_error: float = 0.0
+    sampled_surface_distance_ratio: float = 0.0
+    sampled_normal_deviation_deg: float = 0.0
+    local_displacement_ratio: float = 0.0
+
+    @property
+    def vertex_id(self) -> int:
+        return int(self.delta.source)
+
+    @property
+    def target(self) -> int:
+        return int(self.delta.target)
+
+    @property
+    def removed_faces(self) -> tuple[int, ...]:
+        return self.delta.removed_faces
+
+    @property
+    def adjacency_changed_vertices(self) -> tuple[int, ...]:
+        return self.delta.adjacency_changed_vertices
+
+    @property
+    def boundary_cycle(self) -> tuple[int, ...]:
+        # A merge has no cavity to bound, so the journal's cycle slot carries
+        # the directed edge; replay compares it with the same equality test.
+        return (int(self.delta.source), int(self.delta.target))
+
+    @property
+    def triangulation_key(self) -> tuple[tuple[int, int, int], ...]:
+        return tuple(tuple(map(int, tri)) for tri in self.delta.rewired_tris)
+
+    @property
+    def signature(self) -> tuple:
+        return (
+            int(self.delta.source),
+            int(self.delta.target),
+            self.delta.removed_faces,
+            self.delta.rewired_faces,
+            self.triangulation_key,
+        )
+
+
+@dataclass(frozen=True)
+class SelectedOperation:
+    """The primitive a vertex actually contributes this pass."""
+
+    plan: VertexRemovalPlan | FusePlan
+    primitive: str
+    tie_win: bool = False
+
+
 def _triangle_edges(tri: np.ndarray) -> tuple[tuple[int, int], ...]:
     a, b, c = map(int, tri)
     return tuple(tuple(sorted(edge)) for edge in ((a, b), (b, c), (c, a)))
@@ -512,6 +601,13 @@ class RecoveryJournalEntry:
     sampled_surface_distance_ratio: float
     sampled_normal_deviation_deg: float
     local_displacement_ratio: float = 0.0
+    # Phase 5.  Which primitive produced the entry, whether the section 4.3 tie
+    # rule decided it, and the highest valence its patch left behind.  Counting
+    # these at commit time -- not at decision time -- is what keeps them exact
+    # across a rollback and its replay.
+    primitive: str = "removal"
+    tie_win: bool = False
+    max_patch_valence: int = 0
 
 
 class _CompensatedAccumulator:
@@ -904,6 +1000,22 @@ def simplify(
     topo = Topology(verts, tris, allow_boundary=open_mode)
     topo.validate_invariants()
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
+    # Section 9, R2: a merge needs two faces on its edge, and a boundary edge
+    # has one, so an open mesh cannot run fuse at all yet.  Falling back here
+    # rather than in the operator keeps the core safe for every caller.
+    effective_primitive = options.simplify_primitive
+    if open_mode and effective_primitive != "REMOVAL":
+        effective_primitive = "REMOVAL"
+        report.warnings.append(
+            "Open Mesh mode supports vertex removal only; "
+            "the fuse primitive was disabled."
+        )
+    report.simplify_primitive = effective_primitive
+    fuse_enabled = effective_primitive in ("FUSE", "BOTH")
+    removal_enabled = effective_primitive in ("REMOVAL", "BOTH")
+    # Section 5: the rejection dictionary splits by primitive as soon as more
+    # than one can run.  REMOVAL keeps bare keys, which is half of R1.
+    prefixed_reasons = effective_primitive != "REMOVAL"
     initial_triangle_count = topo.alive_triangle_count
     initial_live_vertex_count = int(topo.v_alive.sum())
     target_triangles = int(initial_triangle_count * options.target_ratio)
@@ -911,6 +1023,14 @@ def simplify(
     surface_shape_enabled = target_goal or options.preserve_surface_shape
     if surface_shape_enabled and reference is None:
         raise ValueError("surface-shape evaluation requires an original reference surface")
+    if fuse_enabled and not surface_shape_enabled:
+        # Section 2.5, measured: with the gate off a cube loses 3 of its 8
+        # corners without ever touching the volume budget, because cutting a
+        # corner is cheap in volume and expensive in shape.
+        report.warnings.append(
+            "fuse_without_surface_gate: the surface gate is off, so a merge can "
+            "cut sharp corners while staying inside the volume budget."
+        )
     locked_array = None if locked is None else np.asarray(locked, dtype=bool).copy()
     if locked_array is not None and locked_array.shape != (len(topo.verts),):
         raise ValueError("locked must have shape (N,)")
@@ -947,40 +1067,58 @@ def simplify(
     # on its local one-ring and immutable references, so results stay valid until
     # a committed removal touches the candidate's exact refresh frontier.
     plan_cache: dict[int, tuple[VertexRemovalPlan | None, str | None]] = {}
+    fuse_cache: dict[int, tuple[FusePlan | None, str | None]] = {}
+    # Only the fuse tie-break reads quadrics, so REMOVAL never pays for them.
+    # They are snapshotted with the topology: a replay that re-derived its
+    # selection from a drifted quadric would report plan_mismatch instead.
+    quadrics = (
+        compute_initial_quadrics(topo.verts, topo.tris, topo.t_alive)
+        if fuse_enabled
+        else None
+    )
+    volume_epsilon = float(volume_state.volume_epsilon)
+    if fuse_enabled and not volume_epsilon > 0.0:
+        raise ValueError("the fuse primitive requires a positive volume epsilon")
 
-    def invalidate_candidates(plan: VertexRemovalPlan) -> None:
+    def invalidate_candidates(plan: VertexRemovalPlan | FusePlan) -> None:
         for vertex in plan.candidate_refresh_vertices:
             plan_cache.pop(vertex, None)
+            fuse_cache.pop(vertex, None)
 
-    def record_rejection(reason: str | None) -> None:
+    def record_rejection(reason: str | None, primitive: str | None = None) -> None:
         if reason is None:
             return
-        report.reject(reason)
+        report.reject(
+            f"{primitive}:{reason}"
+            if primitive is not None and prefixed_reasons
+            else reason
+        )
         if reason == "local_volume_drift":
             report.local_volume_rejections += 1
         elif reason == "current_pass_patch":
             report.current_pass_patch_skips += 1
 
-    def build_candidate(
-        vertex_id: int,
-        record_rejections: bool,
-    ) -> tuple[VertexRemovalPlan | None, str | None]:
+    def vertex_precheck(vertex_id: int) -> str | None:
+        """Primitive-independent reasons a vertex cannot be touched right now."""
+
         if not topo.v_alive[vertex_id]:
-            return None, "topology_invalid_vertex"
+            return "topology_invalid_vertex"
         if any(
             topo.creation_pass_id[face_index] == current_pass_id
             for face_index in topo.v_tris.get(vertex_id, ())
         ):
-            reason = "current_pass_patch"
-            if record_rejections:
-                record_rejection(reason)
-            return None, reason
+            return "current_pass_patch"
+        return None
 
+    def build_candidate(
+        vertex_id: int,
+        record_rejections: bool,
+    ) -> tuple[VertexRemovalPlan | None, str | None]:
         cached = plan_cache.get(vertex_id)
         if cached is not None:
             cached_plan, cached_reason = cached
             if cached_plan is None and record_rejections:
-                record_rejection(cached_reason)
+                record_rejection(cached_reason, "removal")
             return cached_plan, cached_reason
 
         diagnostics = VertexRemovalPlanDiagnostics()
@@ -1100,14 +1238,224 @@ def simplify(
             )
         plan_cache[vertex_id] = (None, rejection_reason)
         if record_rejections:
-            record_rejection(rejection_reason)
+            record_rejection(rejection_reason, "removal")
         return None, rejection_reason
+
+    def build_fuse_candidate(
+        vertex_id: int,
+        record_rejections: bool,
+    ) -> tuple[FusePlan | None, str | None]:
+        """Best half-edge merge out of ``vertex_id`` (handoff section 4.2).
+
+        Every one-ring target is simulated and gated; the winner is the smallest
+        ``(bucket(|dV|), QEM directional cost, target)``.  Stopping at the first
+        zero-volume target is forbidden: along a crease several targets are
+        bit-for-bit zero, so that rule would make the result depend on adjacency
+        iteration order rather than on geometry -- and it measured worse besides
+        (sphere: 72.2% of triangles left at 0.00833 deviation, against 67.5% at
+        0.00523).  Bucketing by ``volume_epsilon`` turns those exact ties into
+        one deterministic tie, which the QEM cost then breaks.
+        """
+
+        cached = fuse_cache.get(vertex_id)
+        if cached is not None:
+            cached_plan, cached_reason = cached
+            if cached_plan is None and record_rejections:
+                record_rejection(cached_reason, "fuse")
+            return cached_plan, cached_reason
+
+        assert quadrics is not None
+        best_key: tuple[int, float, int] | None = None
+        best_plan: FusePlan | None = None
+        last_reason: str | None = None
+        for target in sorted(topo.v_neighbors.get(vertex_id, ())):
+            # Gates 1 and 2: link condition, then the simulated patch itself.
+            delta, reason = topo.simulate(vertex_id, target)
+            if delta is None:
+                last_reason = reason
+                continue
+            reason = collapse_normal_flip_reason(topo.verts, topo.tris, delta)
+            if reason is not None:
+                last_reason = reason
+                continue
+            reason = collapse_triangle_quality_reason(
+                topo.verts,
+                delta,
+                options.min_triangle_angle_deg,
+            )
+            if reason is not None:
+                last_reason = reason
+                continue
+            delta_volume = collapse_volume_delta(topo.verts, topo.tris, delta)
+            local_evaluation = volume_state.evaluate_max_local_volume_drift(
+                delta_volume,
+                options.max_local_volume_drift,
+            )
+            if local_evaluation.rejection_reason is not None:
+                last_reason = local_evaluation.rejection_reason
+                continue
+            if surface_shape_enabled:
+                assert reference is not None
+                # Section 5, binding: go through evaluate_collapse_surface, not
+                # straight to reference.nearest().  On a crease the nearest face
+                # is a tie between two planes 90 degrees apart, and only
+                # evaluate_surface_patch knows to resolve that tie toward the
+                # candidate normal when the reference offers the query.
+                surface_evaluation = evaluate_collapse_surface(
+                    topo.verts,
+                    delta,
+                    reference,
+                    initial_bbox_diagonal,
+                    options.max_surface_distance_ratio,
+                    options.max_normal_deviation_deg,
+                )
+                if surface_evaluation.rejection_reason is not None:
+                    last_reason = surface_evaluation.rejection_reason
+                    continue
+                distance_ratio = (
+                    surface_evaluation.max_surface_distance / initial_bbox_diagonal
+                )
+                sampled_normal_deviation = surface_evaluation.max_normal_deviation_deg
+            else:
+                distance_ratio = 0.0
+                sampled_normal_deviation = 0.0
+
+            key = (
+                round(abs(delta_volume) / volume_epsilon),
+                directional_endpoint_cost(topo.verts, quadrics, vertex_id, target),
+                int(target),
+            )
+            if best_key is not None and key >= best_key:
+                continue
+            best_key = key
+            best_plan = FusePlan(
+                delta=delta,
+                candidate_refresh_vertices=fuse_refresh_vertices(topo, delta),
+                local_volume_delta=delta_volume,
+                geometric_error=distance_ratio,
+                sampled_surface_distance_ratio=distance_ratio,
+                sampled_normal_deviation_deg=sampled_normal_deviation,
+            )
+
+        if stats is not None:
+            # A merge runs no cavity enumeration, so it reports zero
+            # triangulation attempts -- but it is not the cheap primitive the
+            # handoff expected: scanning every one-ring target through the
+            # numpy patch helpers measured 7-10x the cost of removal's
+            # row-based first-fit path.  See the implementation record, 12.3.
+            stats.record_candidate_plan(len(topo.v_neighbors.get(vertex_id, ())), 0)
+        if best_plan is None:
+            rejection_reason = last_reason or "fuse_targets_exhausted"
+            fuse_cache[vertex_id] = (None, rejection_reason)
+            if record_rejections:
+                record_rejection(rejection_reason, "fuse")
+            return None, rejection_reason
+        fuse_cache[vertex_id] = (best_plan, None)
+        return best_plan, None
+
+    def within_total_budget(plan: VertexRemovalPlan | FusePlan) -> bool:
+        return (
+            volume_state.evaluate_max_total_volume_drift(
+                plan.local_volume_delta,
+                total_budget_limit,
+            ).rejection_reason
+            is None
+        )
+
+    def build_operation(
+        vertex_id: int,
+        record_rejections: bool,
+    ) -> tuple[SelectedOperation | None, str | None]:
+        """Run handoff section 4.3 per-vertex competition between primitives."""
+
+        reason = vertex_precheck(vertex_id)
+        if reason is not None:
+            if record_rejections:
+                record_rejection(reason)
+            return None, reason
+
+        removal_plan: VertexRemovalPlan | None = None
+        fuse_plan: FusePlan | None = None
+        removal_reason: str | None = None
+        fuse_reason: str | None = None
+        if removal_enabled:
+            removal_plan, removal_reason = build_candidate(vertex_id, record_rejections)
+        if fuse_enabled:
+            fuse_plan, fuse_reason = build_fuse_candidate(vertex_id, record_rejections)
+
+        if removal_plan is None and fuse_plan is None:
+            return None, removal_reason or fuse_reason
+        if fuse_plan is None:
+            return SelectedOperation(removal_plan, "removal"), None
+        if removal_plan is None:
+            return SelectedOperation(fuse_plan, "fuse"), None
+
+        # Section 5 keeps the accumulated budget inside the gate set, so a
+        # candidate that would overrun it must not win the comparison.  When
+        # neither fits, the section 4.3 winner is returned anyway and the pass
+        # loop records the total-drift rejection exactly as it always has.
+        removal_fits = within_total_budget(removal_plan)
+        fuse_fits = within_total_budget(fuse_plan)
+        if removal_fits != fuse_fits:
+            winner = removal_plan if removal_fits else fuse_plan
+            primitive = "removal" if removal_fits else "fuse"
+            return SelectedOperation(winner, primitive), None
+
+        removal_drift = abs(removal_plan.local_volume_delta)
+        fuse_drift = abs(fuse_plan.local_volume_delta)
+        if abs(removal_drift - fuse_drift) <= volume_epsilon:
+            # Section 4.3, fixed rule: a tie goes to fuse, because no
+            # surviving vertex leaves the original surface -- the cube corners
+            # measure 0.00000 deviation.  The handoff's second reason, that
+            # fuse candidates are cheaper, did not survive measurement (12.3),
+            # but the first one carries the rule on its own.
+            return SelectedOperation(fuse_plan, "fuse", True), None
+        if fuse_drift < removal_drift:
+            return SelectedOperation(fuse_plan, "fuse"), None
+        return SelectedOperation(removal_plan, "removal"), None
+
+    def apply_operation(selection: SelectedOperation, pass_id: int) -> int:
+        """Commit one operation and return the highest valence it left behind."""
+
+        plan = selection.plan
+        if selection.primitive == "removal":
+            topo.apply_vertex_removal(plan, pass_id)
+        else:
+            delta = plan.delta
+            topo.apply(delta)
+            # Section 7: a merge takes the same creation stamp as a removal, so
+            # the current-pass patch lock, the journal and the stopping rules
+            # keep working without knowing which primitive ran.
+            for face_index in delta.removed_faces:
+                topo.creation_pass_id[face_index] = -1
+            for face_index in delta.rewired_faces:
+                topo.creation_pass_id[face_index] = int(pass_id)
+            topo.topology_version += 1
+            merge_vertex_quadrics(quadrics, delta.source, delta.target)
+        return max(
+            (
+                len(topo.v_neighbors.get(int(vertex), ()))
+                for vertex in plan.adjacency_changed_vertices
+                if topo.v_alive[int(vertex)]
+            ),
+            default=0,
+        )
 
     def observe_committed(entries: Iterable[RecoveryJournalEntry]) -> None:
         for entry in entries:
             report.observe_surface(
                 entry.sampled_surface_distance_ratio,
                 entry.sampled_normal_deviation_deg,
+            )
+            if entry.primitive == "fuse":
+                report.accepted_fuses += 1
+                if entry.tie_win:
+                    report.fuse_tie_wins += 1
+            else:
+                report.accepted_removals += 1
+            report.max_accepted_valence = max(
+                report.max_accepted_valence,
+                entry.max_patch_valence,
             )
             if not open_mode:
                 continue
@@ -1118,10 +1466,19 @@ def simplify(
             if boundary_mask[entry.stable_vertex_id]:
                 report.boundary_removed_count += 1
 
-    def restore_checkpoint(snapshot, checkpoint_volume: float) -> None:
+    def restore_checkpoint(
+        snapshot,
+        checkpoint_volume: float,
+        checkpoint_quadrics: np.ndarray | None = None,
+    ) -> None:
         topo.restore(snapshot)
         volume_state.resync(checkpoint_volume)
         plan_cache.clear()
+        fuse_cache.clear()
+        if quadrics is not None and checkpoint_quadrics is not None:
+            # Rolling the topology back without the quadrics would let the
+            # replay pick a different fuse target and report plan_mismatch.
+            quadrics[:] = checkpoint_quadrics
 
     while report.completed_passes < initial_live_vertex_count:
         if target_goal and topo.alive_triangle_count <= target_triangles:
@@ -1131,6 +1488,7 @@ def simplify(
         pass_started = time.perf_counter()
         checkpoint = topo.snapshot()
         checkpoint_volume = volume_state.current_closed_volume
+        checkpoint_quadrics = None if quadrics is None else quadrics.copy()
         current_pass_id += 1
         report.current_pass_id = current_pass_id
         journal: list[RecoveryJournalEntry] = []
@@ -1144,21 +1502,22 @@ def simplify(
                 continue
             if locked_array is not None and locked_array[vertex_id]:
                 continue
-            replanned, _candidate_reason = build_candidate(vertex_id, True)
-            if replanned is None:
+            selection, _candidate_reason = build_operation(vertex_id, True)
+            if selection is None:
                 continue
+            replanned = selection.plan
             total_evaluation = volume_state.evaluate_max_total_volume_drift(
                 replanned.local_volume_delta,
                 total_budget_limit,
             )
             if total_evaluation.rejection_reason is not None:
                 total_volume_rejected = True
-                record_rejection(total_evaluation.rejection_reason)
+                record_rejection(total_evaluation.rejection_reason, selection.primitive)
                 continue
 
             report.attempted_removals += 1
             accepted_valence = len(topo.v_neighbors[vertex_id])
-            topo.apply_vertex_removal(replanned, current_pass_id)
+            max_patch_valence = apply_operation(selection, current_pass_id)
             invalidate_candidates(replanned)
             volume_state.accept(replanned.local_volume_delta)
             if stats is not None:
@@ -1174,6 +1533,9 @@ def simplify(
                 sampled_surface_distance_ratio=replanned.sampled_surface_distance_ratio,
                 sampled_normal_deviation_deg=replanned.sampled_normal_deviation_deg,
                 local_displacement_ratio=replanned.local_displacement_ratio,
+                primitive=selection.primitive,
+                tie_win=selection.tie_win,
+                max_patch_valence=max_patch_valence,
             )
             journal.append(entry)
 
@@ -1184,7 +1546,7 @@ def simplify(
             stats.pass_seconds.append(time.perf_counter() - pass_started)
 
         if not journal:
-            restore_checkpoint(checkpoint, checkpoint_volume)
+            restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
             stop_reason = (
                 budget_stop_reason
                 if total_volume_rejected
@@ -1235,7 +1597,7 @@ def simplify(
         report.prefix_volume_guard = guard_ratio
         report.prefix_predicted_global_error = predicted_error
         report.selected_prefix_length = prefix_length
-        restore_checkpoint(checkpoint, checkpoint_volume)
+        restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
 
         if prefix_length == 0:
             report.recovery_status = "no_valid_prefix"
@@ -1246,12 +1608,14 @@ def simplify(
         replayed: list[RecoveryJournalEntry] = []
         replay_failure: str | None = None
         for expected in journal[:prefix_length]:
-            replanned, replay_reason = build_candidate(expected.stable_vertex_id, False)
-            if replanned is None:
+            selection, replay_reason = build_operation(expected.stable_vertex_id, False)
+            if selection is None:
                 replay_failure = "replay_validation_failed"
                 break
+            replanned = selection.plan
             if (
-                replanned.signature != expected.plan_signature
+                selection.primitive != expected.primitive
+                or replanned.signature != expected.plan_signature
                 or replanned.boundary_cycle != expected.boundary_cycle
                 or replanned.triangulation_key != expected.triangulation_key
             ):
@@ -1259,7 +1623,7 @@ def simplify(
                 replay_failure = "plan_mismatch"
                 break
             try:
-                topo.apply_vertex_removal(replanned, current_pass_id)
+                apply_operation(selection, current_pass_id)
                 invalidate_candidates(replanned)
                 volume_state.accept(replanned.local_volume_delta)
             except (AssertionError, ValueError):
@@ -1271,7 +1635,7 @@ def simplify(
             stats.replay_seconds += time.perf_counter() - replay_started
 
         if replay_failure is not None:
-            restore_checkpoint(checkpoint, checkpoint_volume)
+            restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
             report.recovery_status = replay_failure
             stop_reason = budget_stop_reason
             break
@@ -1284,7 +1648,7 @@ def simplify(
                 else volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
             )
         except (AssertionError, ValueError):
-            restore_checkpoint(checkpoint, checkpoint_volume)
+            restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
             report.recovery_status = "replay_validation_failed"
             stop_reason = budget_stop_reason
             break
@@ -1292,7 +1656,7 @@ def simplify(
             replay_full_volume,
             total_budget_limit,
         ):
-            restore_checkpoint(checkpoint, checkpoint_volume)
+            restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
             report.recovery_status = "full_volume_failed"
             stop_reason = budget_stop_reason
             break

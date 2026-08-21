@@ -7,6 +7,19 @@ import bpy
 from core.contracts import SimplifyOptions, SimplifyReport
 
 
+def _primitive_changed(self, context) -> None:
+    """Handoff section 6.2: leaving vertex removal switches shape protection on.
+
+    Measured on the 4x4 cube: with the gate off a merge takes three of the eight
+    corners off without ever reaching the volume budget, because cutting a
+    corner is cheap in volume and expensive in shape.  The user may still turn
+    it back off; the report then carries the fuse_without_surface_gate warning.
+    """
+
+    if self.simplify_primitive != "REMOVAL":
+        self.preserve_surface_shape = True
+
+
 class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
     optimization_mode: bpy.props.EnumProperty(
         name="Optimization Goal",
@@ -37,6 +50,30 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
         min=0.0,
         max=1.0,
         subtype="FACTOR",
+    )
+    simplify_primitive: bpy.props.EnumProperty(
+        name="Method",
+        description="Which local operation is applied to each vertex",
+        items=(
+            (
+                "REMOVAL",
+                "Remove Vertex",
+                "Drop the vertex and retriangulate the hole it leaves",
+            ),
+            (
+                "FUSE",
+                "Fuse to Neighbour",
+                "Weld the vertex onto its best matching neighbour; every "
+                "surviving vertex stays on the original surface",
+            ),
+            (
+                "BOTH",
+                "Automatic (least volume change)",
+                "Per vertex, apply whichever of the two changes the volume least",
+            ),
+        ),
+        default="REMOVAL",
+        update=_primitive_changed,
     )
     show_advanced: bpy.props.BoolProperty(name="Advanced", default=False)
     preserve_surface_shape: bpy.props.BoolProperty(
@@ -174,6 +211,9 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             max_total_volume_drift=round(float(self.max_total_volume_drift), 6),
             max_surface_distance_ratio=round(float(self.max_surface_distance_ratio), 6),
             max_normal_deviation_deg=round(float(self.max_normal_deviation_deg), 6),
+            # Open Mesh cannot run a merge yet; simplify() falls back to REMOVAL
+            # and records it, so the request is passed through unmodified.
+            simplify_primitive=str(self.simplify_primitive),
             open_mesh_enabled=bool(self.open_mesh_enabled),
             open_goal=str(self.open_goal),
             max_open_local_displacement_ratio=round(
@@ -290,6 +330,11 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         default=0.0,
         options={"HIDDEN", "SKIP_SAVE"},
     )
+    simplify_primitive: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+    accepted_removals: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    accepted_fuses: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    fuse_tie_wins: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    max_accepted_valence: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     rejected_by_reason_json: bpy.props.StringProperty(default="{}", options={"HIDDEN", "SKIP_SAVE"})
     warnings_json: bpy.props.StringProperty(default="[]", options={"HIDDEN", "SKIP_SAVE"})
 
@@ -343,6 +388,11 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         self.virtual_triangle_count = report.virtual_triangle_count
         self.open_total_displacement_ratio = report.open_total_displacement_ratio
         self.open_max_local_displacement_ratio = report.open_max_local_displacement_ratio
+        self.simplify_primitive = report.simplify_primitive
+        self.accepted_removals = report.accepted_removals
+        self.accepted_fuses = report.accepted_fuses
+        self.fuse_tie_wins = report.fuse_tie_wins
+        self.max_accepted_valence = report.max_accepted_valence
         self.rejected_by_reason_json = json.dumps(report.rejected_by_reason, sort_keys=True)
         self.warnings_json = json.dumps(report.warnings)
         self.has_report = True

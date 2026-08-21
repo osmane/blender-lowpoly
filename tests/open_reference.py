@@ -77,6 +77,44 @@ class BruteForceReference:
         closest = np.where(((d6 >= 0.0) & (d5 <= d6))[..., None], c, closest)
         return closest
 
+    def nearest_matching_normals(
+        self,
+        points: np.ndarray,
+        candidate_normals: np.ndarray,
+        tie_tolerance: float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Resolve sharp-edge nearest-face ties toward the candidate normal.
+
+        Mirrors :meth:`addon.bvh_ref.BlenderBVHReference.nearest_matching_normals`.
+        Without it every merge along a 90-degree crease samples a point that is
+        equidistant from two planes, draws whichever plane the query happens to
+        return, and gets rejected at ``normal_deviation = 90``.
+        """
+
+        points = np.asarray(points, dtype=np.float64)
+        candidate_normals = np.asarray(candidate_normals, dtype=np.float64)
+        tolerance = float(tie_tolerance)
+        if candidate_normals.shape != points.shape:
+            raise ValueError("candidate_normals must match points")
+        if not np.isfinite(tolerance) or tolerance < 0.0:
+            raise ValueError("tie_tolerance must be finite and non-negative")
+        if len(points) == 0:
+            return np.empty(0, dtype=np.float64), np.empty((0, 3), dtype=np.float64)
+
+        self.query_count += len(points)
+        closest = self._closest(points)
+        distances = np.linalg.norm(closest - points[:, None, :], axis=2)
+        best = distances.min(axis=1)
+        scale = np.maximum(np.abs(points).max(axis=1), 1e-3)
+        numeric_tolerance = 8.0 * float(np.finfo(np.float32).eps) * scale
+        limit = best + np.maximum(tolerance, numeric_tolerance)
+        alignment = candidate_normals @ self.normals.T
+        winner = np.argmax(
+            np.where(distances <= limit[:, None], alignment, -np.inf),
+            axis=1,
+        )
+        return best.copy(), self.normals[winner].copy()
+
     def nearest(self, points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         points = np.asarray(points, dtype=np.float64)
         if len(points) == 0:

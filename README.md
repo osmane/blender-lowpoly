@@ -3,9 +3,10 @@
 **Volume-Aware Mesh Simplifier for Blender**
 
 VoluLithe simplifies triangulated meshes -- closed or open -- while enforcing
-topology, volume, and geometric quality constraints. The optimization core uses
-vertex removal with one-ring cavity retriangulation, and the Blender integration
-applies the result to the active object as a single operation.
+topology, volume, and geometric quality constraints. The optimization core
+offers two local operations -- vertex removal with one-ring cavity
+retriangulation, and fusing a vertex onto a neighbour -- and the Blender
+integration applies the result to the active object as a single operation.
 
 ![VoluLithe preview](assets/readme/volulithe-preview.jpg)
 
@@ -15,6 +16,14 @@ applies the result to the active object as a single operation.
   volume constraints may stop the process before the target is reached.
 - **Volume Limit:** Removes vertices in passes according to local and total
   volume-drift budgets, without using triangle count as a target.
+- **Method:** *Remove Vertex* drops a vertex and retriangulates the hole it
+  leaves. *Fuse to Neighbour* welds it onto its best matching neighbour, so
+  every surviving vertex stays exactly on the original surface -- which is what
+  lets a hard-surface model keep its corners. *Automatic* runs both per vertex
+  and applies whichever changes the volume least. Removal is the default; on a
+  4x4-subdivided cube it stops at 68 triangles where Automatic reaches the
+  theoretical minimum of 12 with all eight corners intact, while on a sphere
+  the two finish within a few percent of each other.
 - **Open Mesh:** A separate panel for meshes that have boundary edges. Instead
   of a percentage of the enclosed volume -- which is zero for a sheet -- each
   removal is bounded by its mean displacement height, the patch volume change
@@ -28,6 +37,8 @@ applies the result to the active object as a single operation.
   Triangle Target mode and can be enabled in Volume Limit mode.
 - Deterministic traversal prevents newly created patches from being processed
   again during the same pass.
+- Fusing is only available for closed meshes; Open Mesh mode falls back to
+  vertex removal and says so in the report.
 - The result panel reports triangle counts, the achieved ratio, volume drift,
   the stop reason, and rejected candidate counts.
 - Failed preflight checks or computation errors leave the source mesh unchanged.
@@ -54,14 +65,14 @@ Build the installation package from the repository root in PowerShell:
 
 ```powershell
 .\tools\build_addon.ps1 `
-  -OutputPath .\dist\volulithe-0.4.0.zip
+  -OutputPath .\dist\volulithe-0.5.0.zip
 ```
 
 Then, in Blender:
 
 1. Open **Edit > Preferences > Add-ons**.
 2. Choose **Install from Disk** and select
-   `dist/volulithe-0.4.0.zip`.
+   `dist/volulithe-0.5.0.zip`.
 3. Enable **VoluLithe**.
 4. In the 3D Viewport, press `N` and open the **VoluLithe** tab.
 
@@ -73,7 +84,13 @@ Then, in Blender:
 3. Select **Triangle Target** or **Volume Limit**.
 4. Set the target ratio or volume limits. If needed, configure surface-distance
    and normal-deviation protection in the advanced section.
-5. Click **Optimize with VoluLithe** and review the **Last Result** report.
+5. Pick a **Method**. Selecting anything other than *Remove Vertex* switches
+   **Preserve Surface Shape** on, because the volume budget alone does not
+   protect sharp corners: a merge can shave a cube corner without spending a
+   measurable amount of it.
+6. Click **Optimize with VoluLithe** and review the **Last Result** report. In
+   *Fuse* or *Automatic* mode it also reports how many vertices were removed
+   and how many were fused.
 
 `Max Surface Distance` is interpreted as a ratio of the object's bounding-box
 diagonal. Triangle count is not a stopping target in Volume Limit mode; the
@@ -111,6 +128,9 @@ Mode A also applies to closed meshes; the add-on says so and does not block it.
   attributes are rejected during preflight.
 - The current version does not guarantee that a patch cannot intersect remote,
   unaffected geometry.
+- Fusing costs more per candidate than removal -- it evaluates every one-ring
+  target instead of returning the first valid retriangulation -- so *Fuse* and
+  *Automatic* run slower than *Remove Vertex* on the same mesh.
 - Results are deterministic but depend on the input vertex order.
 - Protection constraints may prevent Triangle Target mode from reaching the
   requested ratio on some models.
@@ -131,6 +151,13 @@ Run the Blender integration smoke test with:
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python .\tests\run_blender_tests.py
+```
+
+Run the Phase 5 primitive suite with:
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python .\tests\test_addon_fuse.py
 ```
 
 Run the Open Mesh add-on suite with:
