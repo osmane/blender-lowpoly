@@ -131,8 +131,9 @@ def main() -> None:
     cases.append("removal_mode_leaves_the_phase5_counters_and_reason_keys_inert")
 
     # ------------------------------------------------------------------ R2 --
-    # A boundary edge carries one face, so link_condition_reason can never admit
-    # a merge there; the core falls back rather than trusting the caller.
+    # Phase 8 opens only the validated PRESERVE + FUSE core strategy here.
+    # BOTH and boundary simplification retain the safe removal fallback until
+    # their own slices pass, and the add-on adapter remains removal-only.
     flag_verts, flag_tris = flag_grid(8, 6)
     open_options = SimplifyOptions(
         open_mesh_enabled=True,
@@ -156,16 +157,30 @@ def main() -> None:
         )
 
     open_removal_mesh, open_removal = _run_open(open_options)
-    for requested in ("FUSE", "BOTH"):
-        forced_mesh, forced = _run_open(
-            replace(open_options, simplify_primitive=requested)
+    preserve_fuse_mesh, preserve_fuse = _run_open(
+        replace(open_options, simplify_primitive="FUSE")
+    )
+    assert preserve_fuse.simplify_primitive == "FUSE"
+    assert preserve_fuse.accepted_fuses > 0
+    assert preserve_fuse.accepted_removals == 0
+    assert _fingerprint(preserve_fuse_mesh) != _fingerprint(open_removal_mesh)
+    for requested, boundary_mode in (("BOTH", "PRESERVE"), ("FUSE", "SIMPLIFY")):
+        expected_mesh, expected_report = _run_open(
+            replace(open_options, boundary_mode=boundary_mode)
         )
-        assert forced.simplify_primitive == "REMOVAL", requested
+        forced_mesh, forced = _run_open(
+            replace(
+                open_options,
+                simplify_primitive=requested,
+                boundary_mode=boundary_mode,
+            )
+        )
+        assert forced.simplify_primitive == "REMOVAL", (requested, boundary_mode)
         assert forced.accepted_fuses == 0
         assert any("vertex removal only" in warning for warning in forced.warnings)
-        assert _fingerprint(forced_mesh) == _fingerprint(open_removal_mesh)
-        assert forced.committed_removals == open_removal.committed_removals
-    cases.append("open_mesh_forces_removal_and_says_so_in_the_report")
+        assert _fingerprint(forced_mesh) == _fingerprint(expected_mesh)
+        assert forced.committed_removals == expected_report.committed_removals
+    cases.append("open_preserve_fuse_is_enabled_one_strategy_at_a_time")
 
     # ------------------------------------------------------------------ T1 --
     # Section 2.1, reproduced exactly: on the 4x4 cube not one of the 36 crease

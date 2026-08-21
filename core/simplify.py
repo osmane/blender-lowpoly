@@ -36,6 +36,7 @@ from core.topology import (
 )
 from core.volume import (
     OpenVolumeState,
+    THRESHOLD_TOLERANCE,
     VolumeState,
     bbox_diagonal,
     collapse_volume_delta,
@@ -1039,8 +1040,10 @@ def select_fuse_candidate(
 ) -> tuple[FusePlan | None, str | None]:
     """Best half-edge merge out of ``vertex_id`` (Phase 5 handoff section 4.2).
 
-    Every one-ring target is gated; the winner is the smallest
-    ``(bucket(|dV|), QEM directional cost, target)``.  Stopping at the first
+    Every one-ring target is gated; the closed winner is the smallest
+    ``(bucket(|dV|), QEM directional cost, target)`` and the Open winner uses
+    ``bucket(local_displacement_ratio)`` in that same first slot.  Stopping at
+    the first
     zero-volume target is forbidden: along a crease several targets are
     bit-for-bit zero, so that rule would make the result depend on adjacency
     iteration order rather than on geometry -- and it measured worse besides
@@ -1060,8 +1063,11 @@ def select_fuse_candidate(
     time (section 2.4).
     """
 
+    open_mode = bool(getattr(volume_state, "is_open_mesh", False))
     targets = sorted(topo.v_neighbors.get(vertex_id, ()))
-    surviving: list[tuple[tuple[int, float, int], np.ndarray, float]] = []
+    surviving: list[
+        tuple[tuple[int, float, int], np.ndarray, float, float]
+    ] = []
     # Section 3.3, binding: rejection reasons are collected per target so the
     # recorded one can follow target order even though the surface gate walks
     # in key order.
@@ -1088,6 +1094,14 @@ def select_fuse_candidate(
     star_tris = topo.tris[list(star_faces)]
     origin = topo.verts[np.unique(star_tris.ravel())].mean(axis=0, dtype=np.float64)
     old_patch_volume = _fuse_patch_signed_volume(topo.verts, star_tris, origin)
+    open_patch_area = (
+        patch_area_from_rows(
+            topo.vert_rows,
+            tuple(tuple(map(int, tri)) for tri in star_tris),
+        )
+        if open_mode
+        else 0.0
+    )
     old_normals = {
         face: triangle_normal_from_rows(rows, tuple(map(int, topo.tris[face])))
         for face in star_faces
@@ -1130,35 +1144,54 @@ def select_fuse_candidate(
             _fuse_patch_signed_volume(topo.verts, new_patch, origin)
             - old_patch_volume
         )
-        local_evaluation = volume_state.evaluate_max_local_volume_drift(
-            delta_volume,
-            options.max_local_volume_drift,
-        )
+        if open_mode:
+            local_evaluation = volume_state.evaluate_local_displacement(
+                delta_volume,
+                open_patch_area,
+                options.max_open_local_displacement_ratio,
+            )
+            local_displacement_ratio = local_evaluation.displacement_ratio
+            primary_bucket = round(
+                local_displacement_ratio / THRESHOLD_TOLERANCE
+            )
+        else:
+            local_evaluation = volume_state.evaluate_max_local_volume_drift(
+                delta_volume,
+                options.max_local_volume_drift,
+            )
+            local_displacement_ratio = 0.0
+            primary_bucket = round(abs(delta_volume) / volume_epsilon)
         if local_evaluation.rejection_reason is not None:
             reasons[target] = local_evaluation.rejection_reason
             continue
         surviving.append(
             (
                 (
-                    round(abs(delta_volume) / volume_epsilon),
+                    primary_bucket,
                     directional_endpoint_cost(topo.verts, quadrics, vertex_id, target),
                     int(target),
                 ),
                 new_patch,
                 delta_volume,
+                local_displacement_ratio,
             )
         )
     surviving.sort(key=lambda candidate: candidate[0])
 
-    winner: tuple[int, float, float, float] | None = None
+    winner: tuple[int, float, float, float, float] | None = None
     surface_gate_queries = 0
     first_rank_hit = False
-    for rank, (key, new_patch, delta_volume) in enumerate(surviving):
+    for rank, (
+        key,
+        new_patch,
+        delta_volume,
+        local_displacement_ratio,
+    ) in enumerate(surviving):
         if not surface_shape_enabled:
             # Volume-only traversal has no hard shape gate and no geometric
             # priority key, so the smallest key wins outright and the immutable
             # reference is never queried.
-            winner = (key[2], delta_volume, 0.0, 0.0)
+            winner = (key[2], delta_volume, 0.0, 0.0, local_displacement_ratio)
             break
         assert reference is not None
         # Section 5 of the Phase 5 handoff, binding: go through the patch
@@ -1184,6 +1217,7 @@ def select_fuse_candidate(
             delta_volume,
             surface_evaluation.max_surface_distance / initial_bbox_diagonal,
             surface_evaluation.max_normal_deviation_deg,
+            local_displacement_ratio,
         )
         first_rank_hit = rank == 0
         break
@@ -1203,7 +1237,13 @@ def select_fuse_candidate(
         # failure of the largest target id.
         return None, (reasons[max(reasons)] if reasons else "fuse_targets_exhausted")
 
-    target, delta_volume, distance_ratio, sampled_normal_deviation = winner
+    (
+        target,
+        delta_volume,
+        distance_ratio,
+        sampled_normal_deviation,
+        local_displacement_ratio,
+    ) = winner
     # Section 4.3: the accept path always goes through ``simulate``, so
     # ``apply`` and ``CollapseDelta`` keep exactly one producer.  That is one
     # full simulation per candidate vertex instead of one per target.
@@ -1220,6 +1260,7 @@ def select_fuse_candidate(
             geometric_error=distance_ratio,
             sampled_surface_distance_ratio=distance_ratio,
             sampled_normal_deviation_deg=sampled_normal_deviation,
+            local_displacement_ratio=local_displacement_ratio,
         ),
         None,
     )
@@ -1262,11 +1303,17 @@ def simplify(
     topo = Topology(verts, tris, allow_boundary=open_mode)
     topo.validate_invariants()
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
-    # Section 9, R2: a merge needs two faces on its edge, and a boundary edge
-    # has one, so an open mesh cannot run fuse at all yet.  Falling back here
-    # rather than in the operator keeps the core safe for every caller.
+    # Phase 8 is opened one validated strategy at a time.  The direct core can
+    # run interior FUSE with a frozen boundary; boundary FUSE and BOTH keep the
+    # safe removal fallback until their own slices pass.  The add-on adapter
+    # still normalises every Open request to REMOVAL during these core slices.
     effective_primitive = options.simplify_primitive
-    if open_mode and effective_primitive != "REMOVAL":
+    open_preserve_fuse = (
+        open_mode
+        and effective_primitive == "FUSE"
+        and options.boundary_mode == "PRESERVE"
+    )
+    if open_mode and effective_primitive != "REMOVAL" and not open_preserve_fuse:
         effective_primitive = "REMOVAL"
         report.warnings.append(
             "Open Mesh mode supports vertex removal only; "
