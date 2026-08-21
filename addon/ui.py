@@ -5,6 +5,13 @@ import json
 import bpy
 
 
+_METHOD_LABELS = {
+    "REMOVAL": "Remove Vertex",
+    "FUSE": "Fuse to Neighbour",
+    "BOTH": "Automatic",
+}
+
+
 def _draw_rejections(box, report) -> None:
     rejected = json.loads(report.rejected_by_reason_json)
     if not rejected:
@@ -20,6 +27,9 @@ def _draw_result(layout, report) -> None:
         layout.label(text="No optimization has been run yet", icon="INFO")
         return
 
+    mesh_type = "Open Mesh" if report.open_mesh_enabled else "Closed Mesh"
+    method = _METHOD_LABELS.get(report.simplify_primitive, report.simplify_primitive)
+    layout.label(text=f"{mesh_type} • {method}", icon="CHECKMARK")
     layout.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
     if report.simplify_primitive != "REMOVAL":
         layout.label(
@@ -163,9 +173,12 @@ def _draw_mesh_type(layout, settings) -> None:
 
 
 def _draw_method(layout, settings, *, open_mode: bool) -> None:
-    if open_mode:
-        return
     layout.label(text="Method")
+    if open_mode:
+        layout.label(text="Remove Vertex", icon="CHECKMARK")
+        layout.label(text="Fuse and Automatic require Open Mesh")
+        layout.label(text="halfedge-collapse support.", icon="INFO")
+        return
     layout.prop(settings, "simplify_primitive", text="")
     if settings.simplify_primitive == "REMOVAL":
         layout.label(text="Sharp edges resist vertex removal", icon="INFO")
@@ -234,18 +247,22 @@ def _draw_closed_settings(layout, settings) -> None:
     layout.label(text="Goal")
     layout.prop(settings, "optimization_mode", expand=True)
     if settings.optimization_mode == "VOLUME_LIMIT":
+        layout.label(text="Triangle count is not used as a stop target", icon="INFO")
+    else:
+        layout.prop(settings, "target_ratio")
+    layout.separator()
+    _draw_method(layout, settings, open_mode=False)
+    layout.separator()
+    layout.label(text="Constraints")
+    if settings.optimization_mode == "VOLUME_LIMIT":
         layout.prop(settings, "max_local_volume_drift")
         layout.prop(settings, "max_total_volume_drift")
-        layout.label(text="Triangle count is not used as a stop target", icon="INFO")
         layout.label(
             text="Accumulated volume is checked per candidate and after each pass",
             icon="INFO",
         )
     else:
-        layout.prop(settings, "target_ratio")
         layout.prop(settings, "max_total_volume_drift")
-    layout.separator()
-    _draw_method(layout, settings, open_mode=False)
     _draw_shape_protection(layout, settings, open_mode=False)
 
 
@@ -256,6 +273,10 @@ def _draw_open_settings(layout, settings) -> None:
         layout.prop(settings, "target_ratio")
     else:
         layout.label(text="Triangle count is not used as a stop target", icon="INFO")
+    layout.separator()
+    _draw_method(layout, settings, open_mode=True)
+    layout.separator()
+    layout.label(text="Constraints")
     layout.prop(settings, "max_open_local_displacement_ratio")
     layout.prop(settings, "max_open_total_volume_ratio")
     layout.label(text="Both limits are relative to the BBox diagonal", icon="INFO")

@@ -235,6 +235,7 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
     show_open_advanced: bpy.props.BoolProperty(name="Advanced", default=False)
 
     def to_options(self) -> SimplifyOptions:
+        open_mesh = bool(self.open_mesh_enabled)
         return SimplifyOptions(
             optimization_mode=str(self.optimization_mode),
             target_ratio=round(float(self.target_ratio), 6),
@@ -243,10 +244,12 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             max_total_volume_drift=round(float(self.max_total_volume_drift), 6),
             max_surface_distance_ratio=round(float(self.max_surface_distance_ratio), 6),
             max_normal_deviation_deg=round(float(self.max_normal_deviation_deg), 6),
-            # Open Mesh cannot run a merge yet; simplify() falls back to REMOVAL
-            # and records it, so the request is passed through unmodified.
-            simplify_primitive=str(self.simplify_primitive),
-            open_mesh_enabled=bool(self.open_mesh_enabled),
+            # The UI exposes Open Mesh as removal-only.  Keep the hidden Closed
+            # choice intact, but request only the operation the Open engine has.
+            simplify_primitive=(
+                "REMOVAL" if open_mesh else str(self.simplify_primitive)
+            ),
+            open_mesh_enabled=open_mesh,
             open_goal=str(self.open_goal),
             max_open_local_displacement_ratio=round(
                 float(self.max_open_local_displacement_ratio), 6

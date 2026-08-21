@@ -41,7 +41,7 @@ def _log(event: str, **payload) -> None:
 class VOLULITHE_OT_optimize(bpy.types.Operator):
     bl_idname = "object.volulithe_optimize"
     bl_label = "Optimize with VoluLithe"
-    bl_description = "Simplify the active closed triangular mesh within quality limits"
+    bl_description = "Simplify the active closed or open triangular mesh within quality limits"
     bl_options = {"REGISTER", "UNDO"}
 
     cancel_requested: bpy.props.BoolProperty(
@@ -188,7 +188,7 @@ class VOLULITHE_OT_optimize(bpy.types.Operator):
         elif report.stop_reason == "no_progress":
             self.report(
                 {"INFO"},
-                f"No further valid vertex removals were found "
+                f"No further valid operations were found "
                 f"({report.final_triangles} triangles).",
             )
         elif report.stop_reason == "pass_safety_limit":

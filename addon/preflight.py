@@ -16,7 +16,7 @@ MESSAGES = {
     "mesh_not_triangulated": ("All faces must be triangles.", "Triangulate the mesh."),
     "open_mesh_unsupported": (
         "This mesh has boundary edges.",
-        "Enable the Open Mesh panel, or close the holes first.",
+        "Select Open Mesh above, or close the holes first.",
     ),
     "boundary_non_manifold": (
         "A boundary vertex touches more than two boundary edges.",
