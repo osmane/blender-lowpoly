@@ -328,6 +328,12 @@ class Topology:
             mask[b] = True
         return mask
 
+    def _is_boundary_vertex(self, vertex_id: int) -> bool:
+        return any(
+            len(self.edge_tris[tuple(sorted((vertex_id, neighbor)))]) == 1
+            for neighbor in self.v_neighbors[vertex_id]
+        )
+
     def compact_tris(self, tris=None, t_alive=None) -> np.ndarray:
         tris = self.tris if tris is None else tris
         t_alive = self.t_alive if t_alive is None else t_alive
@@ -397,7 +403,7 @@ class Topology:
         if not self.v_alive[source] or not self.v_alive[target]:
             return "topology_invalid_vertex"
         edge_faces = self.edge_tris.get(tuple(sorted((source, target))), set())
-        if len(edge_faces) != 2:
+        if len(edge_faces) != 2 and not (self.allow_boundary and len(edge_faces) == 1):
             return "topology_edge_incidence"
         common = self.v_neighbors[source] & self.v_neighbors[target]
         opposite = {
@@ -406,7 +412,20 @@ class Topology:
             for vertex in self.tris[face_index]
             if int(vertex) not in (source, target)
         }
-        return None if common == opposite else "topology_link_condition"
+        if common != opposite:
+            return "topology_link_condition"
+        if not self.allow_boundary:
+            return None
+
+        source_boundary = self._is_boundary_vertex(source)
+        target_boundary = self._is_boundary_vertex(target)
+        if len(edge_faces) == 1:
+            return None if source_boundary and target_boundary else "boundary_target"
+        if source_boundary and target_boundary:
+            return "topology_boundary_bridge"
+        if source_boundary:
+            return "boundary_target"
+        return None
 
     def simulate(self, source: int, target: int) -> tuple[CollapseDelta | None, str | None]:
         reason = self.link_condition_reason(source, target)
