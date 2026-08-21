@@ -1,0 +1,261 @@
+{
+  "asset_policy": {
+    "large_assets_tracked": false,
+    "missing_asset_status": "ASSET_MISSING",
+    "redistribute_restricted_sources": false
+  },
+  "families": [
+    {
+      "expected_connected_components": 1,
+      "generation": {
+        "decimate_use_collapse_triangulate": true,
+        "lod_method": "Blender Decimate COLLAPSE from the same 100008-triangle source",
+        "open_boundary_recipe": null,
+        "simple_subdivision_levels": 0,
+        "triangulate": "Blender Triangulate modifier, BEAUTY/BEAUTY (source is already triangular)"
+      },
+      "id": "mei_posed_closed",
+      "label": "Closed Organic - Mei Posed 001",
+      "lods": [
+        {
+          "artifact": {
+            "bbox_diagonal": 188.30135305775207,
+            "bbox_max": [
+              26.847719192504883,
+              169.95936584472656,
+              30.645736694335938
+            ],
+            "bbox_min": [
+              -26.835681915283203,
+              0.18356241285800934,
+              -30.60512924194336
+            ],
+            "boundary_edges": 0,
+            "boundary_loop_lengths": [],
+            "boundary_loops": 0,
+            "bytes": 460641,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "9BCE5721D173E2B0AAFFB0C0CF675EFE8ADC798DE277F3C4516E3CE78BC6AA53",
+            "signed_volume": 59446.45270286843,
+            "triangles": 10000,
+            "vertices": 4998
+          },
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/inputs/mei_posed_closed/mei_posed_closed_10k.obj",
+          "target_triangles": 10000
+        },
+        {
+          "artifact": {
+            "bbox_diagonal": 188.29585509166375,
+            "bbox_max": [
+              26.862014770507812,
+              169.9547119140625,
+              30.60101890563965
+            ],
+            "bbox_min": [
+              -26.832429885864258,
+              0.16957327723503113,
+              -30.597366333007812
+            ],
+            "boundary_edges": 0,
+            "boundary_loop_lengths": [],
+            "boundary_loops": 0,
+            "bytes": 927792,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "31AF69AEBF3B170ED263669C0F97CE7149F3ED6D892EAE3E87A7B6F77CD3705B",
+            "signed_volume": 59543.308244302934,
+            "triangles": 20000,
+            "vertices": 9998
+          },
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/inputs/mei_posed_closed/mei_posed_closed_20k.obj",
+          "target_triangles": 20000
+        },
+        {
+          "artifact": {
+            "bbox_diagonal": 188.2764199399189,
+            "bbox_max": [
+              26.828989028930664,
+              169.9507293701172,
+              30.583234786987305
+            ],
+            "bbox_min": [
+              -26.830251693725586,
+              0.16356432437896729,
+              -30.58060073852539
+            ],
+            "boundary_edges": 0,
+            "boundary_loop_lengths": [],
+            "boundary_loops": 0,
+            "bytes": 2417653,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "C0F57065FEB92578421A5AE293E366646DC903CC9BA7CE6B824B5263208823D2",
+            "signed_volume": 59609.919724885694,
+            "triangles": 50000,
+            "vertices": 24998
+          },
+          "lod": "50k",
+          "path": "local-assets/phase9-high-poly/inputs/mei_posed_closed/mei_posed_closed_50k.obj",
+          "target_triangles": 50000
+        }
+      ],
+      "mesh_type": "CLOSED",
+      "source": {
+        "archive_bytes": 31395618,
+        "archive_path": "local-assets/models/14-rp_mei_posed_001_obj.zip",
+        "archive_sha256": "7D6CDA282B8AF345C0903A920BE258C71AE2AED00F3FC8E90124759168ED4F8C",
+        "author": "renderpeople",
+        "bytes": 16516223,
+        "license_label": "Personal Use License",
+        "license_url": "https://free3d.com/3d-model/mei-posed-001-963144.html",
+        "local_path": "local-assets/models/14-rp_mei_posed_001_obj/rp_mei_posed_001_100k.obj",
+        "provider": "Free3D",
+        "redistribution_allowed": false,
+        "retrieved_at": "2026-08-12",
+        "sha256": "F986189694B9A68BF947854FC56525E574FE78693C40F8BA2AA5A16E672B9A0E",
+        "source_url": "https://free3d.com/3d-model/mei-posed-001-963144.html",
+        "title": "Mei Posed 001",
+        "triangulated_faces": 100008,
+        "usage_scope": "local internal benchmark only; derived OBJ files stay ignored",
+        "vertices": 50002
+      }
+    },
+    {
+      "expected_connected_components": 1,
+      "generation": {
+        "decimate_use_collapse_triangulate": true,
+        "lod_method": "Blender Decimate COLLAPSE from the same subdivided source",
+        "open_boundary_recipe": "after each LOD decimation, delete exactly one triangle selected by maximum centroid (Z, Y, X), then lowest face index",
+        "simple_subdivision_levels": 1,
+        "subdivision_type": "SIMPLE",
+        "triangulate": "Blender Triangulate modifier, BEAUTY/BEAUTY"
+      },
+      "id": "baroque_chair_open",
+      "label": "Open Boundary - Baroque-style ornate chair",
+      "lods": [
+        {
+          "artifact": {
+            "bbox_diagonal": 2.5910481476963576,
+            "bbox_max": [
+              0.6229787468910217,
+              0.9487226009368896,
+              0.6269219517707825
+            ],
+            "bbox_min": [
+              -0.6229509115219116,
+              -0.9473301768302917,
+              -0.6245466470718384
+            ],
+            "boundary_edges": 3,
+            "boundary_loop_lengths": [
+              3
+            ],
+            "boundary_loops": 1,
+            "bytes": 481286,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "A7AA0195553F07B16D830669F6C9F97B8A041A822EDA811DFDC83749B4F3737A",
+            "signed_volume": null,
+            "triangles": 9999,
+            "vertices": 4994
+          },
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/inputs/baroque_chair_open/baroque_chair_open_10k.obj",
+          "target_triangles": 10000
+        },
+        {
+          "artifact": {
+            "bbox_diagonal": 2.5911329825561324,
+            "bbox_max": [
+              0.6229787468910217,
+              0.9488834142684937,
+              0.626960039138794
+            ],
+            "bbox_min": [
+              -0.6229509115219116,
+              -0.9473301768302917,
+              -0.6244405508041382
+            ],
+            "boundary_edges": 3,
+            "boundary_loop_lengths": [
+              3
+            ],
+            "boundary_loops": 1,
+            "bytes": 969927,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "B5489AC414BEB58F6BD75D289125854CF7482C843D1510C1A834FA9A682763FB",
+            "signed_volume": null,
+            "triangles": 19999,
+            "vertices": 9994
+          },
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/inputs/baroque_chair_open/baroque_chair_open_20k.obj",
+          "target_triangles": 20000
+        },
+        {
+          "artifact": {
+            "bbox_diagonal": 2.5911998512418672,
+            "bbox_max": [
+              0.6231280565261841,
+              0.9488834142684937,
+              0.626960039138794
+            ],
+            "bbox_min": [
+              -0.6231000423431396,
+              -0.9471722841262817,
+              -0.6245210766792297
+            ],
+            "boundary_edges": 3,
+            "boundary_loop_lengths": [
+              3
+            ],
+            "boundary_loops": 1,
+            "bytes": 2525004,
+            "connected_components": 1,
+            "non_manifold_edges": 0,
+            "sha256": "AF0C779DCEE581E7A088B3AAAAEEC55D369EE3993D8FD583893C952AEDAD6A05",
+            "signed_volume": null,
+            "triangles": 49999,
+            "vertices": 24994
+          },
+          "lod": "50k",
+          "path": "local-assets/phase9-high-poly/inputs/baroque_chair_open/baroque_chair_open_50k.obj",
+          "target_triangles": 50000
+        }
+      ],
+      "mesh_type": "OPEN",
+      "source": {
+        "archive_bytes": 4007529,
+        "archive_path": "local-assets/models/baroque-style-ornate-chair-with-tufted-upholste/source/model.zip",
+        "archive_sha256": "64CE2DA27EC5D6A040DC89F5E9ECD719ED414CB1301705CFBAD3DAF1873D61CA",
+        "author": "Giimann",
+        "bytes": 1439642,
+        "license_label": "CC Attribution 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "local_path": "local-assets/models/baroque-style-ornate-chair-with-tufted-upholste/source/base.obj",
+        "polygon_size": 4,
+        "polygons": 10036,
+        "provider": "Sketchfab",
+        "redistribution_allowed": true,
+        "retrieved_at": "2026-08-11",
+        "sha256": "2DF9FCC5FB2B1AAFCD52C2C68B534EB9A18E09E97B5F315F5E3AAB60E67B8A4B",
+        "source_url": "https://sketchfab.com/3d-models/baroque-style-ornate-chair-with-tufted-upholste-2723094d80c64d6890375359567f343f",
+        "title": "Baroque-style ornate chair with tufted upholste",
+        "triangulated_faces": 20072,
+        "usage_scope": "local benchmark derivative with attribution; derived OBJ files stay ignored",
+        "vertices": 10030
+      }
+    }
+  ],
+  "generation_environment": {
+    "blender_version": "5.0.1",
+    "command": "& 'C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe' --background --factory-startup --python .\\metrics\\prepare_phase9_assets.py -- --manifest .\\benchmarks\\phase9\\asset-manifest.json --output-manifest <candidate-manifest> [--overwrite]",
+    "obj_writer": "canonical v/f only, float64 .17g, LF"
+  },
+  "phase": "phase9-high-poly-scaling",
+  "schema_version": 1
+}
