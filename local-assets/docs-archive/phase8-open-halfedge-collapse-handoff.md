@@ -2,7 +2,7 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Bağlayıcı uygulama sözleşmesi hazır; Phase 8 motor uygulaması başlamadı
+**Durum:** Bağlayıcı sözleşme `bcc000c` ile commit edildi; Phase 8 motor uygulaması başlamadı
 
 **Taban branch:** `phase7-ui-hierarchy`
 
@@ -593,7 +593,7 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 
 | Dilim | Durum | Commit | Ölçülen sonuç | Foreground | Not |
 |---|---|---|---|---|---|
-| Sözleşme | Hazır | _bu belge commit edilecek_ | 3 küçük fixture candidate probu; max 319 T | Gerekmez | Motor değişikliği yok |
+| Sözleşme | Geçti | `bcc000c` | 3 küçük fixture candidate probu; max 319 T | Gerekmez | 646 satır; motor değişikliği yok |
 | 0 — Preflight | Bekliyor | — | — | — | Baseline yeniden ölçülecek |
 | 1 — Topology | Bekliyor | — | — | — | — |
 | 2 — PRESERVE Fuse | Bekliyor | — | — | — | — |
