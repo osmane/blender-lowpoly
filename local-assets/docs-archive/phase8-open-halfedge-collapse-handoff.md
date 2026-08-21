@@ -2,7 +2,7 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 1 boundary-aware topology `343ea5a` ile geçti; Dilim 2 başlamadı
+**Durum:** Dilim 2 Open `PRESERVE + FUSE` `eb2ae88` ile geçti; Dilim 3 başlamadı
 
 **Taban branch:** `phase7-ui-hierarchy`
 
@@ -596,7 +596,7 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 | Sözleşme | Geçti | `bcc000c` | 3 küçük fixture candidate probu; max 319 T | Gerekmez | 646 satır; motor değişikliği yok |
 | 0 — Preflight | Geçti | — (kod değişikliği yok) | Core Fuse 12/12; Open Simplify 14/14; Open Topology 11/11; Open Hole Fill 7/7; Phase 6 performance 10/10; baseline SHA-256 eşit; candidate probu birebir; max 5.120 T | Gerekmez | `phase8-open-halfedge-collapse`; Closed scan ratio 1,613–1,742x; query reduction %75,00–83,28; `docs/images/` untracked sınırı korundu |
 | 1 — Topology | Geçti | `343ea5a` | Phase 8 Topology 7/7; Open Topology 11/11; Core Fuse 12/12; max 319 T | Gerekmez | 104 boundary yönünde row/full parity ve bağımsız apply invariant'ı; 4 bridge + yönlü `boundary_target` reddi donduruldu |
-| 2 — PRESERVE Fuse | Bekliyor | — | — | — | — |
+| 2 — PRESERVE Fuse | Geçti | `eb2ae88` | Phase 8 Open Fuse 4/4; Core Fuse 12/12; Open Simplify 14/14; Phase 6 performance 10/10 ve baseline hash eşit; max 5.120 T | Gerekmez | Flag ve cylinder 96→66 T, 15'er fuse; boundary döngüleri bit-exact, deterministic mesh/report; local/total bütçe kapıları geçti |
 | 3 — SIMPLIFY Fuse | Bekliyor | — | — | — | — |
 | 4 — Automatic | Bekliyor | — | — | — | — |
 | 5 — Temporary Fill | Bekliyor | — | — | — | — |
