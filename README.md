@@ -17,13 +17,16 @@ integration applies the result to the active object as a single operation.
 - **Volume Limit:** Removes vertices in passes according to local and total
   volume-drift budgets, without using triangle count as a target.
 - **Method:** *Remove Vertex* drops a vertex and retriangulates the hole it
-  leaves. *Fuse to Neighbour* welds it onto its best matching neighbour, so
-  every surviving vertex stays exactly on the original surface -- which is what
-  lets a hard-surface model keep its corners. *Automatic* runs both per vertex
-  and applies whichever changes the volume least. Removal is the default; on a
-  4x4-subdivided cube it stops at 68 triangles where Automatic reaches the
-  theoretical minimum of 12 with all eight corners intact, while on a sphere
-  the two finish within a few percent of each other.
+  leaves. *Fuse to Neighbour* is the UI name for an **endpoint-preserving
+  directed halfedge collapse**: it collapses a source vertex into an adjacent
+  target, leaves the target at its original position, and rewires the surviving
+  source faces to it. Every surviving vertex therefore stays exactly on the
+  original surface -- which is what lets a hard-surface model keep its corners.
+  *Automatic* runs both operations per vertex and applies whichever changes the
+  volume least. Removal is the default; on a 4x4-subdivided cube it stops at 68
+  triangles where Automatic reaches the theoretical minimum of 12 with all
+  eight corners intact, while on a sphere the two finish within a few percent
+  of each other.
 - **Closed Mesh / Open Mesh:** Two equal, top-level mesh modes share one
   **Optimize with VoluLithe** action and one separate **Last Result** panel.
   For meshes with boundary edges, each
@@ -141,7 +144,14 @@ Mode A also applies to closed meshes; the add-on says so and does not block it.
 ## Development and testing
 
 The Blender-independent optimization core lives in `core/`, while the Blender
-integration lives in `addon/`. Run the core tests from PowerShell with:
+integration lives in `addon/`. Here, *halfedge collapse* names the directed
+topological operation, not the core's storage representation: the implementation
+uses triangle arrays and adjacency tables rather than a classic half-edge mesh
+data structure. The complete Fuse method is more precisely described as
+**volume-guided endpoint-preserving halfedge-collapse simplification**, with
+directional QEM used to break equal-volume target choices.
+
+Run the core tests from PowerShell with:
 
 ```powershell
 Get-ChildItem .\tests\test_core_*.py | ForEach-Object {

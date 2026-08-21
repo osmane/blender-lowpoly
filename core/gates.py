@@ -59,6 +59,55 @@ def collapse_normal_flip_reason(
     return normal_flip_reason(verts, np.asarray(original_tris)[faces], plan.rewired_tris)
 
 
+def triangle_normal_from_rows(
+    rows: Sequence[tuple[float, float, float]],
+    tri: tuple[int, int, int],
+) -> tuple[float, float, float]:
+    """Unit normal of one triangle, without numpy dispatch.
+
+    The arithmetic is written to match ``triangle_normals`` term by term --
+    the same cross-product expansion, the same left-to-right norm, the same
+    componentwise division -- because the fuse gate that reads it is contracted
+    to keep its decisions bit-identical (Phase 6, B2).
+    """
+
+    a, b, c = tri
+    pa = rows[a]
+    pb = rows[b]
+    pc = rows[c]
+    ux, uy, uz = pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]
+    vx, vy, vz = pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]
+    nx = uy * vz - uz * vy
+    ny = uz * vx - ux * vz
+    nz = ux * vy - uy * vx
+    length = math.sqrt(nx * nx + ny * ny + nz * nz)
+    if length <= 1e-14:
+        raise ValueError("triangle is degenerate")
+    return (nx / length, ny / length, nz / length)
+
+
+def collapse_normal_flip_reason_from_rows(
+    rows: Sequence[tuple[float, float, float]],
+    old_normals: Sequence[tuple[float, float, float]],
+    new_tris: Sequence[tuple[int, int, int]],
+) -> str | None:
+    """Row-kernel twin of ``collapse_normal_flip_reason``.
+
+    ``old_normals`` is the paired normal of each rewired face *before* the
+    merge.  A merge never moves a vertex, so those normals are the same for
+    every target out of one source and the caller hoists them out of the scan
+    (Phase 6, section 2.5).
+    """
+
+    if len(old_normals) != len(new_tris):
+        raise ValueError("old_normals and new_tris must contain paired triangles")
+    for old_normal, tri in zip(old_normals, new_tris):
+        nx, ny, nz = triangle_normal_from_rows(rows, tri)
+        if old_normal[0] * nx + old_normal[1] * ny + old_normal[2] * nz <= 0.0:
+            return "normal_flip"
+    return None
+
+
 def minimum_triangle_angle_deg(verts: np.ndarray, tris: np.ndarray) -> float:
     verts, tris = _mesh_arrays(verts, tris)
     if len(tris) == 0:
@@ -190,6 +239,24 @@ def collapse_triangle_quality_reason(
     min_triangle_angle_deg: float,
 ) -> str | None:
     return triangle_quality_reason(verts, plan.rewired_tris, min_triangle_angle_deg)
+
+
+def collapse_triangle_quality_reason_from_rows(
+    rows: Sequence[tuple[float, float, float]],
+    new_tris: Sequence[tuple[int, int, int]],
+    min_triangle_angle_deg: float,
+) -> str | None:
+    """Row-kernel twin of ``collapse_triangle_quality_reason``.
+
+    ``math.isfinite`` rather than ``np.isfinite`` on purpose: the numpy call
+    dispatches on a Python float and this gate runs once per one-ring target.
+    """
+
+    threshold = float(min_triangle_angle_deg)
+    if not math.isfinite(threshold) or not 0.0 < threshold <= 60.0:
+        raise ValueError("min_triangle_angle_deg must satisfy 0 < value <= 60")
+    minimum = minimum_triangle_angle_from_rows(rows, new_tris)
+    return "triangle_quality" if minimum < threshold - ANGLE_TOLERANCE_DEG else None
 
 
 def vertex_removal_triangle_quality_reason(

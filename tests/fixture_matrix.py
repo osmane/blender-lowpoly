@@ -1,4 +1,9 @@
-"""The nine-case regression matrix the Phase 5 primitive must not disturb.
+"""The regression matrices the engine work must not disturb.
+
+Two matrices live here.  ``FIXTURE_MATRIX`` is the nine closed/open removal
+cases of Phase 5 R1; ``FUSE_FIXTURE_MATRIX`` is the Phase 6 addition that
+pins the ``FUSE`` and ``BOTH`` modes, whose digests are recorded in
+``tests/phase6_fuse_baseline.json`` from the pre-Phase-6 core.
 
 ``simplify_primitive = REMOVAL`` is required to stay byte-identical to the
 Phase 4 pipeline (Phase 5 handoff section 9, R1).  The matrix below is the
@@ -44,6 +49,10 @@ from open_reference import BruteForceReference
 
 
 BASELINE_PATH = Path(__file__).resolve().parent / "phase5_removal_baseline.json"
+#: Phase 6 B3: the fuse-side digests, recorded from the pre-Phase-6 core so the
+#: bit-identity check compares against history rather than against a second run
+#: of the build under test.
+FUSE_BASELINE_PATH = Path(__file__).resolve().parent / "phase6_fuse_baseline.json"
 
 #: Report fields Phase 5 added.  The recorded baseline predates them, so R1
 #: compares everything except these, then asserts them separately.
@@ -59,9 +68,12 @@ PHASE5_REPORT_FIELDS = (
 def _mesh(name: str):
     builders = {
         "cube": triangulated_cube,
+        "cube2": lambda: subdivided_cube(2),
         "cube4": lambda: subdivided_cube(4),
+        "cube8": lambda: subdivided_cube(8),
         "icosahedron": icosahedron,
         "icosphere2": lambda: subdivided_icosphere(2),
+        "icosphere3": lambda: subdivided_icosphere(3),
         "flag": lambda: flag_grid(8, 6),
         "cylinder": lambda: open_cylinder(12, 4),
         "sphere_holes": lambda: sphere_with_holes(2, 1),
@@ -168,6 +180,139 @@ FIXTURE_MATRIX: tuple[tuple[str, str, dict], ...] = (
 )
 
 
+#: Phase 6, section 9 R2.  Eleven closed cases -- the fuse primitive never runs
+#: on an open mesh, so every case here is closed -- chosen to cover both gate
+#: regimes, because section 2.1 measured that the two have different
+#: bottlenecks: with the surface gate on a run is 68-85% reference queries,
+#: with it off it is numpy dispatch inside the candidate scan.  Both goals,
+#: both fuse-capable primitives, flat and curved geometry.
+FUSE_FIXTURE_MATRIX: tuple[tuple[str, str, dict], ...] = (
+    (
+        "fuse_cube4_volume_shape",
+        "cube4",
+        dict(
+            simplify_primitive="FUSE",
+            optimization_mode="VOLUME_LIMIT",
+            preserve_surface_shape=True,
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.05,
+            max_surface_distance_ratio=0.02,
+            max_normal_deviation_deg=45.0,
+        ),
+    ),
+    (
+        "both_cube4_volume_shape",
+        "cube4",
+        dict(
+            simplify_primitive="BOTH",
+            optimization_mode="VOLUME_LIMIT",
+            preserve_surface_shape=True,
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.05,
+            max_surface_distance_ratio=0.02,
+            max_normal_deviation_deg=45.0,
+        ),
+    ),
+    (
+        "fuse_cube4_volume_open_gate",
+        "cube4",
+        dict(
+            simplify_primitive="FUSE",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.05,
+        ),
+    ),
+    (
+        "both_cube4_volume_open_gate",
+        "cube4",
+        dict(
+            simplify_primitive="BOTH",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.05,
+        ),
+    ),
+    (
+        "fuse_icosphere2_target",
+        "icosphere2",
+        dict(
+            simplify_primitive="FUSE",
+            target_ratio=0.60,
+            max_total_volume_drift=0.05,
+            max_surface_distance_ratio=0.05,
+            max_normal_deviation_deg=60.0,
+            min_triangle_angle_deg=1.0,
+        ),
+    ),
+    (
+        "both_icosphere2_target",
+        "icosphere2",
+        dict(
+            simplify_primitive="BOTH",
+            target_ratio=0.60,
+            max_total_volume_drift=0.05,
+            max_surface_distance_ratio=0.05,
+            max_normal_deviation_deg=60.0,
+            min_triangle_angle_deg=1.0,
+        ),
+    ),
+    (
+        "fuse_icosphere2_volume_shape",
+        "icosphere2",
+        dict(
+            simplify_primitive="FUSE",
+            optimization_mode="VOLUME_LIMIT",
+            preserve_surface_shape=True,
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.02,
+            max_surface_distance_ratio=0.02,
+            max_normal_deviation_deg=45.0,
+        ),
+    ),
+    (
+        "fuse_cube8_volume_open_gate",
+        "cube8",
+        dict(
+            simplify_primitive="FUSE",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.01,
+        ),
+    ),
+    (
+        "both_icosphere3_volume_open_gate",
+        "icosphere3",
+        dict(
+            simplify_primitive="BOTH",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.01,
+        ),
+    ),
+    (
+        "both_cube2_volume_open_gate",
+        "cube2",
+        dict(
+            simplify_primitive="BOTH",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.005,
+            max_total_volume_drift=0.05,
+        ),
+    ),
+    (
+        "fuse_icosahedron_volume_open_gate",
+        "icosahedron",
+        dict(
+            simplify_primitive="FUSE",
+            optimization_mode="VOLUME_LIMIT",
+            max_local_volume_drift=0.05,
+            max_total_volume_drift=0.20,
+        ),
+    ),
+)
+
+
 def mesh_digest(mesh) -> str:
     verts, tris = mesh
     return hashlib.sha256(
@@ -229,23 +374,48 @@ def collect(strip_phase5: bool = False) -> list[dict]:
     return records
 
 
-def main() -> None:
-    """Regenerate the recorded baseline.
+def collect_fuse() -> list[dict]:
+    """Run the fuse matrix.
 
-    Guarded behind ``--write`` on purpose: the file is R1's only evidence that
-    the removal path did not move, and it is only meaningful when recorded from
-    a build whose removal path is known good.
+    Nothing is stripped here: the Phase 6 baseline is recorded from a core that
+    already reports every Phase 5 field, so B2 covers ``asdict(report)`` whole.
     """
 
-    if "--write" not in sys.argv[1:]:
-        raise SystemExit(
-            "refusing to overwrite the recorded R1 baseline without --write"
+    return [
+        case_record(name, mesh_name, overrides)
+        for name, mesh_name, overrides in FUSE_FIXTURE_MATRIX
+    ]
+
+
+def main() -> None:
+    """Regenerate one of the recorded baselines.
+
+    Guarded behind ``--write`` / ``--write-fuse`` on purpose: these files are
+    the only evidence that the removal and the fuse paths did not move, and
+    they are only meaningful when recorded from a build whose result is known
+    good.
+    """
+
+    arguments = sys.argv[1:]
+    if "--write" in arguments:
+        BASELINE_PATH.write_text(
+            json.dumps(collect(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
         )
-    BASELINE_PATH.write_text(
-        json.dumps(collect(), indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
+        print(json.dumps({"status": "written", "path": str(BASELINE_PATH)}, indent=2))
+        return
+    if "--write-fuse" in arguments:
+        FUSE_BASELINE_PATH.write_text(
+            json.dumps(collect_fuse(), indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
+        print(
+            json.dumps({"status": "written", "path": str(FUSE_BASELINE_PATH)}, indent=2)
+        )
+        return
+    raise SystemExit(
+        "refusing to overwrite a recorded baseline without --write or --write-fuse"
     )
-    print(json.dumps({"status": "written", "path": str(BASELINE_PATH)}, indent=2))
 
 
 if __name__ == "__main__":

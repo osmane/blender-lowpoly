@@ -12,10 +12,14 @@ from core.contracts import SimplifyOptions, SimplifyReport
 from core.gates import (
     boundary_chord_reason,
     collapse_normal_flip_reason,
+    collapse_normal_flip_reason_from_rows,
     collapse_triangle_quality_reason,
+    collapse_triangle_quality_reason_from_rows,
     evaluate_collapse_surface,
+    evaluate_surface_patch,
     evaluate_vertex_removal_surface,
     minimum_triangle_angle_from_rows,
+    triangle_normal_from_rows,
     vertex_removal_triangle_quality_reason,
 )
 from core.quadric import (
@@ -40,9 +44,46 @@ from core.volume import (
 )
 
 
+#: Phase 6, R3.  The fuse scan hoists the old patch out of the per-target loop
+#: on the strength of one invariant: the union of the old and new index sets is
+#: the star's own index set, for every target (section 2.5, measured
+#: 7716/7716).  Setting this to True re-checks that invariant on every
+#: candidate; it is off in shipping code because the check costs more than the
+#: hoist saves, and on in ``tests/test_core_fuse_performance.py``.
+CHECK_FUSE_HOIST_INVARIANT = False
+
 HeapRecord = tuple[float, int, int, int, int, int]
 HEAP_REBUILD_RATIO = 8.0
 HEAP_REBUILD_MIN_RECORDS = 4096
+
+
+def _fuse_patch_signed_volume(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    origin: np.ndarray,
+) -> float:
+    """Validated-mesh fast path for the E3a fuse scan.
+
+    This is term-for-term the numpy arithmetic of ``signed_volume`` without
+    its whole-mesh validation.  ``simplify`` has already validated the mesh,
+    while repeating that O(N) finiteness scan for every one-ring target would
+    make candidate generation quadratic.  Keeping this fuse-only helper here
+    also preserves Phase 6 section 7's contract that ``core/volume.py`` does
+    not change.
+    """
+
+    points = verts[tris] - origin
+    first = points[:, 0]
+    second = points[:, 1]
+    third = points[:, 2]
+    # Expanded ``np.cross`` avoids its axis-normalisation dispatch while
+    # preserving the same component arithmetic and result bits.
+    cross = np.empty((len(points), 3), dtype=np.float64)
+    cross[:, 0] = second[:, 1] * third[:, 2] - second[:, 2] * third[:, 1]
+    cross[:, 1] = second[:, 2] * third[:, 0] - second[:, 0] * third[:, 2]
+    cross[:, 2] = second[:, 0] * third[:, 1] - second[:, 1] * third[:, 0]
+    terms = np.einsum("ij,ij->i", first, cross)
+    return float(math.fsum(map(float, terms)) / 6.0)
 
 
 @dataclass
@@ -66,6 +107,13 @@ class SimplifyStats:
     candidate_plan_builds: int = 0
     triangulation_attempts: int = 0
     max_candidate_valence: int = 0
+    # Phase 6, section 3.4.  The surface gate is the only place where the lazy
+    # walk of section 3 can be proven to have done what it claims, and B4 says
+    # the proof is a counter and never a wall clock.
+    surface_gate_queries: int = 0
+    surface_gate_first_rank_hits: int = 0
+    fuse_targets_scanned: int = 0
+    fuse_targets_surviving: int = 0
     accepted_vertex_valence_sum: int = 0
     max_accepted_vertex_valence: int = 0
     pass_seconds: list[float] = field(default_factory=list)
@@ -105,6 +153,15 @@ class SimplifyStats:
         self.triangulation_attempts += int(triangulation_attempts)
         self.max_candidate_valence = max(self.max_candidate_valence, int(valence))
 
+    def record_fuse_scan(self, scanned: int, surviving: int) -> None:
+        self.fuse_targets_scanned += int(scanned)
+        self.fuse_targets_surviving += int(surviving)
+
+    def record_surface_gate(self, queries: int, *, first_rank_hit: bool) -> None:
+        self.surface_gate_queries += int(queries)
+        if first_rank_hit:
+            self.surface_gate_first_rank_hits += 1
+
     def record_accepted_vertex_valence(self, valence: int) -> None:
         valence = int(valence)
         self.accepted_valence_samples += 1
@@ -138,6 +195,10 @@ class SimplifyStats:
             "candidate_plan_builds": self.candidate_plan_builds,
             "triangulation_attempts": self.triangulation_attempts,
             "max_candidate_valence": self.max_candidate_valence,
+            "surface_gate_queries": self.surface_gate_queries,
+            "surface_gate_first_rank_hits": self.surface_gate_first_rank_hits,
+            "fuse_targets_scanned": self.fuse_targets_scanned,
+            "fuse_targets_surviving": self.fuse_targets_surviving,
             "max_accepted_vertex_valence": self.max_accepted_vertex_valence,
             "average_accepted_vertex_valence": (
                 self.accepted_vertex_valence_sum / samples if samples else 0.0
@@ -963,6 +1024,207 @@ def _legacy_edge_collapse_simplify(
     return compact_mesh(topo), report
 
 
+def select_fuse_candidate(
+    topo: Topology,
+    vertex_id: int,
+    *,
+    options: SimplifyOptions,
+    volume_state: VolumeState | OpenVolumeState,
+    quadrics: np.ndarray,
+    volume_epsilon: float,
+    surface_shape_enabled: bool,
+    reference: ReferenceSurface | None,
+    initial_bbox_diagonal: float,
+    stats: SimplifyStats | None = None,
+) -> tuple[FusePlan | None, str | None]:
+    """Best half-edge merge out of ``vertex_id`` (Phase 5 handoff section 4.2).
+
+    Every one-ring target is gated; the winner is the smallest
+    ``(bucket(|dV|), QEM directional cost, target)``.  Stopping at the first
+    zero-volume target is forbidden: along a crease several targets are
+    bit-for-bit zero, so that rule would make the result depend on adjacency
+    iteration order rather than on geometry -- and it measured worse besides
+    (sphere: 72.2% of triangles left at 0.00833 deviation, against 67.5% at
+    0.00523).  Bucketing by ``volume_epsilon`` turns those exact ties into one
+    deterministic tie, which the QEM cost then breaks.
+
+    Phase 6 section 3 splits the scan in two.  Gates 1-5 are cheap and run in
+    target order; the surface gate is the expensive one -- with it on, 68-85%
+    of a run is reference queries (section 2.1) -- so it runs in *key* order
+    and stops at the first target that passes.  That is the same element:
+    "smallest key among the targets passing every gate" and "first target
+    passing the surface gate while walking in key order" describe one member of
+    one set, and the key cannot tie because ``target`` is its last component.
+    Measured over 1286 vertices: the same winner every time, 75-83% fewer
+    queries, and where a winner exists it is the top-ranked target 100% of the
+    time (section 2.4).
+    """
+
+    targets = sorted(topo.v_neighbors.get(vertex_id, ()))
+    surviving: list[tuple[tuple[int, float, int], np.ndarray, float]] = []
+    # Section 3.3, binding: rejection reasons are collected per target so the
+    # recorded one can follow target order even though the surface gate walks
+    # in key order.
+    reasons: dict[int, str] = {}
+
+    # Section 2.5, the E3a premise: a merge replaces the source with a target
+    # the star already contains, so the new patch's index set is a subset of
+    # the old one's -- for every target.  ``patch_volume_delta`` would rederive
+    # the same origin, the same old patch and the same old normals once per
+    # target; here they are computed once per vertex, from the same inputs, so
+    # every value stays bit-identical (B2) while the valence-squared work
+    # disappears.
+    rows = topo.vert_rows
+    star_faces = tuple(sorted(topo.v_tris.get(vertex_id, ())))
+    if not targets or not star_faces:
+        # A vertex with no star has no merge and no reason to report one; the
+        # single-pass scan reached the same answer by falling out of an empty
+        # loop.
+        if stats is not None:
+            stats.record_candidate_plan(len(targets), 0)
+            stats.record_fuse_scan(len(targets), 0)
+            stats.record_surface_gate(0, first_rank_hit=False)
+        return None, "fuse_targets_exhausted"
+    star_tris = topo.tris[list(star_faces)]
+    origin = topo.verts[np.unique(star_tris.ravel())].mean(axis=0, dtype=np.float64)
+    old_patch_volume = _fuse_patch_signed_volume(topo.verts, star_tris, origin)
+    old_normals = {
+        face: triangle_normal_from_rows(rows, tuple(map(int, topo.tris[face])))
+        for face in star_faces
+    }
+
+    for target in targets:
+        # Gates 1 and 2: link condition, then the rewired patch itself.  The
+        # scan never needs the edge and adjacency bookkeeping ``simulate``
+        # derives on top of that, so it takes the row twin (section 4.3).
+        candidate, reason = topo.simulate_rows(vertex_id, target)
+        if candidate is None:
+            reasons[target] = reason or "fuse_targets_exhausted"
+            continue
+        new_tris = candidate.rewired_tris
+        if CHECK_FUSE_HOIST_INVARIANT:
+            assert {index for tri in new_tris for index in tri} <= {
+                int(index) for index in star_tris.ravel()
+            }, (vertex_id, target)
+        reason = collapse_normal_flip_reason_from_rows(
+            rows,
+            [old_normals[face] for face in candidate.rewired_faces],
+            new_tris,
+        )
+        if reason is not None:
+            reasons[target] = reason
+            continue
+        reason = collapse_triangle_quality_reason_from_rows(
+            rows,
+            new_tris,
+            options.min_triangle_angle_deg,
+        )
+        if reason is not None:
+            reasons[target] = reason
+            continue
+        # E3a, not E3b: the new half of the volume stays in numpy.  Moving it
+        # to a row kernel measured 12.4x against 5.3x on the scan, but the last
+        # ulp of dV drifts on curved input, and section 5 rules that out.
+        new_patch = np.asarray(new_tris, dtype=np.int32).reshape((-1, 3))
+        delta_volume = (
+            _fuse_patch_signed_volume(topo.verts, new_patch, origin)
+            - old_patch_volume
+        )
+        local_evaluation = volume_state.evaluate_max_local_volume_drift(
+            delta_volume,
+            options.max_local_volume_drift,
+        )
+        if local_evaluation.rejection_reason is not None:
+            reasons[target] = local_evaluation.rejection_reason
+            continue
+        surviving.append(
+            (
+                (
+                    round(abs(delta_volume) / volume_epsilon),
+                    directional_endpoint_cost(topo.verts, quadrics, vertex_id, target),
+                    int(target),
+                ),
+                new_patch,
+                delta_volume,
+            )
+        )
+    surviving.sort(key=lambda candidate: candidate[0])
+
+    winner: tuple[int, float, float, float] | None = None
+    surface_gate_queries = 0
+    first_rank_hit = False
+    for rank, (key, new_patch, delta_volume) in enumerate(surviving):
+        if not surface_shape_enabled:
+            # Volume-only traversal has no hard shape gate and no geometric
+            # priority key, so the smallest key wins outright and the immutable
+            # reference is never queried.
+            winner = (key[2], delta_volume, 0.0, 0.0)
+            break
+        assert reference is not None
+        # Section 5 of the Phase 5 handoff, binding: go through the patch
+        # evaluator, not straight to reference.nearest().  On a crease the
+        # nearest face is a tie between two planes 90 degrees apart, and only
+        # evaluate_surface_patch knows to resolve that tie toward the candidate
+        # normal when the reference offers the query.  It is the same patch
+        # ``evaluate_collapse_surface`` would forward.
+        surface_gate_queries += 1
+        surface_evaluation = evaluate_surface_patch(
+            topo.verts,
+            new_patch,
+            reference,
+            initial_bbox_diagonal,
+            options.max_surface_distance_ratio,
+            options.max_normal_deviation_deg,
+        )
+        if surface_evaluation.rejection_reason is not None:
+            reasons[key[2]] = surface_evaluation.rejection_reason
+            continue
+        winner = (
+            key[2],
+            delta_volume,
+            surface_evaluation.max_surface_distance / initial_bbox_diagonal,
+            surface_evaluation.max_normal_deviation_deg,
+        )
+        first_rank_hit = rank == 0
+        break
+
+    if stats is not None:
+        # A merge runs no cavity enumeration, so it reports zero triangulation
+        # attempts.
+        stats.record_candidate_plan(len(topo.v_neighbors.get(vertex_id, ())), 0)
+        stats.record_fuse_scan(len(targets), len(surviving))
+        stats.record_surface_gate(surface_gate_queries, first_rank_hit=first_rank_hit)
+
+    if winner is None:
+        # Nothing passed, so every target failed and every reason is in hand --
+        # including the surface-gate ones, because a walk that finds no winner
+        # is a walk that queried every survivor.  Section 3.3 then picks the
+        # same one the single-pass scan used to leave in ``last_reason``: the
+        # failure of the largest target id.
+        return None, (reasons[max(reasons)] if reasons else "fuse_targets_exhausted")
+
+    target, delta_volume, distance_ratio, sampled_normal_deviation = winner
+    # Section 4.3: the accept path always goes through ``simulate``, so
+    # ``apply`` and ``CollapseDelta`` keep exactly one producer.  That is one
+    # full simulation per candidate vertex instead of one per target.
+    delta, reason = topo.simulate(vertex_id, target)
+    if delta is None:  # pragma: no cover - simulate_rows already admitted it
+        raise AssertionError(
+            f"simulate rejected the merge simulate_rows accepted: {reason}"
+        )
+    return (
+        FusePlan(
+            delta=delta,
+            candidate_refresh_vertices=fuse_refresh_vertices(topo, delta),
+            local_volume_delta=delta_volume,
+            geometric_error=distance_ratio,
+            sampled_surface_distance_ratio=distance_ratio,
+            sampled_normal_deviation_deg=sampled_normal_deviation,
+        ),
+        None,
+    )
+
+
 def simplify(
     verts: np.ndarray,
     tris: np.ndarray,
@@ -1245,17 +1507,7 @@ def simplify(
         vertex_id: int,
         record_rejections: bool,
     ) -> tuple[FusePlan | None, str | None]:
-        """Best half-edge merge out of ``vertex_id`` (handoff section 4.2).
-
-        Every one-ring target is simulated and gated; the winner is the smallest
-        ``(bucket(|dV|), QEM directional cost, target)``.  Stopping at the first
-        zero-volume target is forbidden: along a crease several targets are
-        bit-for-bit zero, so that rule would make the result depend on adjacency
-        iteration order rather than on geometry -- and it measured worse besides
-        (sphere: 72.2% of triangles left at 0.00833 deviation, against 67.5% at
-        0.00523).  Bucketing by ``volume_epsilon`` turns those exact ties into
-        one deterministic tie, which the QEM cost then breaks.
-        """
+        """Cache and reason-bookkeeping wrapper around ``select_fuse_candidate``."""
 
         cached = fuse_cache.get(vertex_id)
         if cached is not None:
@@ -1265,93 +1517,22 @@ def simplify(
             return cached_plan, cached_reason
 
         assert quadrics is not None
-        best_key: tuple[int, float, int] | None = None
-        best_plan: FusePlan | None = None
-        last_reason: str | None = None
-        for target in sorted(topo.v_neighbors.get(vertex_id, ())):
-            # Gates 1 and 2: link condition, then the simulated patch itself.
-            delta, reason = topo.simulate(vertex_id, target)
-            if delta is None:
-                last_reason = reason
-                continue
-            reason = collapse_normal_flip_reason(topo.verts, topo.tris, delta)
-            if reason is not None:
-                last_reason = reason
-                continue
-            reason = collapse_triangle_quality_reason(
-                topo.verts,
-                delta,
-                options.min_triangle_angle_deg,
-            )
-            if reason is not None:
-                last_reason = reason
-                continue
-            delta_volume = collapse_volume_delta(topo.verts, topo.tris, delta)
-            local_evaluation = volume_state.evaluate_max_local_volume_drift(
-                delta_volume,
-                options.max_local_volume_drift,
-            )
-            if local_evaluation.rejection_reason is not None:
-                last_reason = local_evaluation.rejection_reason
-                continue
-            if surface_shape_enabled:
-                assert reference is not None
-                # Section 5, binding: go through evaluate_collapse_surface, not
-                # straight to reference.nearest().  On a crease the nearest face
-                # is a tie between two planes 90 degrees apart, and only
-                # evaluate_surface_patch knows to resolve that tie toward the
-                # candidate normal when the reference offers the query.
-                surface_evaluation = evaluate_collapse_surface(
-                    topo.verts,
-                    delta,
-                    reference,
-                    initial_bbox_diagonal,
-                    options.max_surface_distance_ratio,
-                    options.max_normal_deviation_deg,
-                )
-                if surface_evaluation.rejection_reason is not None:
-                    last_reason = surface_evaluation.rejection_reason
-                    continue
-                distance_ratio = (
-                    surface_evaluation.max_surface_distance / initial_bbox_diagonal
-                )
-                sampled_normal_deviation = surface_evaluation.max_normal_deviation_deg
-            else:
-                distance_ratio = 0.0
-                sampled_normal_deviation = 0.0
-
-            key = (
-                round(abs(delta_volume) / volume_epsilon),
-                directional_endpoint_cost(topo.verts, quadrics, vertex_id, target),
-                int(target),
-            )
-            if best_key is not None and key >= best_key:
-                continue
-            best_key = key
-            best_plan = FusePlan(
-                delta=delta,
-                candidate_refresh_vertices=fuse_refresh_vertices(topo, delta),
-                local_volume_delta=delta_volume,
-                geometric_error=distance_ratio,
-                sampled_surface_distance_ratio=distance_ratio,
-                sampled_normal_deviation_deg=sampled_normal_deviation,
-            )
-
-        if stats is not None:
-            # A merge runs no cavity enumeration, so it reports zero
-            # triangulation attempts -- but it is not the cheap primitive the
-            # handoff expected: scanning every one-ring target through the
-            # numpy patch helpers measured 7-10x the cost of removal's
-            # row-based first-fit path.  See the implementation record, 12.3.
-            stats.record_candidate_plan(len(topo.v_neighbors.get(vertex_id, ())), 0)
-        if best_plan is None:
-            rejection_reason = last_reason or "fuse_targets_exhausted"
-            fuse_cache[vertex_id] = (None, rejection_reason)
-            if record_rejections:
-                record_rejection(rejection_reason, "fuse")
-            return None, rejection_reason
-        fuse_cache[vertex_id] = (best_plan, None)
-        return best_plan, None
+        plan, rejection_reason = select_fuse_candidate(
+            topo,
+            vertex_id,
+            options=options,
+            volume_state=volume_state,
+            quadrics=quadrics,
+            volume_epsilon=volume_epsilon,
+            surface_shape_enabled=surface_shape_enabled,
+            reference=reference,
+            initial_bbox_diagonal=initial_bbox_diagonal,
+            stats=stats,
+        )
+        fuse_cache[vertex_id] = (plan, rejection_reason)
+        if plan is None and record_rejections:
+            record_rejection(rejection_reason, "fuse")
+        return plan, rejection_reason
 
     def within_total_budget(plan: VertexRemovalPlan | FusePlan) -> bool:
         return (

@@ -199,6 +199,22 @@ class CollapseDelta:
 
 
 @dataclass(frozen=True)
+class CollapseRows:
+    """The gate-relevant half of a collapse, without the numpy patch.
+
+    ``simulate`` also derives the edge, adjacency and quadric bookkeeping that
+    ``apply`` needs.  A candidate scan reads none of it -- it only gates the
+    rewritten triangles -- so ``simulate_rows`` stops here and the accepted
+    candidate is realised once, through ``simulate`` (Phase 6, section 4.3).
+    """
+
+    source: int
+    target: int
+    rewired_faces: tuple[int, ...]
+    rewired_tris: tuple[tuple[int, int, int], ...]
+
+
+@dataclass(frozen=True)
 class VertexRemovalPlan:
     """A deterministic, non-mutating vertex-removal and cavity patch plan."""
 
@@ -463,6 +479,73 @@ class Topology:
             tuple(sorted(adjacency_changed)),
             (target,),
         ), None
+
+    def simulate_rows(self, source: int, target: int) -> tuple[CollapseRows | None, str | None]:
+        """Row-kernel twin of ``simulate`` for the candidate scan.
+
+        The same gates in the same order -- link condition, duplicate or
+        degenerate rewires, duplicate faces -- decided on plain float rows
+        instead of numpy patches, and returning only what a gate reads.  The
+        two are held to the same decision by an equivalence test over every
+        vertex-target pair of every fixture (Phase 6, section 9, T2), and this
+        one is never on the accept path: a winner is always realised through
+        ``simulate`` so that ``apply`` keeps its single contract.
+        """
+
+        reason = self.link_condition_reason(source, target)
+        if reason is not None:
+            return None, reason
+
+        rows = self.vert_rows
+        removed: list[int] = []
+        rewired: list[int] = []
+        new_tris: list[tuple[int, int, int]] = []
+        for face_index in sorted(self.v_tris[source]):
+            tri = self.tris[face_index]
+            a, b, c = int(tri[0]), int(tri[1]), int(tri[2])
+            if a == target or b == target or c == target:
+                removed.append(face_index)
+                continue
+            rewired.append(face_index)
+            new_tris.append(
+                (
+                    target if a == source else a,
+                    target if b == source else b,
+                    target if c == source else c,
+                )
+            )
+
+        for a, b, c in new_tris:
+            if a == b or b == c or a == c:
+                return None, "duplicate_or_degenerate"
+            pa = rows[a]
+            pb = rows[b]
+            pc = rows[c]
+            ux, uy, uz = pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]
+            vx, vy, vz = pc[0] - pa[0], pc[1] - pa[1], pc[2] - pa[2]
+            nx = uy * vz - uz * vy
+            ny = uz * vx - ux * vz
+            nz = ux * vy - uy * vx
+            if math.sqrt(nx * nx + ny * ny + nz * nz) <= GEOMETRY_EPSILON:
+                return None, "duplicate_or_degenerate"
+
+        changed_faces = set(removed) | set(rewired)
+        new_keys: set[FaceKey] = set()
+        for tri in new_tris:
+            key: FaceKey = tuple(sorted(tri))
+            if key in new_keys:
+                return None, "duplicate_or_degenerate"
+            if any(
+                face_index not in changed_faces
+                for face_index in self._face_tris.get(key, ())
+            ):
+                return None, "duplicate_or_degenerate"
+            new_keys.add(key)
+
+        return (
+            CollapseRows(int(source), int(target), tuple(rewired), tuple(new_tris)),
+            None,
+        )
 
     def apply(self, delta: CollapseDelta) -> None:
         if not self.v_alive[delta.source]:

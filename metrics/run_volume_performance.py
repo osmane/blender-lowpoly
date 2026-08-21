@@ -398,6 +398,12 @@ def main() -> None:
     parser.add_argument("--max-local-volume-drift", type=float, default=0.005)
     parser.add_argument("--max-total-volume-drift", type=float, default=0.01)
     parser.add_argument(
+        "--simplify-primitive",
+        choices=("REMOVAL", "FUSE", "BOTH"),
+        default="REMOVAL",
+        help="Candidate primitive used by the core simplifier",
+    )
+    parser.add_argument(
         "--shape-profile",
         choices=tuple(SHAPE_PROFILES),
         default="shape-off",
@@ -408,8 +414,8 @@ def main() -> None:
     args = parser.parse_args(_after_double_dash())
     if args.repeats < 1:
         raise ValueError("repeats must be at least one")
-    if args.warmups < 1:
-        raise ValueError("warmups must be at least one")
+    if args.warmups < 0:
+        raise ValueError("warmups must be non-negative")
     if not 0.0 <= args.max_local_volume_drift <= 1.0:
         raise ValueError("max-local-volume-drift must satisfy 0 <= value <= 1")
     if not 0.0 <= args.max_total_volume_drift <= 1.0:
@@ -439,6 +445,7 @@ def main() -> None:
 
     options = SimplifyOptions(
         optimization_mode="VOLUME_LIMIT",
+        simplify_primitive=args.simplify_primitive,
         max_local_volume_drift=args.max_local_volume_drift,
         max_total_volume_drift=args.max_total_volume_drift,
         **SHAPE_PROFILES[args.shape_profile],
