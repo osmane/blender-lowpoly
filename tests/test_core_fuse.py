@@ -131,9 +131,8 @@ def main() -> None:
     cases.append("removal_mode_leaves_the_phase5_counters_and_reason_keys_inert")
 
     # ------------------------------------------------------------------ R2 --
-    # Phase 8 opens the validated FUSE core strategy in both boundary modes.
-    # BOTH retains the safe removal fallback until its own slice passes, and
-    # the add-on adapter remains removal-only.
+    # Phase 8 opens the validated FUSE and BOTH core strategies in both
+    # boundary modes while the add-on adapter remains removal-only.
     flag_verts, flag_tris = flag_grid(8, 6)
     open_options = SimplifyOptions(
         open_mesh_enabled=True,
@@ -177,22 +176,22 @@ def main() -> None:
     assert simplify_fuse.boundary_removed_count > 0
     assert _fingerprint(simplify_fuse_mesh) != _fingerprint(open_removal_mesh)
     for boundary_mode in ("PRESERVE", "SIMPLIFY"):
-        expected_mesh, expected_report = _run_open(
-            replace(open_options, boundary_mode=boundary_mode)
-        )
-        forced_mesh, forced = _run_open(
+        both_mesh, both = _run_open(
             replace(
                 open_options,
                 simplify_primitive="BOTH",
                 boundary_mode=boundary_mode,
+                max_boundary_distance_ratio=1.0,
             )
         )
-        assert forced.simplify_primitive == "REMOVAL", boundary_mode
-        assert forced.accepted_fuses == 0
-        assert any("vertex removal only" in warning for warning in forced.warnings)
-        assert _fingerprint(forced_mesh) == _fingerprint(expected_mesh)
-        assert forced.committed_removals == expected_report.committed_removals
-    cases.append("open_fuse_is_enabled_one_strategy_at_a_time")
+        assert both.simplify_primitive == "BOTH", boundary_mode
+        assert both.accepted_fuses > 0
+        assert both.accepted_removals + both.accepted_fuses == (
+            both.committed_removals
+        )
+        assert not any("fuse primitive was disabled" in warning for warning in both.warnings)
+        assert _fingerprint(both_mesh) != _fingerprint(open_removal_mesh)
+    cases.append("open_fuse_and_both_are_enabled_in_the_core")
 
     # ------------------------------------------------------------------ T1 --
     # Section 2.1, reproduced exactly: on the 4x4 cube not one of the 36 crease

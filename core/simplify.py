@@ -601,6 +601,55 @@ class SelectedOperation:
     tie_win: bool = False
 
 
+def _select_competing_operation(
+    removal_plan: VertexRemovalPlan,
+    fuse_plan: FusePlan,
+    *,
+    volume_state: VolumeState | OpenVolumeState,
+    total_budget_limit: float,
+    open_mode: bool,
+    volume_epsilon: float,
+) -> SelectedOperation:
+    """Choose one admissible primitive using the mode's comparable local key."""
+
+    def fits(plan: VertexRemovalPlan | FusePlan) -> bool:
+        return (
+            volume_state.evaluate_max_total_volume_drift(
+                plan.local_volume_delta,
+                total_budget_limit,
+            ).rejection_reason
+            is None
+        )
+
+    removal_fits = fits(removal_plan)
+    fuse_fits = fits(fuse_plan)
+    if removal_fits != fuse_fits:
+        winner = removal_plan if removal_fits else fuse_plan
+        primitive = "removal" if removal_fits else "fuse"
+        return SelectedOperation(winner, primitive)
+
+    if open_mode:
+        removal_bucket = round(
+            removal_plan.local_displacement_ratio / THRESHOLD_TOLERANCE
+        )
+        fuse_bucket = round(
+            fuse_plan.local_displacement_ratio / THRESHOLD_TOLERANCE
+        )
+        if removal_bucket == fuse_bucket:
+            return SelectedOperation(fuse_plan, "fuse", True)
+        if fuse_bucket < removal_bucket:
+            return SelectedOperation(fuse_plan, "fuse")
+        return SelectedOperation(removal_plan, "removal")
+
+    removal_drift = abs(removal_plan.local_volume_delta)
+    fuse_drift = abs(fuse_plan.local_volume_delta)
+    if abs(removal_drift - fuse_drift) <= volume_epsilon:
+        return SelectedOperation(fuse_plan, "fuse", True)
+    if fuse_drift < removal_drift:
+        return SelectedOperation(fuse_plan, "fuse")
+    return SelectedOperation(removal_plan, "removal")
+
+
 def _triangle_edges(tri: np.ndarray) -> tuple[tuple[int, int], ...]:
     a, b, c = map(int, tri)
     return tuple(tuple(sorted(edge)) for edge in ((a, b), (b, c), (c, a)))
@@ -1338,12 +1387,13 @@ def simplify(
     topo.validate_invariants()
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
     # Phase 8 is opened one validated strategy at a time.  The direct core can
-    # run FUSE in both boundary modes; BOTH keeps the safe removal fallback
-    # until its own slice passes.  The add-on adapter
+    # run FUSE and BOTH in both boundary modes.  The add-on adapter
     # still normalises every Open request to REMOVAL during these core slices.
     effective_primitive = options.simplify_primitive
-    open_fuse = open_mode and effective_primitive == "FUSE"
-    if open_mode and effective_primitive != "REMOVAL" and not open_fuse:
+    open_phase8_primitive = (
+        open_mode and effective_primitive in ("FUSE", "BOTH")
+    )
+    if open_mode and effective_primitive != "REMOVAL" and not open_phase8_primitive:
         effective_primitive = "REMOVAL"
         report.warnings.append(
             "Open Mesh mode supports vertex removal only; "
@@ -1611,15 +1661,6 @@ def simplify(
             record_rejection(rejection_reason, "fuse")
         return plan, rejection_reason
 
-    def within_total_budget(plan: VertexRemovalPlan | FusePlan) -> bool:
-        return (
-            volume_state.evaluate_max_total_volume_drift(
-                plan.local_volume_delta,
-                total_budget_limit,
-            ).rejection_reason
-            is None
-        )
-
     def build_operation(
         vertex_id: int,
         record_rejections: bool,
@@ -1648,29 +1689,20 @@ def simplify(
         if removal_plan is None:
             return SelectedOperation(fuse_plan, "fuse"), None
 
-        # Section 5 keeps the accumulated budget inside the gate set, so a
-        # candidate that would overrun it must not win the comparison.  When
-        # neither fits, the section 4.3 winner is returned anyway and the pass
-        # loop records the total-drift rejection exactly as it always has.
-        removal_fits = within_total_budget(removal_plan)
-        fuse_fits = within_total_budget(fuse_plan)
-        if removal_fits != fuse_fits:
-            winner = removal_plan if removal_fits else fuse_plan
-            primitive = "removal" if removal_fits else "fuse"
-            return SelectedOperation(winner, primitive), None
-
-        removal_drift = abs(removal_plan.local_volume_delta)
-        fuse_drift = abs(fuse_plan.local_volume_delta)
-        if abs(removal_drift - fuse_drift) <= volume_epsilon:
-            # Section 4.3, fixed rule: a tie goes to fuse, because no
-            # surviving vertex leaves the original surface -- the cube corners
-            # measure 0.00000 deviation.  The handoff's second reason, that
-            # fuse candidates are cheaper, did not survive measurement (12.3),
-            # but the first one carries the rule on its own.
-            return SelectedOperation(fuse_plan, "fuse", True), None
-        if fuse_drift < removal_drift:
-            return SelectedOperation(fuse_plan, "fuse"), None
-        return SelectedOperation(removal_plan, "removal"), None
+        # Total admissibility remains part of the gate set.  Closed compares
+        # raw local dV exactly as before; Open compares the dimensionless local
+        # displacement buckets shared by the two primitives.
+        return (
+            _select_competing_operation(
+                removal_plan,
+                fuse_plan,
+                volume_state=volume_state,
+                total_budget_limit=total_budget_limit,
+                open_mode=open_mode,
+                volume_epsilon=volume_epsilon,
+            ),
+            None,
+        )
 
     def apply_operation(selection: SelectedOperation, pass_id: int) -> int:
         """Commit one operation and return the highest valence it left behind."""
