@@ -2,7 +2,7 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Bağlayıcı sözleşme `bcc000c` ile commit edildi; Phase 8 motor uygulaması başlamadı
+**Durum:** Dilim 1 boundary-aware topology `343ea5a` ile geçti; Dilim 2 başlamadı
 
 **Taban branch:** `phase7-ui-hierarchy`
 
@@ -594,8 +594,8 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 | Dilim | Durum | Commit | Ölçülen sonuç | Foreground | Not |
 |---|---|---|---|---|---|
 | Sözleşme | Geçti | `bcc000c` | 3 küçük fixture candidate probu; max 319 T | Gerekmez | 646 satır; motor değişikliği yok |
-| 0 — Preflight | Bekliyor | — | — | — | Baseline yeniden ölçülecek |
-| 1 — Topology | Bekliyor | — | — | — | — |
+| 0 — Preflight | Geçti | — (kod değişikliği yok) | Core Fuse 12/12; Open Simplify 14/14; Open Topology 11/11; Open Hole Fill 7/7; Phase 6 performance 10/10; baseline SHA-256 eşit; candidate probu birebir; max 5.120 T | Gerekmez | `phase8-open-halfedge-collapse`; Closed scan ratio 1,613–1,742x; query reduction %75,00–83,28; `docs/images/` untracked sınırı korundu |
+| 1 — Topology | Geçti | `343ea5a` | Phase 8 Topology 7/7; Open Topology 11/11; Core Fuse 12/12; max 319 T | Gerekmez | 104 boundary yönünde row/full parity ve bağımsız apply invariant'ı; 4 bridge + yönlü `boundary_target` reddi donduruldu |
 | 2 — PRESERVE Fuse | Bekliyor | — | — | — | — |
 | 3 — SIMPLIFY Fuse | Bekliyor | — | — | — | — |
 | 4 — Automatic | Bekliyor | — | — | — | — |
