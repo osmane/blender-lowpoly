@@ -82,7 +82,7 @@ def _loops_match(source, result, atol: float = 1e-5) -> bool:
 
 def _open_settings(**overrides) -> None:
     settings = bpy.context.scene.volulithe_settings
-    settings.open_mesh_enabled = True
+    settings.mesh_type = "OPEN"
     settings.open_goal = "TARGET_RATIO"
     settings.target_ratio = 0.60
     settings.max_open_local_displacement_ratio = 0.01
@@ -115,10 +115,12 @@ def main() -> None:
     _clear_scene()
     addon.register()
     try:
-        assert ui_module.VOLULITHE_PT_open_mesh.bl_category == "VoluLithe"
-        assert ui_module.VOLULITHE_PT_open_mesh.bl_label == "Open Mesh"
+        assert ui_module.VOLULITHE_PT_main.bl_category == "VoluLithe"
+        assert ui_module.VOLULITHE_PT_result.bl_category == "VoluLithe"
+        assert not hasattr(ui_module, "VOLULITHE_PT_open_mesh")
         settings = bpy.context.scene.volulithe_settings
         assert settings.open_mesh_enabled is False
+        assert settings.mesh_type == "CLOSED"
         assert settings.open_goal == "TARGET_RATIO"
         assert settings.boundary_mode == "PRESERVE"
         assert np.isclose(settings.max_open_local_displacement_ratio, 0.005)
@@ -128,7 +130,7 @@ def main() -> None:
         options = settings.to_options()
         assert options.open_mesh_enabled is False
         assert options.max_fill_loop_edges == 64
-        passed.append("open_panel_registers_with_conservative_defaults")
+        passed.append("open_mode_registers_with_conservative_defaults")
 
         flag_verts, flag_tris = flag_grid(10, 8)
         flag = _object("open_flag", flag_verts, flag_tris)
@@ -136,7 +138,7 @@ def main() -> None:
         settings.open_mesh_enabled = False
         issue = preflight(bpy.context, flag)
         assert issue is not None and issue.code == "open_mesh_unsupported"
-        assert "Open Mesh panel" in issue.action
+        assert "Select Open Mesh" in issue.action
         _expect_error_cancel()
         assert preflight(bpy.context, flag, open_mesh=True) is None
         passed.append("boundary_input_is_gated_by_the_open_mesh_toggle")
@@ -324,7 +326,7 @@ def main() -> None:
         # R1 through the add-on: the closed path is untouched while the toggle
         # is off, whatever the open properties are set to.
         settings = bpy.context.scene.volulithe_settings
-        settings.open_mesh_enabled = False
+        settings.mesh_type = "CLOSED"
         settings.max_open_local_displacement_ratio = 1.0
         settings.max_open_total_volume_ratio = 1.0
         settings.temp_hole_fill = True

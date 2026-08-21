@@ -117,10 +117,11 @@ def main() -> None:
         flag_verts, flag_tris = flag_grid(8, 6)
         _object("flag", flag_verts, flag_tris)
         settings = bpy.context.scene.volulithe_settings
-        settings.open_mesh_enabled = True
+        settings.mesh_type = "OPEN"
         settings.open_goal = "TARGET_RATIO"
         settings.target_ratio = 0.60
         settings.simplify_primitive = "FUSE"
+        assert settings.to_options().simplify_primitive == "REMOVAL"
         settings.max_open_local_displacement_ratio = 0.01
         settings.max_open_total_volume_ratio = 0.05
         assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
@@ -129,8 +130,9 @@ def main() -> None:
         assert report.simplify_primitive == "REMOVAL"
         assert report.accepted_fuses == 0
         warnings = json.loads(report.warnings_json)
-        assert any("vertex removal only" in warning for warning in warnings), warnings
-        passed.append("open_mesh_falls_back_to_removal_and_reports_it")
+        assert not any("vertex removal only" in warning for warning in warnings), warnings
+        assert settings.simplify_primitive == "FUSE"
+        passed.append("open_ui_requests_removal_without_losing_the_closed_method")
     finally:
         addon.unregister()
 
