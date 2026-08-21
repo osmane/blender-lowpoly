@@ -601,6 +601,23 @@ class SelectedOperation:
     tie_win: bool = False
 
 
+def fuse_endpoint_reason(
+    source: int,
+    target: int,
+    real_vertex_count: int | None,
+) -> str | None:
+    """Reject a temporary-fill collapse touching a virtual cap vertex."""
+
+    if real_vertex_count is None:
+        return None
+    limit = int(real_vertex_count)
+    return (
+        "virtual_fuse_endpoint"
+        if int(source) >= limit or int(target) >= limit
+        else None
+    )
+
+
 def _select_competing_operation(
     removal_plan: VertexRemovalPlan,
     fuse_plan: FusePlan,
@@ -1087,6 +1104,7 @@ def select_fuse_candidate(
     reference: ReferenceSurface | None,
     initial_bbox_diagonal: float,
     stats: SimplifyStats | None = None,
+    fuse_endpoint_limit: int | None = None,
 ) -> tuple[FusePlan | None, str | None]:
     """Best half-edge merge out of ``vertex_id`` (Phase 5 handoff section 4.2).
 
@@ -1114,6 +1132,17 @@ def select_fuse_candidate(
     """
 
     open_mode = bool(getattr(volume_state, "is_open_mesh", False))
+    if fuse_endpoint_limit is not None:
+        fuse_endpoint_limit = int(fuse_endpoint_limit)
+        if not 0 < fuse_endpoint_limit <= len(topo.verts):
+            raise ValueError("fuse_endpoint_limit must be within the vertex array")
+        endpoint_reason = fuse_endpoint_reason(
+            vertex_id,
+            vertex_id,
+            fuse_endpoint_limit,
+        )
+        if endpoint_reason is not None:
+            return None, endpoint_reason
     targets = sorted(topo.v_neighbors.get(vertex_id, ()))
     surviving: list[
         tuple[tuple[int, float, int], np.ndarray, float, float]
@@ -1176,6 +1205,14 @@ def select_fuse_candidate(
     }
 
     for target in targets:
+        endpoint_reason = fuse_endpoint_reason(
+            vertex_id,
+            target,
+            fuse_endpoint_limit,
+        )
+        if endpoint_reason is not None:
+            reasons[target] = endpoint_reason
+            continue
         # Gates 1 and 2: link condition, then the rewired patch itself.  The
         # scan never needs the edge and adjacency bookkeeping ``simulate``
         # derives on top of that, so it takes the row twin (section 4.3).
@@ -1357,6 +1394,7 @@ def simplify(
     volume_state: VolumeState | OpenVolumeState,
     options: SimplifyOptions,
     stats: SimplifyStats | None = None,
+    fuse_endpoint_limit: int | None = None,
 ) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
     """Run the Phase 3 vertex-removal, pass-based simplifier.
 
@@ -1385,6 +1423,10 @@ def simplify(
 
     topo = Topology(verts, tris, allow_boundary=open_mode)
     topo.validate_invariants()
+    if fuse_endpoint_limit is not None:
+        fuse_endpoint_limit = int(fuse_endpoint_limit)
+        if not 0 < fuse_endpoint_limit <= len(topo.verts):
+            raise ValueError("fuse_endpoint_limit must be within the vertex array")
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
     # Phase 8 is opened one validated strategy at a time.  The direct core can
     # run FUSE and BOTH in both boundary modes.  The add-on adapter
@@ -1655,6 +1697,7 @@ def simplify(
             reference=reference,
             initial_bbox_diagonal=initial_bbox_diagonal,
             stats=stats,
+            fuse_endpoint_limit=fuse_endpoint_limit,
         )
         fuse_cache[vertex_id] = (plan, rejection_reason)
         if plan is None and record_rejections:
@@ -1712,6 +1755,13 @@ def simplify(
             topo.apply_vertex_removal(plan, pass_id)
         else:
             delta = plan.delta
+            endpoint_reason = fuse_endpoint_reason(
+                delta.source,
+                delta.target,
+                fuse_endpoint_limit,
+            )
+            if endpoint_reason is not None:  # pragma: no cover - planner invariant
+                raise AssertionError(endpoint_reason)
             topo.apply(delta)
             # Section 7: a merge takes the same creation stamp as a removal, so
             # the current-pass patch lock, the journal and the stopping rules

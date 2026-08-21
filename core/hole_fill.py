@@ -197,11 +197,6 @@ def simplify_with_temporary_fill(
         options,
         open_mesh_enabled=False,
         temp_hole_fill=False,
-        # Mode B hands the closed pipeline a scaffolded mesh, and a merge into
-        # a virtual cap vertex would rewire a real face onto geometry that is
-        # about to be stripped.  Section 9, R2 keeps Open Mesh on removal, and
-        # that includes the capped route.
-        simplify_primitive="REMOVAL",
         optimization_mode=(
             "TARGET_RATIO" if options.open_goal == "TARGET_RATIO" else "VOLUME_LIMIT"
         ),
@@ -214,6 +209,7 @@ def simplify_with_temporary_fill(
         reference=reference,
         volume_state=volume_state,
         options=closed_options,
+        fuse_endpoint_limit=fill.real_vertex_count,
     )
     stripped_verts, stripped_tris = strip_virtual_geometry(
         result_verts,
