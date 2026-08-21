@@ -2,7 +2,7 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 5 Temporary Hole Fill FUSE/BOTH `d7e31c7` ile geçti; Dilim 6 başlamadı
+**Durum:** Dilim 6 add-on/UI entegrasyonu `b12866e` ile geçti; Dilim 7 final kabul bekliyor
 
 **Taban branch:** `phase7-ui-hierarchy`
 
@@ -600,7 +600,7 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 | 3 — SIMPLIFY Fuse | Geçti | `efbca6c` | Phase 8 Boundary Fuse 5/5; Phase 8 Preserve Fuse 4/4; Open Simplify 14/14; Core Fuse 12/12; max 319 T | Gerekmez | Relaxed: flag 96→48 T / 18 boundary fuse, cylinder 96→47 T / 17; tight curved cylinder 0 boundary fuse; 3-edge hole 0; Removal baseline byte-identical |
 | 4 — Automatic | Geçti | `0f03461` | Phase 8 Open BOTH 6/6; Boundary Fuse 5/5; Core Fuse 12/12; Phase 6 performance 10/10 ve Closed baseline byte-identical; max 5.120 T | Gerekmez | Flag: 2 removal + 31 fuse / 8 tie; cylinder: 33 fuse / 4 tie; raw `|dV|` ters fixture'ında normalize oran kazandı; kalıcı journal sayaçları eşit |
 | 5 — Temporary Fill | Geçti | `d7e31c7` | Phase 8 Temp Fill Fuse 4/4; Open Hole Fill 7/7; Open BOTH 6/6; Phase 6 performance 10/10 ve Closed baseline byte-identical; max 5.120 T | Gerekmez | 2-hole sphere 318→222 T; FUSE/BOTH 48'er fuse, BOTH 17 tie; 6 cap yüzü strip'e kadar aynı; virtual source/target reddi ve sanal indeks temizliği geçti |
-| 6 — Add-on/UI | Bekliyor | — | — | — | — |
+| 6 — Add-on/UI | Geçti | `b12866e` | UI hierarchy 10/10; Blender Fuse 4/4; Blender Open 13/13; Phase 8 Open operator 5/5; max 319 T | Gerekmez | Open selector gerçek FUSE/BOTH aktarır; method round-trip korunur; tek Optimize + ortak Last Result; sürüm/paket adı 0.6.0 |
 | 7 — Final kabul | Bekliyor | — | — | Zorunlu | Foreground bitmeden tamamlanamaz |
 
 Her commit sonrası bu tablo gerçek commit hash'i, test sayısı, süre/ratio,
