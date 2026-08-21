@@ -20,7 +20,39 @@ def _primitive_changed(self, context) -> None:
         self.preserve_surface_shape = True
 
 
+def _get_mesh_type(self) -> int:
+    """Expose the legacy bool as a two-mode enum without storing new state."""
+
+    return 1 if self.open_mesh_enabled else 0
+
+
+def _set_mesh_type(self, value: int) -> None:
+    self.open_mesh_enabled = int(value) == 1
+
+
 class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
+    mesh_type: bpy.props.EnumProperty(
+        name="Mesh Type",
+        description="Choose the topology class of the input mesh",
+        items=(
+            (
+                "CLOSED",
+                "Closed Mesh",
+                "Optimize a watertight mesh with volume-aware constraints",
+                0,
+                0,
+            ),
+            (
+                "OPEN",
+                "Open Mesh",
+                "Optimize a manifold mesh that has boundary edges",
+                0,
+                1,
+            ),
+        ),
+        get=_get_mesh_type,
+        set=_set_mesh_type,
+    )
     optimization_mode: bpy.props.EnumProperty(
         name="Optimization Goal",
         description="Choose a triangle target or pass-based volume-limited vertex removal",

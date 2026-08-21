@@ -157,6 +157,118 @@ def _draw_result(layout, report) -> None:
     _draw_rejections(layout, report)
 
 
+def _draw_mesh_type(layout, settings) -> None:
+    layout.label(text="Mesh Type")
+    layout.prop(settings, "mesh_type", expand=True)
+
+
+def _draw_method(layout, settings, *, open_mode: bool) -> None:
+    if open_mode:
+        return
+    layout.label(text="Method")
+    layout.prop(settings, "simplify_primitive", text="")
+    if settings.simplify_primitive == "REMOVAL":
+        layout.label(text="Sharp edges resist vertex removal", icon="INFO")
+        return
+    layout.label(text="Merged vertices stay on the original surface", icon="INFO")
+    if (
+        settings.optimization_mode == "VOLUME_LIMIT"
+        and not settings.preserve_surface_shape
+    ):
+        layout.label(
+            text="Enable Preserve Surface Shape to protect sharp corners",
+            icon="ERROR",
+        )
+
+
+def _draw_shape_protection(layout, settings, *, open_mode: bool) -> None:
+    show_property = "show_open_advanced" if open_mode else "show_advanced"
+    expanded = getattr(settings, show_property)
+    row = layout.row(align=True)
+    row.prop(
+        settings,
+        show_property,
+        text="Advanced / Shape Protection"
+        if open_mode or settings.optimization_mode == "VOLUME_LIMIT"
+        else "Advanced",
+        icon="TRIA_DOWN" if expanded else "TRIA_RIGHT",
+        emboss=False,
+    )
+    if not expanded:
+        return
+
+    box = layout.box()
+    box.label(text="Shape Protection", icon="MODIFIER")
+    if open_mode or settings.optimization_mode == "VOLUME_LIMIT":
+        box.prop(settings, "preserve_surface_shape")
+    if open_mode:
+        if settings.open_goal == "TARGET_RATIO" or settings.preserve_surface_shape:
+            box.prop(settings, "max_surface_distance_ratio")
+            box.prop(settings, "max_normal_deviation_deg")
+            box.label(text="Minimum triangle angle: 5 degrees", icon="INFO")
+        box.separator()
+        box.label(text="Temporary Hole Fill", icon="MESH_CIRCLE")
+        box.prop(settings, "temp_hole_fill")
+        if settings.temp_hole_fill:
+            box.prop(settings, "max_fill_loop_edges")
+            box.prop(settings, "max_local_volume_drift")
+            box.prop(settings, "max_total_volume_drift")
+            box.label(text="Capped meshes use the closed volume budget", icon="INFO")
+            box.label(text="Sheet-like inputs fall back to the local criterion", icon="INFO")
+        return
+
+    if settings.optimization_mode == "VOLUME_LIMIT":
+        if settings.preserve_surface_shape:
+            box.prop(settings, "max_surface_distance_ratio")
+            box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
+            box.prop(settings, "max_normal_deviation_deg")
+            box.label(text="Minimum triangle angle: 5 degrees", icon="INFO")
+    else:
+        box.prop(settings, "max_local_volume_drift")
+        box.prop(settings, "max_surface_distance_ratio")
+        box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
+        box.prop(settings, "max_normal_deviation_deg")
+
+
+def _draw_closed_settings(layout, settings) -> None:
+    layout.label(text="Goal")
+    layout.prop(settings, "optimization_mode", expand=True)
+    if settings.optimization_mode == "VOLUME_LIMIT":
+        layout.prop(settings, "max_local_volume_drift")
+        layout.prop(settings, "max_total_volume_drift")
+        layout.label(text="Triangle count is not used as a stop target", icon="INFO")
+        layout.label(
+            text="Accumulated volume is checked per candidate and after each pass",
+            icon="INFO",
+        )
+    else:
+        layout.prop(settings, "target_ratio")
+        layout.prop(settings, "max_total_volume_drift")
+    layout.separator()
+    _draw_method(layout, settings, open_mode=False)
+    _draw_shape_protection(layout, settings, open_mode=False)
+
+
+def _draw_open_settings(layout, settings) -> None:
+    layout.label(text="Goal")
+    layout.prop(settings, "open_goal", expand=True)
+    if settings.open_goal == "TARGET_RATIO":
+        layout.prop(settings, "target_ratio")
+    else:
+        layout.label(text="Triangle count is not used as a stop target", icon="INFO")
+    layout.prop(settings, "max_open_local_displacement_ratio")
+    layout.prop(settings, "max_open_total_volume_ratio")
+    layout.label(text="Both limits are relative to the BBox diagonal", icon="INFO")
+    layout.label(text="Boundary")
+    layout.prop(settings, "boundary_mode", expand=True)
+    if settings.boundary_mode == "SIMPLIFY":
+        layout.prop(settings, "max_boundary_distance_ratio")
+        layout.label(text="Boundary loops stay closed but lose vertices", icon="INFO")
+    else:
+        layout.label(text="Boundary vertices are never removed", icon="LOCKED")
+    _draw_shape_protection(layout, settings, open_mode=True)
+
+
 class VOLULITHE_PT_main(bpy.types.Panel):
     bl_label = "VoluLithe"
     bl_idname = "VOLULITHE_PT_main"
@@ -168,74 +280,12 @@ class VOLULITHE_PT_main(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         settings = context.scene.volulithe_settings
-
+        _draw_mesh_type(layout, settings)
+        layout.separator()
         if settings.open_mesh_enabled:
-            note = layout.box()
-            note.label(text="Open Mesh mode is active", icon="MOD_EDGESPLIT")
-            note.label(text="Its settings live in the Open Mesh panel")
-
-        body = layout.column()
-        body.enabled = not settings.open_mesh_enabled
-
-        body.prop(settings, "optimization_mode", expand=True)
-        if settings.optimization_mode == "VOLUME_LIMIT":
-            body.prop(settings, "max_local_volume_drift")
-            body.prop(settings, "max_total_volume_drift")
-            body.label(text="Triangle count is not used as a stop target", icon="INFO")
-            body.label(
-                text="Accumulated volume is checked per candidate and after each pass",
-                icon="INFO",
-            )
+            _draw_open_settings(layout, settings)
         else:
-            body.prop(settings, "target_ratio")
-            body.prop(settings, "max_total_volume_drift")
-
-        body.separator()
-        body.prop(settings, "simplify_primitive")
-        if settings.simplify_primitive == "REMOVAL":
-            body.label(text="Sharp edges resist vertex removal", icon="INFO")
-        else:
-            body.label(
-                text="Merged vertices stay on the original surface",
-                icon="INFO",
-            )
-            if (
-                settings.optimization_mode == "VOLUME_LIMIT"
-                and not settings.preserve_surface_shape
-            ):
-                # Section 6.2: the volume budget alone does not protect corners,
-                # and Volume Limit is the only mode where the gate can be off.
-                body.label(
-                    text="Enable Preserve Surface Shape to protect sharp corners",
-                    icon="ERROR",
-                )
-
-        row = body.row(align=True)
-        row.prop(
-            settings,
-            "show_advanced",
-            text="Advanced / Shape Protection"
-            if settings.optimization_mode == "VOLUME_LIMIT"
-            else "Advanced",
-            icon="TRIA_DOWN" if settings.show_advanced else "TRIA_RIGHT",
-            emboss=False,
-        )
-        if settings.show_advanced:
-            box = body.box()
-            if settings.optimization_mode == "VOLUME_LIMIT":
-                box.label(text="Shape Protection", icon="MODIFIER")
-                box.prop(settings, "preserve_surface_shape")
-                if settings.preserve_surface_shape:
-                    box.prop(settings, "max_surface_distance_ratio")
-                    box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
-                    box.prop(settings, "max_normal_deviation_deg")
-                    box.label(text="Minimum triangle angle: 5 degrees", icon="INFO")
-            else:
-                box.prop(settings, "max_local_volume_drift")
-                box.prop(settings, "max_surface_distance_ratio")
-                box.label(text="Distance is relative to the BBox diagonal", icon="INFO")
-                box.prop(settings, "max_normal_deviation_deg")
-
+            _draw_closed_settings(layout, settings)
         layout.separator()
         layout.operator("object.volulithe_optimize", icon="MOD_DECIM")
 
@@ -246,77 +296,7 @@ class VOLULITHE_PT_result(bpy.types.Panel):
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
     bl_category = "VoluLithe"
-    bl_order = 2
+    bl_order = 1
 
     def draw(self, context):
         _draw_result(self.layout, context.scene.volulithe_report)
-
-
-class VOLULITHE_PT_open_mesh(bpy.types.Panel):
-    """Mode A: bound each removal by its local displacement, not by a global volume."""
-
-    bl_label = "Open Mesh"
-    bl_idname = "VOLULITHE_PT_open_mesh"
-    bl_space_type = "VIEW_3D"
-    bl_region_type = "UI"
-    bl_category = "VoluLithe"
-    bl_order = 1
-    bl_options = {"DEFAULT_CLOSED"}
-
-    def draw(self, context):
-        layout = self.layout
-        settings = context.scene.volulithe_settings
-
-        layout.prop(settings, "open_mesh_enabled")
-        if not settings.open_mesh_enabled:
-            layout.label(text="Simplifies meshes that have boundary edges", icon="INFO")
-            return
-
-        if settings.simplify_primitive != "REMOVAL":
-            # A boundary edge carries one face, so a merge across it cannot even
-            # be simulated yet; the operator falls back and says so.
-            layout.label(
-                text="Open Mesh currently supports vertex removal only",
-                icon="INFO",
-            )
-
-        layout.prop(settings, "open_goal", expand=True)
-        if settings.open_goal == "TARGET_RATIO":
-            layout.prop(settings, "target_ratio")
-        else:
-            layout.label(text="Triangle count is not used as a stop target", icon="INFO")
-        layout.prop(settings, "max_open_local_displacement_ratio")
-        layout.prop(settings, "max_open_total_volume_ratio")
-        layout.label(text="Both limits are relative to the BBox diagonal", icon="INFO")
-        layout.prop(settings, "boundary_mode", expand=True)
-        if settings.boundary_mode == "SIMPLIFY":
-            layout.prop(settings, "max_boundary_distance_ratio")
-            layout.label(text="Boundary loops stay closed but lose vertices", icon="INFO")
-        else:
-            layout.label(text="Boundary vertices are never removed", icon="LOCKED")
-
-        row = layout.row(align=True)
-        row.prop(
-            settings,
-            "show_open_advanced",
-            text="Advanced / Shape Protection",
-            icon="TRIA_DOWN" if settings.show_open_advanced else "TRIA_RIGHT",
-            emboss=False,
-        )
-        if settings.show_open_advanced:
-            box = layout.box()
-            box.label(text="Shape Protection", icon="MODIFIER")
-            box.prop(settings, "preserve_surface_shape")
-            if settings.open_goal == "TARGET_RATIO" or settings.preserve_surface_shape:
-                box.prop(settings, "max_surface_distance_ratio")
-                box.prop(settings, "max_normal_deviation_deg")
-                box.label(text="Minimum triangle angle: 5 degrees", icon="INFO")
-            box.separator()
-            box.label(text="Temporary Hole Fill", icon="MESH_CIRCLE")
-            box.prop(settings, "temp_hole_fill")
-            if settings.temp_hole_fill:
-                box.prop(settings, "max_fill_loop_edges")
-                box.prop(settings, "max_local_volume_drift")
-                box.prop(settings, "max_total_volume_drift")
-                box.label(text="Capped meshes use the closed volume budget", icon="INFO")
-                box.label(text="Sheet-like inputs fall back to the local criterion", icon="INFO")

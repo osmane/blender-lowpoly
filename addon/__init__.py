@@ -23,7 +23,7 @@ else:
 
 from addon.operator import VOLULITHE_OT_optimize
 from addon.settings import VOLULITHE_PG_report, VOLULITHE_PG_settings
-from addon.ui import VOLULITHE_PT_main, VOLULITHE_PT_open_mesh, VOLULITHE_PT_result
+from addon.ui import VOLULITHE_PT_main, VOLULITHE_PT_result
 
 
 bl_info = {
@@ -42,7 +42,6 @@ CLASSES = (
     VOLULITHE_PG_report,
     VOLULITHE_OT_optimize,
     VOLULITHE_PT_main,
-    VOLULITHE_PT_open_mesh,
     VOLULITHE_PT_result,
 )
 
