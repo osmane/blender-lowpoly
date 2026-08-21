@@ -601,11 +601,34 @@ genişletilmez; sözleşme değişikliği ve ayrı kullanıcı kararı gerekir.
 | 4 — Automatic | Geçti | `0f03461` | Phase 8 Open BOTH 6/6; Boundary Fuse 5/5; Core Fuse 12/12; Phase 6 performance 10/10 ve Closed baseline byte-identical; max 5.120 T | Gerekmez | Flag: 2 removal + 31 fuse / 8 tie; cylinder: 33 fuse / 4 tie; raw `|dV|` ters fixture'ında normalize oran kazandı; kalıcı journal sayaçları eşit |
 | 5 — Temporary Fill | Geçti | `d7e31c7` | Phase 8 Temp Fill Fuse 4/4; Open Hole Fill 7/7; Open BOTH 6/6; Phase 6 performance 10/10 ve Closed baseline byte-identical; max 5.120 T | Gerekmez | 2-hole sphere 318→222 T; FUSE/BOTH 48'er fuse, BOTH 17 tie; 6 cap yüzü strip'e kadar aynı; virtual source/target reddi ve sanal indeks temizliği geçti |
 | 6 — Add-on/UI | Geçti | `b12866e` | UI hierarchy 10/10; Blender Fuse 4/4; Blender Open 13/13; Phase 8 Open operator 5/5; max 319 T | Gerekmez | Open selector gerçek FUSE/BOTH aktarır; method round-trip korunur; tek Optimize + ortak Last Result; sürüm/paket adı 0.6.0 |
-| 7 — Final kabul | Bekliyor | — | — | Zorunlu | Foreground bitmeden tamamlanamaz |
+| 7 — Final kabul | Geçti | `9d56465` | Core 137/137; Blender ana koşu 16/16, operator 11/11, geometry 9/9, simplify 1/1; add-on grubu 32/32; Fuse performance 9/9 kayıt; Open performance geçti; max otomatik/perf fixture 7.000 T | Geçti — kurulu 0.6.0 ile 1500x900 + 850x900, 14 ekran, max çalışma 324 T, tek Undo | `bd605c2` 10k güvenlik düzeltmesi dahil; clean-start enabled/import/operator smoke geçti; ZIP 60.752 bayt, 18 girdi, forbidden 0; SHA-256 `271E9720D103CAEDAD9D31C073C5CC01CF20E3595EB8EA786680A5C583E16D85` |
 
 Her commit sonrası bu tablo gerçek commit hash'i, test sayısı, süre/ratio,
 fixture üçgen üst sınırı ve foreground sonucu ile güncellenir. Tahmini veya
 hafızadan yazılmış değer kabul kanıtı değildir.
+
+Final foreground kanıtı `installed-wide.json` ve `installed-narrow.json`
+dosyalarında, ekran görüntüleriyle birlikte
+`local-assets/docs-archive/phase8-evidence/` altında tutulur. İki gerçek Blender
+5.0.1 süreci de kullanıcı profilindeki kurulu
+`volulithe` 0.6.0 paketini kullandı. Her koşuda:
+
+- yöntem etiketleri `Remove Vertex`, `Fuse`, `Automatic` olarak doğrulandı;
+- PRESERVE Fuse 96→66 T / 15 fuse / 0 boundary removal;
+- SIMPLIFY Fuse 96→47 T / 33 fuse / 17 boundary removal ve iki geçerli döngü;
+- Automatic 96→47 T / 2 removal / 32 fuse / 7 tie;
+- Temporary Fill Automatic 318 T + 6 sanal T = 324 çalışma T,
+  222 final T / 48 fuse ve sanal strip doğrulaması;
+- tek gerçek UI-event operator çağrısından sonra tek Undo; geometri, shared-data
+  bağlantısı ve UI ayarları geri yüklendi.
+
+Kurulu paket fresh-process doğrulamasında başlangıçta enabled bulundu; gerçek
+Open Fuse smoke 24→18 T / 3 fuse ile geçti, disable/re-enable ve preference save
+temiz tamamlandı. Legacy `blender_lowpoly` alias'ı kullanıcı profilinde yoktu.
+Closed Phase 6 baseline SHA-256 değeri
+`A2D0AC28C67F7A9BB1962F8A76759A29645423F8D423668F77288DAB47E120C9`
+olarak byte-identical kaldı; son izole taramalarda closed scan ratio aralığı
+1,619–1,770x, query reduction aralığı %75,00–83,28 idi.
 
 ---
 
