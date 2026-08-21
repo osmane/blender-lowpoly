@@ -1,0 +1,786 @@
+# Phase 9 — Gerçek Mesh Yüksek-Poligon Ölçekleme Handoff'u
+
+**Hazırlanma tarihi:** 2026-08-22  
+**Durum:** Uygulamaya hazır bağlayıcı sözleşme; benchmark henüz başlatılmadı  
+**Çalışma dalı:** `phase8-open-halfedge-collapse`  
+**Bağlayıcı taban:** `be8811a` (`docs: close Phase 8 acceptance`)  
+**Mevcut ürün sürümü:** VoluLithe `0.6.0`  
+**Belge kapsamı:** Dokümantasyon ve sonraki faz planı; bu hazırlık adımında motor
+veya add-on kodu değişmez
+
+> Ana karar: 50.000 üçgene dümdüz geçilmez. Aynı gerçek mesh ailesinin 10K ve
+> 20K sürümleriyle doğruluk, süre ve bellek ölçeklemesi ölçülür. Yalnız yeşil
+> kapı 50K FUSE koşusuna izin verir; Automatic/BOTH ancak 50K FUSE geçtikten
+> sonra açılır.
+
+---
+
+## 1. Belgenin yetkisi ve yeniden başlama noktası
+
+Bu belge, Phase 8'den sonra gerçek yüksek-poligon mesh ölçeklemesini ele alan
+tek yeniden başlama noktasıdır. Uygulamaya başlayan kişi önce şu sırayı izler:
+
+1. `git status --short --branch` ile dal ve dirty sınırını doğrular;
+2. bu belgeyi baştan sona okur;
+3. `phase8-open-halfedge-collapse-handoff.md` içindeki final kabul kaydını ve
+   `phase6-engine-performance-handoff.md` içindeki FUSE/BOTH ölçümlerini okur;
+4. Bölüm 8'deki varlık ve ölçüm altyapısını tamamlamadan 10K/20K benchmark'ı
+   başlatmaz;
+5. Bölüm 10'daki devam/dur kapısını hesaplamadan 50K yüklemez veya çalıştırmaz.
+
+Bu belge açıkça değiştirilmedikçe:
+
+- 50K benchmark yalnız Blender `--background --factory-startup` sürecinde
+  çalışır;
+- tek bir Blender süreci birden fazla ağır yapılandırma taşımaz;
+- timeout sonucu kısmi başarı sayılmaz;
+- 50K foreground/UI denemesi yapılmaz;
+- sonuç-koruma kapıları geçmeden performans optimizasyonu kabul edilmez;
+- kullanıcıya ait `docs/images/` dosyaları resetlenmez, stash'lenmez, stage
+  edilmez veya yeniden üretilmez.
+
+---
+
+## 2. Yeniden değerlendirilen güncel durum
+
+### 2.1 Phase 8 tamamlanma durumu
+
+Phase 8'de eksik geliştirme yoktur. Güncel dalın HEAD'i `be8811a`'dır ve Open
+Mesh için gerçek `Fuse` ve `Automatic` motor yolları, PRESERVE/SIMPLIFY sınır
+davranışı, Temporary Hole Fill, add-on aktarımı, paket ve foreground kabulü
+tamamlanmıştır.
+
+Phase 8'in son kayıtlı kabul kanıtı:
+
+- Core: 137/137;
+- Blender ana koşu: 16/16;
+- Blender operator: 11/11;
+- Blender geometry: 9/9;
+- Blender simplify: 1/1;
+- add-on grubu: 32/32;
+- iki foreground süreç: 1500×900 ve 850×900;
+- foreground üst çalışma boyutu: 324 üçgen;
+- paket: `dist/volulithe-0.6.0.zip`, 60.752 bayt, 18 girdi;
+- paket SHA-256:
+  `271E9720D103CAEDAD9D31C073C5CC01CF20E3595EB8EA786680A5C583E16D85`.
+
+Bu değerler Phase 8 kapanışında ölçülmüştür; bu dokümantasyon adımında bütün
+suite yeniden çalıştırılmamıştır. Phase 9'un ilk uygulama commit'inden önce
+Bölüm 9.1 preflight kapısı tekrar çalıştırılacaktır.
+
+### 2.2 Canlı çalışma ağacı sınırı
+
+Belge hazırlanırken:
+
+```text
+## phase8-open-halfedge-collapse
+?? docs/images/
+```
+
+`docs/images/` önceden var olan kullanıcı verisidir ve kapsam dışıdır.
+Tracked kaynaklarda staged veya unstaged değişiklik yoktur. `local-assets/`
+`.gitignore` ile yok sayıldığı için bu belgenin ve gelecekteki kanıtların başka
+checkout'a aktarılması kendiliğinden garanti edilmez; handoff dosyası açıkça
+force-add edilmelidir.
+
+### 2.3 Canlı makine profili
+
+2026-08-22 canlı kontrolü:
+
+| Alan | Değer |
+|---|---|
+| CPU | AMD Ryzen 5 8600G |
+| Fiziksel / mantıksal çekirdek | 6 / 12 |
+| Toplam RAM | 31,16 GiB |
+| Kontrol anındaki boş fiziksel RAM | 17,92 GiB |
+| Blender | 5.0.1 |
+| Blender yolu | `C:\Program Files\Blender Foundation\Blender 5.0\blender.exe` |
+
+Boş RAM değişken durumdur; her benchmark bankından hemen önce yeniden yazılır.
+Başka uygulamaların yükü veya farklı güç/ısı profili altındaki ölçüm bağlayıcı
+değildir.
+
+### 2.4 Mevcut benchmark altyapısının sınırları
+
+`metrics/run_volume_performance.py` şu yararlı temeli sağlar:
+
+- Blender import, preflight, snapshot, setup, simplify, commit, operator ve
+  toplam sürelerini ayrı kaydeder;
+- 1 warm-up + N ölçülen tekrar yapabilir;
+- input SHA-256, output fingerprint, tam report ve `SimplifyStats` sayaçlarını
+  JSON/Markdown olarak yazar;
+- tekrarlar arasında fingerprint/report/sayaç determinism'ini doğrular;
+- `REMOVAL`, `FUSE`, `BOTH` seçebilir.
+
+Fakat Phase 9 için olduğu haliyle yeterli değildir:
+
+- yalnız Closed `VolumeState` ve `VOLUME_LIMIT` akışını kurar;
+- Open Mesh, PRESERVE/SIMPLIFY ve Open displacement bütçelerini çalıştırmaz;
+- ürün eşdeğeri Closed/Open `TARGET_RATIO` matrisini kurmaz;
+- peak process working set/RSS ve pagefile baskısını ölçmez;
+- süreç başına hard timeout veya atomik incomplete/complete artefact protokolü
+  yoktur;
+- core içindeki topology, candidate scan ve surface query sürelerini ayrı
+  ölçmez; bu alanlar için sayaç vardır ama ayrı duvar-saati yoktur.
+
+Bu yüzden mevcut runner'a gelişigüzel seçenek eklemek yerine Phase 9'a özel,
+küçük fixture'larla test edilen bir runner/wrapper dilimi gerekir.
+
+### 2.5 Cancellation gerçeği
+
+Add-on'daki `cancel_requested` bugün yalnız transaction'ın:
+
+1. compute başlamadan önce;
+2. compute bitip commit başlamadan önce
+
+kontrol edilir. `core.simplify()` iç döngüsünde kooperatif cancellation veya
+progress callback yoktur. Dolayısıyla uzun compute sırasında kullanıcı
+foreground Blender'ı güvenilir biçimde durduramaz.
+
+Phase 9 benchmark güvenliği işletim sistemi süreç timeout'u ile sağlanır; bu,
+ürün içi cancellation çözümü değildir. 50K sonuçları iyi olsa bile bu faz tek
+başına “50K interaktif kullanıcı deneyimi hazır” iddiası üretemez.
+
+---
+
+## 3. Eldeki yüksek-poligon varlık envanteri
+
+Varlıklar `local-assets/models/` altındadır ve Git tarafından yok sayılır.
+Canlı dosya kimlikleri:
+
+| Dosya | Üçgen | Bayt | SHA-256 | Durum |
+|---|---:|---:|---|---|
+| `animal_10044_triangles.obj` | 10.044 | 347.668 | `72E7F1430C1674E283987AE61B72B22DDC162CC9E36A8F217B16B7D64663F1AC` | Phase 6 yerel gerçek-model FUSE/BOTH çapası; kaynak/lisans manifesti eksik |
+| `organic_creature_closed_50000_triangles.obj` | 50.000 | 1.995.294 | `940CC787BFE58C0131E8064D9B6704903EAE274D1908948E5F2D993A576CE5DB` | Closed sentetik/organik mühendislik canary'si; kaynak/generator/lisans eksik |
+| `humanoid_closed_50000_triangles.obj` | 50.000 | 1.995.611 | `CA5EFE3BD477F38939CA14EF6D725D0CE8A4301BE6BB5FD9F7A39B798CF4FED9` | Closed sentetik/humanoid mühendislik canary'si; kaynak/generator/lisans eksik |
+| `closed_cube_100000_triangles.obj` | 100.000 | 4.058.286 | `7BAAB6EF4F374E3CC22637BA3320EB92D728367476267256A55491690605F89E` | Sentetik watertight performans fixture'ı; gerçek-model kabulü değil |
+| `sofa_obj.obj` | 50.180 | 7.324.598 | `EC8288C33672BF6468A1E305F75A28A8ACC44C62020AB648F55548C2046ACFD9` | Gerçek-model adayı; topology, component, triangulation ve lisans henüz bağlayıcı doğrulanmadı |
+
+`Hi3D_Stylized Sporty Twin Tail Anime Girl ... .glb` ve
+`14-rp_mei_posed_001_obj.zip` de yerel envanterdedir; büyük dosyalar bu belge
+hazırlanırken import edilmemiştir. Kaynak/lisans ve topology preflight olmadan
+bağlayıcı matrise alınamazlar.
+
+Mevcut 50K Closed dosyaları yerel mühendislik smoke'u için kullanılabilir,
+fakat kaynak/generator/lisans kaydı tamamlanmadan canonical, dağıtılabilir ürün
+kabul varlığı sayılamaz. Phase 9 en az bir lisans/provenance kaydı açık gerçek
+Closed model ve bir manifold-with-boundary Open model ister.
+
+---
+
+## 4. Tarihsel kanıtın doğru yorumu
+
+### 4.1 Güncel yola en yakın 10K çapa
+
+Phase 6'da `animal_10044_triangles.obj`, Blender 5.0.1, Closed
+`VOLUME_LIMIT`, lokal %0,5, toplam %1 ve yüzey kapısı kapalı koşuldu:
+
+| Yöntem | Süre | Final üçgen | Tekrar sözleşmesi |
+|---|---:|---:|---|
+| FUSE | 8,41 s | 1.032 | warm-up yok, tek ölçülen tekrar |
+| BOTH | 29,74 s | 982 | warm-up yok, tek ölçülen tekrar |
+
+Bu değerler planlama çapasıdır; Phase 9 regresyon eşiği değildir. Phase 9
+ürün-eşdeğeri `TARGET_RATIO`, surface reference, üç tekrar ve aynı LOD ailesini
+kullanacaktır.
+
+### 4.2 Eski 50K ve 100K kanıtı
+
+Eski `c3656fa...` dirty çalışma ağacı ve daha eski Removal/Volume Limit yolu:
+
+| Varlık/profil | Üçgen | Core medyan/tek koşu | Yorum |
+|---|---:|---:|---|
+| Organic creature / Fast | 50.000 | 36,826 s | tek ölçüm; 14 üçgene kadar agresif Removal |
+| Humanoid / Fast | 50.000 | 36,567 s | tek ölçüm; 12 üçgene kadar agresif Removal |
+| Organic / Balanced | 50.000 | 94,494 s | tek ölçüm; surface gate açık |
+| Humanoid / Balanced | 50.000 | 89,385 s | tek ölçüm; surface gate açık |
+| Organic / Conservative | 50.000 | 214,211 s | tek ölçüm |
+| Humanoid / Conservative | 50.000 | 139,571 s | tek ölçüm |
+| Sentetik cube / Fast | 100.000 | 71,962 s medyan | üç tekrar; gerçek şekil karmaşıklığını temsil etmez |
+
+Bu kanıt 50K/100K'nın makinede teknik olarak çalışabildiğini gösterir. Fakat
+güncel `be8811a`, FUSE/BOTH, Open halfedge, aynı 10K→20K LOD ailesi veya ürün
+eşdeğeri ayarları hakkında kabul kanıtı değildir. Eski süreler yeni sonuçların
+yerine kopyalanmaz.
+
+### 4.3 Yeniden değerlendirme sonucu
+
+Önceki “100K pratik değil” özeti tek başına fazla geneldir: sentetik Fast
+Removal 100K'da yaklaşık 72 saniye çalışmıştır. Asıl risk:
+
+- mesh ve kalite kapılarına göre 50K'nın 36–214 saniye aralığına yayılması;
+- güncel BOTH yolunun 10K'da FUSE'dan yaklaşık 3,5 kat yavaş olması;
+- 20K güncel gerçek-model basamağının hiç ölçülmemiş olması;
+- compute içi cancellation/progress bulunmamasıdır.
+
+Bu nedenle karar “50K yasak” değil, “50K ölçümlü kapıdan sonra ve background
+süreçte”dir.
+
+---
+
+## 5. Phase 9 hedefi
+
+Phase 9'un tek hedefi şudur:
+
+> Güncel `be8811a` sonrası motorun gerçek Closed ve Open meshlerde 10K→20K
+> ölçeklemesini ölçmek; doğruluk, determinism, süre ve bellek kapıları yeşilse
+> 50K FUSE ve ardından BOTH background kabulünü üretmek.
+
+Phase 9 aşağıdaki soruları somut artefact ile yanıtlar:
+
+1. Aynı model ailesi iki katına çıkarken core/operator süresi kaç kat artıyor?
+2. 20K ölçümünden 50K tahmini ne kadar güvenilir?
+3. FUSE ve BOTH hangi topology/quality fazında zaman harcıyor?
+4. Peak bellek üçgen sayısıyla makul ölçekleniyor mu?
+5. Çıktı fingerprint/report/counter değerleri tekrarlar arasında aynı mı?
+6. Closed ve Open ürün yolları 50K'da topology ve kalite sözleşmesini koruyor
+   mu?
+7. Sonuç yalnız background mühendislik kabulü mü, yoksa ayrıca ürün içi
+   progress/cancellation çalışması mı gerekiyor?
+
+---
+
+## 6. Kapsam dışı
+
+Bu faz şunları sessizce içermez:
+
+- mesh simplification sonucunu değiştiren yeni heuristic;
+- serbest optimal QEM noktası veya yeni primitive;
+- UV, material seam, sharp edge, thickness veya self-intersection koruması;
+- non-manifold onarımı;
+- LOD üretim özelliği;
+- Temporary Hole Fill 50K performans kabulü;
+- 100K FUSE/BOTH ürün kabulü;
+- kullanıcı UI'sında progress bar veya modal/asenkron operator;
+- compute içi kooperatif cancellation uygulaması;
+- internetten varlık indirme, lisans şartı kabul etme veya kaynağı belirsiz
+  asset'i repoya ekleme;
+- Phase 6 E2b/E1 optimizasyonlarını ölçüm görmeden otomatik uygulama.
+
+Ölçüm kırmızı çıkarsa sonuç-korumalı performans geliştirmesi ayrı dilim olur.
+50K benchmark fazı algoritma değişikliğiyle aynı committe karıştırılmaz.
+
+---
+
+## 7. Bağlayıcı varlık ve LOD sözleşmesi
+
+### 7.1 Zorunlu aileler
+
+En az iki gerçek-model ailesi gerekir:
+
+1. **Closed Organic:** tek connected component, watertight, triangulated;
+2. **Open Boundary:** manifold-with-boundary, en az bir açık loop, non-manifold
+   edge yok.
+
+Üçüncü **Hard Surface** ailesi önerilir. Sharp/material seam koruması kapsam
+dışı olduğundan bu aile performans ve görsel teşhis üretir; tek başına kalite
+fail'i Phase 9 motor regresyonu sayılmaz.
+
+### 7.2 Aynı aileden 10K/20K/50K
+
+Ölçekleme karşılaştırması farklı modeller arasında yapılmaz. Her aile için aynı
+kaynak mesh'ten üç sabit LOD türetilir:
+
+| Basamak | Kabul edilen triangulated yüz sayısı |
+|---|---:|
+| 10K | 9.900–10.100 |
+| 20K | 19.800–20.200 |
+| 50K | 49.500–50.500 |
+
+LOD üretimi VoluLithe ile yapılmaz; aksi halde benchmark kendi çıktısıyla
+beslenmiş olur. Blender sürümü, modifier/decimation yöntemi, oran, triangulate
+ayarları ve export komutu manifestte kayıtlı olur. Üretim deterministik değilse
+çıktı SHA-256'ları canonical kimliktir.
+
+### 7.3 Manifest
+
+Slice 1'de izlenen küçük bir
+`benchmarks/phase9/asset-manifest.json` oluşturulur. Her satır:
+
+- aile ve LOD adı;
+- yerel relatif yol;
+- kaynak URL/sağlayıcı/yazar veya kullanıcı-supplied kaydı;
+- lisans ve dağıtım izni;
+- kaynak ve türetilmiş dosya SHA-256;
+- byte, vertex ve triangulated face sayısı;
+- connected component sayısı;
+- boundary loop/edge sayısı;
+- non-manifold edge sayısı;
+- bounding box;
+- üretim aracı ve exact komut/ayarlar
+
+içerir.
+
+Büyük mesh dosyaları Git'e alınmak zorunda değildir. Fakat manifest ve üretim
+tarifi izlenir; başka checkout'ta eksik asset açık `ASSET_MISSING` sonucu
+üretir, sessizce farklı dosyaya düşmez.
+
+### 7.4 Preflight
+
+Benchmark öncesi her LOD için:
+
+- dosya hash'i manifestle eşit;
+- yüzler üçgen;
+- vertex/face değerleri finite;
+- degenerate ve duplicate triangle yok;
+- Closed için boundary yok ve signed volume geçerli;
+- Open için manifold-with-boundary invariant'ı ve aynı loop sayısı korunmuş;
+- 10K/20K/50K aynı aile ve ölçek/eksen sözleşmesini koruyor
+
+olmalıdır. Bir LOD fail ederse tüm aile `INVALID_ASSET` olur.
+
+---
+
+## 8. Bağlayıcı benchmark runner sözleşmesi
+
+### 8.1 Yeni runner
+
+`metrics/run_high_poly_performance.py` oluşturulur. Mevcut
+`run_volume_performance.py` yardımcıları yeniden kullanılabilir; eski runner'ın
+Closed Volume Limit davranışı değiştirilmez.
+
+Yeni runner en az şunları destekler:
+
+- `--manifest` ve açık `--family`/`--lod` seçimi;
+- `--mesh-type CLOSED|OPEN`;
+- `--simplify-primitive FUSE|BOTH`;
+- `--target-ratio 0.50`;
+- Open için `--boundary-mode PRESERVE|SIMPLIFY`;
+- `--warmups` ve `--repeats`;
+- tek input + tek yöntem + tek boundary modu / süreç;
+- output klasörü boş değilse fail-fast;
+- input hash/üçgen sayısı manifest dışındaysa fail-fast.
+
+### 8.2 Ürün-eşdeğeri ayarlar
+
+Birincil lane add-on default'larına eşittir:
+
+**Closed:**
+
+- `optimization_mode=TARGET_RATIO`;
+- `target_ratio=0.50`;
+- `preserve_surface_shape=True`;
+- `max_local_volume_drift=0.005`;
+- `max_total_volume_drift=0.01`;
+- `max_surface_distance_ratio=0.01`;
+- `max_normal_deviation_deg=25`.
+
+**Open:**
+
+- `open_goal=TARGET_RATIO`;
+- `target_ratio=0.50`;
+- `max_open_local_displacement_ratio=0.005`;
+- `max_open_total_volume_ratio=0.005`;
+- `max_surface_distance_ratio=0.01`;
+- `max_normal_deviation_deg=25`;
+- birincil boundary lane `PRESERVE`;
+- `temp_hole_fill=False`.
+
+`SIMPLIFY` ikincil lane'dir ve yalnız PRESERVE FUSE 10K/20K yeşil olduktan
+sonra açılır. Ayarlar süreyi iyileştirmek için koşular arasında gevşetilmez.
+
+### 8.3 Kaydedilecek ölçümler
+
+Her run artefact'ı en az şunları içerir:
+
+- tam environment/command/commit/dirty allowlist;
+- input hash, byte, vertex/triangle, topology özeti;
+- import, preflight, snapshot, reference/setup, simplify, commit, operator ve
+  total saniyeleri;
+- `pass_seconds`, `prefix_scan_seconds`, `replay_seconds`;
+- bütün `SimplifyStats` sayaçları;
+- boş Blender baseline'ı, peak process working set, bundan türetilen incremental
+  peak RSS ve başlangıç/bitiş available RAM;
+- final mesh fingerprint ve tam report;
+- final topology/boundary loop özeti;
+- timeout/exit code/incomplete durumu.
+
+Fine-grained topology/candidate/surface zamanı eklenirse instrumentation default
+kapalı olur; aynı inputta instrumentation açık/kapalı çıktı fingerprint/report
+eşitliği test edilir. Sayaçlar bağlayıcı, duvar-saati teşhis amaçlıdır.
+
+### 8.4 Süreç wrapper'ı
+
+`metrics/run_high_poly_stage.ps1` veya eşdeğer kontrollü wrapper:
+
+- Blender'ı görünmez background süreç olarak başlatır;
+- process ID üzerinden timeout uygular;
+- yalnız başlattığı exact süreci sonlandırabilir;
+- ara çıktıyı `*.incomplete.json` yazar, başarıda atomik final adına geçirir;
+- timeout'u `INVALID_TIMEOUT` olarak kaydeder;
+- timeout sonrası sonraki LOD/yönteme otomatik devam etmez;
+- stdout/stderr, exit code, süre ve peak bellek örneklerini saklar.
+
+50K bir warm-up veya measured run sırasında timeout olursa eldeki süreler
+medyana katılmaz ve faz geçmez.
+
+### 8.5 Runner testleri
+
+Runner'ın otomatik testleri yalnız küçük sentetik fixture kullanır; hiçbir
+normal test suite'i 10.001+ asset yüklemez. Testler:
+
+- manifest/hash/count mismatch fail-fast;
+- Closed/Open seçenek aktarımı;
+- FUSE/BOTH rapor yöntemi;
+- incomplete/final artefact;
+- timeout sonucu;
+- deterministic alan karşılaştırması;
+- peak memory alanının varlığı;
+- çıktı klasörü overwrite reddi
+
+kapılarını içerir.
+
+---
+
+## 9. Uygulama dilimleri
+
+Her dilim ayrı, bisect edilebilir commit olur. Bir dilim geçmeden sonraki ağır
+LOD çalıştırılmaz.
+
+### Dilim 0 — Preflight ve baseline dondurma
+
+**İş:** Güncel branch/package/test durumunu yeniden doğrula; yeni kod yok.
+
+**Kapılar:**
+
+- tracked diff/cached diff boş;
+- yalnız açık dirty allowlist (`docs/images/`) mevcut;
+- Phase 8 final otomatik suite'leri geçer;
+- Phase 6 baseline SHA-256 yine
+  `A2D0AC28C67F7A9BB1962F8A76759A29645423F8D423668F77288DAB47E120C9`;
+- Blender 5.0.1 ve kurulu VoluLithe 0.6.0 clean-start smoke geçer;
+- package hash Bölüm 2.1 ile eşittir.
+
+**Commit:** Kod değişikliği yoksa commit yok; sonuç bu belgenin uygulama
+kaydına eklenir.
+
+### Dilim 1 — Varlık manifesti ve LOD üretimi
+
+**İş:** En az Closed Organic ve Open Boundary aileleri için provenance açık
+10K/20K/50K ladder üret; manifest ve küçük preflight aracı/testi ekle.
+
+**Kapı:** Bölüm 7'nin tamamı. Kaynağı belirsiz eski 50K meshler yalnız
+diagnostic olabilir.
+
+**Önerilen commit:** `test: define Phase 9 real-mesh benchmark assets`
+
+### Dilim 2 — İzole yüksek-poligon runner'ı
+
+**İş:** Bölüm 8 runner/wrapper ve yalnız küçük fixture testleri.
+
+**Kapı:** timeout, atomik artefact, Closed/Open seçenekleri, deterministic
+alanlar ve peak memory testleri geçer. Motor çıktısı değişmez.
+
+**Önerilen commit:** `test: add isolated high-poly benchmark runner`
+
+### Dilim 3 — 10K/20K FUSE bankı
+
+**İş:** Her bağlayıcı ailede 10K ve 20K FUSE, önce PRESERVE Open lane.
+
+**Koşu:** Her configuration ayrı bir Blender sürecinde 1 warm-up + 3 measured
+tekrar çalışır. Aynı configuration'ın tekrarları arasında runner sahne/mesh
+verisini tamamen temizler; başka aile, LOD veya yöntem yeni sürece geçer.
+
+**Kapı:** Bölüm 10 doğruluk, gürültü, süre ve bellek kuralları. Sonuç değiştiren
+kod yok; yalnız artefact ve uygulama kaydı.
+
+**Önerilen commit:** `perf: record Phase 9 Fuse scaling baseline`
+
+### Dilim 4 — 10K/20K Automatic/BOTH bankı
+
+**Önkoşul:** Aynı ailede FUSE yeşil.
+
+**İş/kapı:** Dilim 3 ile aynı; `accepted_removals + accepted_fuses ==
+committed_removals`, tie sayaçları ve determinism ayrıca doğrulanır.
+
+**Önerilen commit:** `perf: record Phase 9 Automatic scaling baseline`
+
+### Dilim 5 — Koşullu 30K canary
+
+Yalnız sarı aile/yöntem için çalışır. Yeşil için atlanır; kırmızı için
+çalıştırılmaz. 1 warm-up + 1 measured run ile tahmin kontrol edilir. 30K gerçek
+süre, 20K'dan türetilen tahminden ±%25 dışındaysa model yeniden fit edilir ve
+50K izni verilmez.
+
+**Önerilen commit:** `perf: record Phase 9 scaling canary`
+
+### Dilim 6 — 50K background kabul
+
+**Sıra:**
+
+1. worst-case Closed/Open ailede FUSE, 1 warm-up + 1 canary;
+2. canary hard timeout ve kalite kapılarını geçerse FUSE 3 measured tekrar;
+3. FUSE kabulü bittikten sonra BOTH için aynı sıra;
+4. diğer bağlayıcı aileye geçiş.
+
+İlk 50K FUSE fail/timeout olursa hiçbir 50K BOTH çalıştırılmaz.
+
+**Önerilen commit:** `perf: complete Phase 9 50k background acceptance`
+
+### Dilim 7 — Karar ve sonraki geliştirme
+
+Sonuç dört etiketten biriyle kapanır:
+
+- `SCALING_ACCEPTED_50K_BACKGROUND`;
+- `SCALING_ACCEPTED_NEEDS_INTERACTIVE_SAFETY`;
+- `BLOCKED_BY_SCALING`;
+- `INVALID_EVIDENCE`.
+
+Kırmızıysa önce ölçülen hot spot seçilir. E2b/E1 veya başka optimizasyon ancak
+binding sayaç/timing onu işaret ediyorsa açılır; Closed Phase 6 ve Open Phase 8
+fingerprint/report baseline'ları byte-identical kalır.
+
+50K'yı UI'da destekleme kararı istenirse progress + compute-içi cancellation
+ayrı sözleşme ve ayrı fazdır.
+
+---
+
+## 10. Bağlayıcı 10K→20K→50K kapıları
+
+### 10.1 Doğruluk kapısı — süreden önce
+
+Her aile/LOD/yöntemde üç measured tekrar için:
+
+- output fingerprint aynı;
+- timing alanları hariç tam report aynı;
+- timing alanları hariç bütün sayaçlar aynı;
+- topology preflight geçer;
+- Closed watertight, Open manifold-with-boundary kalır;
+- Open PRESERVE boundary loops bit-exact kalır;
+- SIMPLIFY loop sayısını korur ve her loop en az 3 vertex içerir;
+- kabul edilen local/total/surface/normal değerleri limit + `1e-12` içindedir;
+- NaN/Inf, crash, traceback, rollback anomaly veya plan mismatch yoktur.
+
+Bu kapı fail ise süre iyi olsa bile daha büyük LOD'a geçilmez.
+
+### 10.2 Ölçüm gürültüsü kapısı
+
+Her configuration için `T10` ve `T20`, `simplify_seconds` medyanıdır.
+
+```text
+spread = (max - min) / median
+```
+
+- `spread <= 0,10`: yeşil;
+- `0,10 < spread <= 0,20`: aynı bank bir kez daha izole koşulur;
+- `spread > 0,20`: environment gürültülü, sonuç invalid.
+
+Warm-up sonucu medyana katılmaz. Bilgisayarda başka render, oyun, video encode
+veya ağır tarayıcı yükü varken bağlayıcı koşu yapılmaz.
+
+### 10.3 Ölçekleme hesabı
+
+Her aile ve yöntem ayrı hesaplanır:
+
+```text
+R20 = T20 / T10
+p = ln(R20) / ln(2)
+T50_tahmin = T20 * (2,5 ** p)
+```
+
+Farklı ailelerin süreleri birleştirilmez. En kötü binding aile geçişi yönetir.
+
+### 10.4 Planlama bütçeleri
+
+Bu değerler aynı Ryzen 5 8600G / Blender 5.0.1 makinesi içindir:
+
+| Yöntem | 10K plan bütçesi | 20K plan bütçesi | Yeşil R20 | 50K hedef medyan |
+|---|---:|---:|---:|---:|
+| FUSE | ≤12 s | ≤28 s | ≤2,30× | ≤90 s |
+| BOTH | ≤35 s | ≤80 s | ≤2,30× | ≤240 s |
+
+Plan bütçesini tek başına aşmak otomatik kırmızı değildir; iyi ölçeklenen fakat
+geometrik olarak pahalı bir aile sarıya düşer ve 30K canary ister.
+
+### 10.5 Yeşil / sarı / kırmızı
+
+**Yeşil — 50K FUSE'a izin:**
+
+- doğruluk ve gürültü kapıları geçti;
+- `R20 <= 2,30` (`p <= 1,202`);
+- `T50_tahmin <= 90 s` FUSE veya `<= 240 s` BOTH;
+- `incremental_peak_RSS20 / incremental_peak_RSS10 <= 2,50`;
+- tahmini 50K peak RSS ≤12 GiB ve koşu başlangıcında ≥16 GiB available RAM.
+
+**Sarı — önce 30K:**
+
+- `2,30 < R20 <= 2,80`; veya
+- süre tahmini hedefi aşıyor ama hard timeout'un altında; veya
+- bellek oranı `2,50–2,80`; veya
+- tahmini 50K incremental peak RSS 12–16 GiB; veya
+- ölçüm spread'i ilk bankta %10–20.
+
+**Kırmızı — 50K'ya geçme:**
+
+- `R20 > 2,80`; veya
+- FUSE `T50_tahmin > 180 s`;
+- BOTH `T50_tahmin > 480 s`;
+- incremental peak RSS tahmini >16 GiB veya pagefile thrash görülüyor;
+- herhangi bir timeout/crash/determinism/topology/quality fail.
+
+Yellow/red teşhis profili tek bir fazın toplam simplify süresinin >%70'ini
+aldığını ve 10K→20K'da >3× büyüdüğünü gösterirse, 50K izninden önce o hot spot
+için ayrı sonuç-korumalı çalışma açılır.
+
+Kırmızı sonuç başarısız ürün anlamına gelmez; 50K kabulünden önce profil ve
+sonuç-korumalı geliştirme gerektiği anlamına gelir.
+
+### 10.6 Hard timeout'lar
+
+Tek run için üst sınırlar:
+
+| LOD | FUSE | BOTH |
+|---|---:|---:|
+| 10K | 60 s | 180 s |
+| 20K | 90 s | 300 s |
+| 30K | 150 s | 480 s |
+| 50K | 180 s | 480 s |
+
+Hard timeout hedef süre değildir; runaway süreci durdurur. Timeout'a ulaşan
+koşu partial kabul edilemez ve otomatik sonraki basamağa geçmez.
+
+---
+
+## 11. Performans teşhis yönlendirmesi
+
+Kırmızı/sarı sonuçta önce aşağıdaki ayrım yapılır:
+
+| Belirti | Öncelikli kanıt | Olası çalışma alanı |
+|---|---|---|
+| `surface_gate_queries` ve surface zamanı baskın | query/rank/survivor sayaçları | Phase 6 E2b benzeri yüzey referansı katmanı |
+| candidate scan zamanı ve `fuse_targets_scanned` baskın | scanned/surviving oranı, valence | candidate ordering/cache; sonuç-korumalı |
+| heap pop/stale ve rebuild büyüyor | heap push/pop/stale/max/rebuild | E1/heap politikası; yalnız ölçümle |
+| Open SIMPLIFY pahalı, PRESERVE yeşil | boundary removed, chord reject, loop valence | boundary-local hot path |
+| BOTH pahalı, FUSE yeşil | removal/fuse plan build ve accepted partition | competing-operation duplicate work |
+| setup/reference baskın | setup ve BVH build | reference construction/cache; mesh başına tek kez |
+| commit baskın | commit seconds, mesh attributes | Blender bridge; core algoritmaya dokunma |
+| recovery baskın | prefix/replay, rollback/status | recovery nedeni; replay sırasını değiştirme |
+
+Duvar-saati tek başına kod değişikliği seçmez. Sayaç, flame/profile kanıtı ve
+byte-identical sonuç kapısı birlikte gerekir.
+
+---
+
+## 12. Regresyon kapıları
+
+Her motor değişikliği sonrası en az:
+
+```powershell
+python .\tests\test_core_fuse.py
+python .\tests\test_core_fuse_performance.py
+python .\tests\test_core_open_simplify.py
+python .\tests\test_core_open_topology.py
+python .\tests\test_core_open_hole_fill.py
+python .\tests\test_core_phase8_topology.py
+python .\tests\test_core_phase8_open_fuse.py
+python .\tests\test_core_phase8_boundary_fuse.py
+python .\tests\test_core_phase8_open_both.py
+python .\tests\test_core_phase8_temp_fill_fuse.py
+```
+
+ardından bütün `tests/test_core*.py`, Blender add-on matrisleri, package build,
+install/clean-start smoke ve Phase 6 baseline hash çalıştırılır.
+
+Benchmark artefact'ı yalnız şu durumda bağlayıcıdır:
+
+- ölçüm commit'i ve config kimliği JSON'da vardır;
+- tracked worktree temizdir;
+- input hash manifestle eşittir;
+- aynı commit için bütün önceki LOD kapıları geçmiştir;
+- performans iyileştirmesi sonrası 10K/20K ve gerekiyorsa 50K bankı baştan
+  üretilmiştir.
+
+---
+
+## 13. Artefact yerleşimi ve aktarım
+
+Önerilen yerleşim:
+
+```text
+benchmarks/phase9/
+  asset-manifest.json              # tracked
+metrics/
+  run_high_poly_performance.py     # tracked
+  run_high_poly_stage.ps1          # tracked
+local-assets/phase9-high-poly/
+  inputs/                           # ignored large assets
+  evidence/<commit>/<family>/<lod>/<method>/
+    environment.json
+    performance.json
+    performance.md
+    stdout.log
+    stderr.log
+```
+
+Final özet ve küçük JSON/Markdown kanıtları tracking boyutu uygunsa
+`results/performance/phase9-...` altında izlenir. Büyük meshler ve ekranlar
+Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
+
+---
+
+## 14. Uygulama kaydı
+
+| Dilim | Durum | Commit | En büyük LOD | Sonuç | Not |
+|---|---|---|---:|---|---|
+| Sözleşme | Hazır | Belge commit'i bekleniyor | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
+| 0 — Preflight | Bekliyor | — | 10K altı suite | — | Phase 8 kapıları uygulama başlangıcında yeniden koşulacak |
+| 1 — Asset/LOD | Bekliyor | — | 50K dosya preflight | — | Provenance açık Closed + Open aile zorunlu |
+| 2 — Runner | Bekliyor | — | küçük fixture | — | timeout/RSS/Open/artefact testleri |
+| 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
+| 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
+| 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
+| 6 — 50K kabul | Kapalı | — | 50K | — | yalnız önceki kapılar açar |
+| 7 — Final karar | Bekliyor | — | — | — | background scaling ve interactive safety ayrı yazılacak |
+
+Her commit sonrası gerçek hash, input SHA, süre medyan/min/max, spread, `R20`,
+`p`, `T50_tahmin`, peak RSS ve karar etiketi bu tabloya yazılır. Tahmin, eski
+artefact veya hafıza gerçek ölçüm yerine kullanılamaz.
+
+---
+
+## 15. İlk devralma komutları
+
+```powershell
+Set-Location 'G:\MyProject-G\blender-lowpoly'
+git status --short --branch
+git diff --cached --name-status
+git diff --name-status
+git log -12 --oneline --decorate
+
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe'
+& $blender --background --factory-startup --python-expr `
+  "import bpy; print(bpy.app.version_string)"
+
+Get-FileHash -Algorithm SHA256 `
+  '.\dist\volulithe-0.6.0.zip'
+```
+
+Slice 2 tamamlanmadan bu belgede örneklenen 10K/20K/50K runner komutu mevcut
+değildir; uydurma komutla doğrudan asset çalıştırılmaz. Runner CLI'sı testlerle
+dondurulduktan sonra exact komutlar buraya eklenir.
+
+---
+
+## 16. Faz bitiş tanımı
+
+Phase 9 ancak aşağıdakilerden biri açık kanıtla sonuçlandığında kapanır:
+
+### Kabul
+
+- provenance açık en az bir Closed ve bir Open ailede 10K/20K deterministik;
+- bütün doğruluk ve kalite kapıları geçmiş;
+- 10K→20K oranı ve 50K tahmini kaydedilmiş;
+- 50K FUSE ve ardından BOTH background canary/üç tekrar tamamlanmış;
+- 50K medyan, spread, peak RSS ve phase/counter kanıtı yazılmış;
+- Phase 6 Closed ve Phase 8 Open baseline'ları değişmemiş;
+- final etiket background scaling ile interactive safety'yi ayrı söylemiş.
+
+### Ölçümlü durdurma
+
+- kırmızı kapı veya timeout tam artefact ile kaydedilmiş;
+- 50K'ya geçilmemiş;
+- baskın hot spot sayaç/profile kanıtıyla belirlenmiş;
+- sonuç-korumalı sonraki geliştirme için ayrı, dar kapsam oluşturulmuş.
+
+Hiçbir durumda timeout, eksik hash/provenance, dirty ölçüm, farklı ailelerden
+10K/20K karşılaştırması veya tek başarılı run Phase 9 kabulü sayılamaz.
