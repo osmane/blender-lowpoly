@@ -1428,19 +1428,7 @@ def simplify(
         if not 0 < fuse_endpoint_limit <= len(topo.verts):
             raise ValueError("fuse_endpoint_limit must be within the vertex array")
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
-    # Phase 8 is opened one validated strategy at a time.  The direct core can
-    # run FUSE and BOTH in both boundary modes.  The add-on adapter
-    # still normalises every Open request to REMOVAL during these core slices.
     effective_primitive = options.simplify_primitive
-    open_phase8_primitive = (
-        open_mode and effective_primitive in ("FUSE", "BOTH")
-    )
-    if open_mode and effective_primitive != "REMOVAL" and not open_phase8_primitive:
-        effective_primitive = "REMOVAL"
-        report.warnings.append(
-            "Open Mesh mode supports vertex removal only; "
-            "the fuse primitive was disabled."
-        )
     report.simplify_primitive = effective_primitive
     fuse_enabled = effective_primitive in ("FUSE", "BOTH")
     removal_enabled = effective_primitive in ("REMOVAL", "BOTH")

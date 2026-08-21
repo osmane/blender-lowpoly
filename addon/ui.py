@@ -7,7 +7,7 @@ import bpy
 
 _METHOD_LABELS = {
     "REMOVAL": "Remove Vertex",
-    "FUSE": "Fuse to Neighbour",
+    "FUSE": "Fuse",
     "BOTH": "Automatic",
 }
 
@@ -174,20 +174,17 @@ def _draw_mesh_type(layout, settings) -> None:
 
 def _draw_method(layout, settings, *, open_mode: bool) -> None:
     layout.label(text="Method")
-    if open_mode:
-        layout.label(text="Remove Vertex", icon="CHECKMARK")
-        layout.label(text="Fuse and Automatic are not available")
-        layout.label(text="for Open Mesh in this phase.", icon="INFO")
-        return
     layout.prop(settings, "simplify_primitive", text="")
     if settings.simplify_primitive == "REMOVAL":
         layout.label(text="Sharp edges resist vertex removal", icon="INFO")
         return
     layout.label(text="Merged vertices stay on the original surface", icon="INFO")
-    if (
-        settings.optimization_mode == "VOLUME_LIMIT"
-        and not settings.preserve_surface_shape
-    ):
+    volume_limit = (
+        settings.open_goal == "DISPLACEMENT_LIMIT"
+        if open_mode
+        else settings.optimization_mode == "VOLUME_LIMIT"
+    )
+    if volume_limit and not settings.preserve_surface_shape:
         layout.label(
             text="Enable Preserve Surface Shape to protect sharp corners",
             icon="ERROR",

@@ -155,9 +155,8 @@ class SimplifyReport:
     virtual_triangle_count: int = 0
     open_total_displacement_ratio: float = 0.0
     open_max_local_displacement_ratio: float = 0.0
-    # Phase 5.  ``simplify_primitive`` is the *effective* primitive, which is
-    # not always the requested one: Open Mesh forces REMOVAL (handoff section
-    # 9, R2).  The two accepted counters partition ``committed_removals``.
+    # ``simplify_primitive`` is the effective requested engine primitive.  The
+    # two accepted counters partition ``committed_removals``.
     simplify_primitive: SimplifyPrimitive = "REMOVAL"
     accepted_removals: int = 0
     accepted_fuses: int = 0

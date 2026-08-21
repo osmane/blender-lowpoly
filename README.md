@@ -69,14 +69,14 @@ Build the installation package from the repository root in PowerShell:
 
 ```powershell
 .\tools\build_addon.ps1 `
-  -OutputPath .\dist\volulithe-0.5.0.zip
+  -OutputPath .\dist\volulithe-0.6.0.zip
 ```
 
 Then, in Blender:
 
 1. Open **Edit > Preferences > Add-ons**.
 2. Choose **Install from Disk** and select
-   `dist/volulithe-0.5.0.zip`.
+   `dist/volulithe-0.6.0.zip`.
 3. Enable **VoluLithe**.
 4. In the 3D Viewport, press `N` and open the **VoluLithe** tab.
 

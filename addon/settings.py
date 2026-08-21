@@ -94,14 +94,14 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             ),
             (
                 "FUSE",
-                "Fuse to Neighbour",
+                "Fuse",
                 "Weld the vertex onto its best matching neighbour; every "
                 "surviving vertex stays on the original surface",
             ),
             (
                 "BOTH",
-                "Automatic (least volume change)",
-                "Per vertex, apply whichever of the two changes the volume least",
+                "Automatic",
+                "Per vertex, apply the admissible operation with lower local error",
             ),
         ),
         default="REMOVAL",
@@ -244,11 +244,7 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
             max_total_volume_drift=round(float(self.max_total_volume_drift), 6),
             max_surface_distance_ratio=round(float(self.max_surface_distance_ratio), 6),
             max_normal_deviation_deg=round(float(self.max_normal_deviation_deg), 6),
-            # The UI exposes Open Mesh as removal-only.  Keep the hidden Closed
-            # choice intact, but request only the operation the Open engine has.
-            simplify_primitive=(
-                "REMOVAL" if open_mesh else str(self.simplify_primitive)
-            ),
+            simplify_primitive=str(self.simplify_primitive),
             open_mesh_enabled=open_mesh,
             open_goal=str(self.open_goal),
             max_open_local_displacement_ratio=round(

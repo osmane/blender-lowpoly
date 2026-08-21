@@ -112,7 +112,7 @@ def main() -> None:
         assert kept == 8, kept
         passed.append("both_mode_beats_removal_on_a_cube_without_losing_a_corner")
 
-        # Section 9, R2: Open Mesh runs removal whatever the selector says.
+        # Phase 8: the shared Open selector reaches the real fuse engine.
         _clear_scene()
         flag_verts, flag_tris = flag_grid(8, 6)
         _object("flag", flag_verts, flag_tris)
@@ -121,18 +121,23 @@ def main() -> None:
         settings.open_goal = "TARGET_RATIO"
         settings.target_ratio = 0.60
         settings.simplify_primitive = "FUSE"
-        assert settings.to_options().simplify_primitive == "REMOVAL"
-        settings.max_open_local_displacement_ratio = 0.01
-        settings.max_open_total_volume_ratio = 0.05
+        settings.boundary_mode = "PRESERVE"
+        assert settings.to_options().simplify_primitive == "FUSE"
+        settings.max_open_local_displacement_ratio = 0.05
+        settings.max_open_total_volume_ratio = 0.10
+        settings.max_surface_distance_ratio = 0.05
+        settings.max_normal_deviation_deg = 80.0
         assert set(bpy.ops.object.volulithe_optimize()) == {"FINISHED"}
         report = bpy.context.scene.volulithe_report
         assert report.open_mesh_enabled
-        assert report.simplify_primitive == "REMOVAL"
-        assert report.accepted_fuses == 0
+        assert report.simplify_primitive == "FUSE"
+        assert report.accepted_fuses > 0
+        assert report.accepted_removals == 0
+        assert report.boundary_removed_count == 0
         warnings = json.loads(report.warnings_json)
         assert not any("vertex removal only" in warning for warning in warnings), warnings
         assert settings.simplify_primitive == "FUSE"
-        passed.append("open_ui_requests_removal_without_losing_the_closed_method")
+        passed.append("open_ui_reaches_fuse_without_losing_the_shared_method")
     finally:
         addon.unregister()
 

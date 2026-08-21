@@ -132,15 +132,14 @@ def main() -> None:
             "mesh_type",
             "open_goal",
             "target_ratio",
+            "simplify_primitive",
             "max_open_local_displacement_ratio",
             "max_open_total_volume_ratio",
             "boundary_mode",
         } <= set(opened.properties)
-        assert not {"optimization_mode", "simplify_primitive"} & set(opened.properties)
-        assert "Remove Vertex" in opened.labels
-        assert "Fuse and Automatic are not available" in opened.labels
-        assert "for Open Mesh in this phase." in opened.labels
-        passed.append("open_mode_draws_open_constraints_and_a_fixed_remove_method")
+        assert "optimization_mode" not in opened.properties
+        assert "Fuse and Automatic are not available" not in opened.labels
+        passed.append("open_mode_draws_the_shared_method_and_open_constraints")
 
         assert closed.operators == ["object.volulithe_optimize"]
         assert opened.operators == ["object.volulithe_optimize"]
@@ -161,13 +160,15 @@ def main() -> None:
         passed.append("empty_result_panel_keeps_a_stable_placeholder")
 
         _set_report(open_mesh=False, primitive="FUSE")
-        assert "Closed Mesh • Fuse to Neighbour" in _draw(
+        assert "Closed Mesh • Fuse" in _draw(
             ui_module.VOLULITHE_PT_result
         ).labels
         _set_report(open_mesh=True, primitive="REMOVAL")
         assert "Open Mesh • Remove Vertex" in _draw(
             ui_module.VOLULITHE_PT_result
         ).labels
+        _set_report(open_mesh=True, primitive="FUSE")
+        assert "Open Mesh • Fuse" in _draw(ui_module.VOLULITHE_PT_result).labels
         passed.append("result_identity_uses_the_actual_mesh_type_and_method")
 
         _set_report(open_mesh=False, primitive="BOTH")
