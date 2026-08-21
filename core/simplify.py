@@ -11,6 +11,7 @@ import numpy as np
 from core.contracts import SimplifyOptions, SimplifyReport
 from core.gates import (
     boundary_chord_reason,
+    boundary_point_chord_reason,
     collapse_normal_flip_reason,
     collapse_normal_flip_reason_from_rows,
     collapse_triangle_quality_reason,
@@ -1091,6 +1092,24 @@ def select_fuse_candidate(
             stats.record_fuse_scan(len(targets), 0)
             stats.record_surface_gate(0, first_rank_hit=False)
         return None, "fuse_targets_exhausted"
+    source_boundary = open_mode and topo._is_boundary_vertex(vertex_id)
+    if source_boundary and options.boundary_mode != "SIMPLIFY":
+        if stats is not None:
+            stats.record_candidate_plan(len(targets), 0)
+            stats.record_fuse_scan(len(targets), 0)
+            stats.record_surface_gate(0, first_rank_hit=False)
+        return None, "boundary_target"
+    boundary_neighbors = (
+        tuple(
+            sorted(
+                neighbor
+                for neighbor in topo.v_neighbors[vertex_id]
+                if len(topo.edge_tris[tuple(sorted((vertex_id, neighbor)))]) == 1
+            )
+        )
+        if source_boundary
+        else ()
+    )
     star_tris = topo.tris[list(star_faces)]
     origin = topo.verts[np.unique(star_tris.ravel())].mean(axis=0, dtype=np.float64)
     old_patch_volume = _fuse_patch_signed_volume(topo.verts, star_tris, origin)
@@ -1115,6 +1134,21 @@ def select_fuse_candidate(
         if candidate is None:
             reasons[target] = reason or "fuse_targets_exhausted"
             continue
+        if source_boundary:
+            if len(boundary_neighbors) != 2 or target not in boundary_neighbors:
+                reasons[target] = "boundary_target"
+                continue
+            chord_reason, _chord_ratio = boundary_point_chord_reason(
+                rows,
+                vertex_id,
+                boundary_neighbors[0],
+                boundary_neighbors[1],
+                initial_bbox_diagonal,
+                options.max_boundary_distance_ratio,
+            )
+            if chord_reason is not None:
+                reasons[target] = chord_reason
+                continue
         new_tris = candidate.rewired_tris
         if CHECK_FUSE_HOIST_INVARIANT:
             assert {index for tri in new_tris for index in tri} <= {
@@ -1304,16 +1338,12 @@ def simplify(
     topo.validate_invariants()
     report = SimplifyReport.initial(topo.alive_triangle_count, options)
     # Phase 8 is opened one validated strategy at a time.  The direct core can
-    # run interior FUSE with a frozen boundary; boundary FUSE and BOTH keep the
-    # safe removal fallback until their own slices pass.  The add-on adapter
+    # run FUSE in both boundary modes; BOTH keeps the safe removal fallback
+    # until its own slice passes.  The add-on adapter
     # still normalises every Open request to REMOVAL during these core slices.
     effective_primitive = options.simplify_primitive
-    open_preserve_fuse = (
-        open_mode
-        and effective_primitive == "FUSE"
-        and options.boundary_mode == "PRESERVE"
-    )
-    if open_mode and effective_primitive != "REMOVAL" and not open_preserve_fuse:
+    open_fuse = open_mode and effective_primitive == "FUSE"
+    if open_mode and effective_primitive != "REMOVAL" and not open_fuse:
         effective_primitive = "REMOVAL"
         report.warnings.append(
             "Open Mesh mode supports vertex removal only; "

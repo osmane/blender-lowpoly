@@ -199,18 +199,38 @@ def boundary_chord_reason(
 
     if plan.boundary_chord is None:
         return None, 0.0
+    cycle = plan.boundary_cycle
+    return boundary_point_chord_reason(
+        rows,
+        int(plan.vertex_id),
+        int(cycle[0]),
+        int(cycle[-1]),
+        bbox_diagonal,
+        max_boundary_distance_ratio,
+    )
+
+
+def boundary_point_chord_reason(
+    rows: Sequence[tuple[float, float, float]],
+    vertex_id: int,
+    first_boundary_neighbor: int,
+    second_boundary_neighbor: int,
+    bbox_diagonal: float,
+    max_boundary_distance_ratio: float,
+) -> tuple[str | None, float]:
+    """Shared boundary-curve gate for removal and endpoint collapse."""
+
     diagonal = float(bbox_diagonal)
     limit = float(max_boundary_distance_ratio)
     if not np.isfinite(diagonal) or diagonal <= 0.0:
         raise ValueError("bbox_diagonal must be finite and positive")
     if not np.isfinite(limit) or not 0.0 <= limit <= 1.0:
         raise ValueError("max_boundary_distance_ratio must satisfy 0 <= value <= 1")
-    cycle = plan.boundary_cycle
     distance = point_segment_distance_from_rows(
         rows,
-        int(plan.vertex_id),
-        int(cycle[0]),
-        int(cycle[-1]),
+        int(vertex_id),
+        int(first_boundary_neighbor),
+        int(second_boundary_neighbor),
     )
     ratio = distance / diagonal
     reason = (
