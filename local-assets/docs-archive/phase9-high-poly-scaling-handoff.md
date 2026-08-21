@@ -2,7 +2,8 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Uygulamaya hazır bağlayıcı sözleşme; benchmark henüz başlatılmadı
+**Durum:** Dilim 1 asset/LOD kapısı geçti; Dilim 2 izole runner bekliyor,
+benchmark henüz başlatılmadı
 
 **Çalışma dalı:** `phase8-open-halfedge-collapse`
 
@@ -728,8 +729,8 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | Dilim | Durum | Commit | En büyük LOD | Sonuç | Not |
 |---|---|---|---:|---|---|
 | Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
-| 0 — Preflight | Bekliyor | — | 10K altı suite | — | Phase 8 kapıları uygulama başlangıcında yeniden koşulacak |
-| 1 — Asset/LOD | Bekliyor | — | 50K dosya preflight | — | Provenance açık Closed + Open aile zorunlu |
+| 0 — Preflight | Geçti | — (kod değişikliği yok) | 7.000 T otomatik/perf fixture | Core 137/137; Blender ana 37/37; add-on 32/32; Fuse perf 9/9; paket ve clean-start yeşil | Baseline/package SHA eşit; 18 giriş, forbidden 0; 18,05 GiB available RAM; `docs/images/` korundu |
+| 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 7/7 küçük test |
 | 2 — Runner | Bekliyor | — | küçük fixture | — | timeout/RSS/Open/artefact testleri |
 | 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
 | 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
@@ -740,6 +741,55 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 Her commit sonrası gerçek hash, input SHA, süre medyan/min/max, spread, `R20`,
 `p`, `T50_tahmin`, peak RSS ve karar etiketi bu tabloya yazılır. Tahmin, eski
 artefact veya hafıza gerçek ölçüm yerine kullanılamaz.
+
+### 14.1 Dilim 0 canlı preflight kaydı — 2026-08-22
+
+`d08bac7` HEAD üzerinde tracked/cached diff boştu; yalnız önceden var olan
+`docs/images/` untracked kullanıcı verisi kaldı. Blender 5.0.1 doğrulandı ve
+bank başlangıcında 31,16 GiB toplam / 18,05 GiB available fiziksel RAM ölçüldü.
+
+- bütün `tests/test_core*.py`: 137/137;
+- Blender ana koşu/operator/geometry/simplify: 16/16 + 11/11 + 9/9 + 1/1;
+- add-on Fuse/Open/Phase 8 operator/UI grubu: 4/4 + 13/13 + 5/5 + 10/10;
+- Blender Fuse performans matrisi: 9/9, en büyük giriş 1.280 üçgen;
+- Open performans fixture üst sınırı: 7.000 üçgen;
+- `tests/phase6_fuse_baseline.json` SHA-256:
+  `A2D0AC28C67F7A9BB1962F8A76759A29645423F8D423668F77288DAB47E120C9`;
+- tracked kaynaklardan yeniden üretilen paket: 60.752 bayt, 18 giriş,
+  forbidden 0, SHA-256
+  `271E9720D103CAEDAD9D31C073C5CC01CF20E3595EB8EA786680A5C583E16D85`;
+- kullanıcı profilindeki kurulu `volulithe` 0.6.0 clean-start import/enable ve
+  Open FUSE operator smoke: 24→18 üçgen, 3 fuse.
+
+Bu preflight 10.001+ asset yüklemedi veya çalıştırmadı. Dilim 1 provenance ve
+LOD sözleşmesi tamamlanmadan 10K/20K benchmark bankı başlatılmaz.
+
+### 14.2 Dilim 1 asset/LOD kaydı — 2026-08-22
+
+`abbb967` ile izlenen `benchmarks/phase9/asset-manifest.json`, provenance,
+lisans kapsamı,
+kaynak/arşiv SHA-256 değerleri, üretim tarifi ve altı derived artefact'ın tam
+kimliğini taşır. Büyük OBJ dosyaları yalnız ignored
+`local-assets/phase9-high-poly/inputs/` altındadır.
+
+- Closed Organic `Mei Posed 001`: Free3D / `renderpeople`, Personal Use
+  License; yalnız yerel dahili benchmark, derived dosyalar dağıtılmaz;
+- Open Boundary `Baroque-style ornate chair`: Sketchfab / Giimann, CC BY 4.0;
+  Rodin Gen-1 kaynaklı gerçek-model türevi; atıf manifestte kayıtlı;
+- Closed ladder: 10.000 / 20.000 / 50.000 üçgen, her LOD tek component,
+  watertight, boundary/non-manifold edge 0;
+- Open ladder: 9.999 / 19.999 / 49.999 üçgen, her LOD tek component, bir adet
+  3-kenarlı boundary loop, non-manifold edge 0;
+- üretim Blender 5.0.1 SIMPLE subdivision/Triangulate/Collapse Decimate ile,
+  Open ailede son olarak maksimum `(Z,Y,X)` centroid'li tek yüz silinerek
+  yapıldı; VoluLithe kullanılmadı;
+- iki tam üretimin manifest SHA-256 değeri aynı:
+  `AFF82448ED4B12294397DC0FF1AC45DB82B1270AB788F6592BD6D31E58D54EDB`;
+- küçük fixture runner testi 7/7; bağımsız altı-asset manifest doğrulaması
+  geçti; hash/count/topology/bbox/volume ve aile scale/axis kapıları eşleşti.
+
+10K/20K performans bankı hâlâ kapalıdır; önce Dilim 2 timeout/RSS/atomik
+artefact runner sözleşmesi tamamlanır.
 
 ---
 
