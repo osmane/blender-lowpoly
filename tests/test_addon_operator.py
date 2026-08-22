@@ -238,16 +238,16 @@ def main() -> None:
         failing = _object("operator_exception", verts, tris)
         _activate(failing)
         failing_before = _fingerprint(failing)
-        original_simplify = operator_module.simplify
+        original_simplify = operator_module.simplify_steps
 
         def raise_failure(*_args, **_kwargs):
             raise RuntimeError("forced_operator_failure")
 
-        operator_module.simplify = raise_failure
+        operator_module.simplify_steps = raise_failure
         try:
             _expect_error_cancel()
         finally:
-            operator_module.simplify = original_simplify
+            operator_module.simplify_steps = original_simplify
         assert _fingerprint(failing) == failing_before
         passed.append("exception_no_commit")
     finally:

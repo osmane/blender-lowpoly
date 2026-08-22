@@ -25,9 +25,23 @@ import addon.ui as ui_module
 
 class RecordingLayout:
     def __init__(self, state=None, path="root"):
-        self.state = state or {"properties": [], "labels": [], "operators": []}
+        self.state = state or {
+            "properties": [],
+            "labels": [],
+            "operators": [],
+            "operator_contexts": [],
+            "progress": [],
+        }
         self.path = path
         self.enabled = True
+
+    @property
+    def operator_context(self):
+        return self.state["operator_contexts"][-1][1] if self.state["operator_contexts"] else None
+
+    @operator_context.setter
+    def operator_context(self, value):
+        self.state["operator_contexts"].append((self.path, value))
 
     @property
     def properties(self):
@@ -51,6 +65,10 @@ class RecordingLayout:
 
     def operator(self, identifier, **_kwargs):
         self.state["operators"].append((self.path, identifier))
+        return self
+
+    def progress(self, **kwargs):
+        self.state["progress"].append((self.path, kwargs))
         return self
 
     def separator(self):
@@ -143,7 +161,21 @@ def main() -> None:
 
         assert closed.operators == ["object.volulithe_optimize"]
         assert opened.operators == ["object.volulithe_optimize"]
+        assert closed.operator_context == opened.operator_context == "INVOKE_DEFAULT"
         passed.append("each_mode_owns_exactly_one_shared_action")
+
+        report = bpy.context.scene.volulithe_report
+        report.begin_progress("Pass Scan - 120 triangles - 50.0%")
+        running = _draw(ui_module.VOLULITHE_PT_main)
+        assert "Optimization in progress" in running.labels
+        assert "Press Esc to cancel safely" in running.labels
+        assert running.state["progress"][0][1] == {
+            "factor": 0.0,
+            "type": "BAR",
+            "text": "Pass Scan - 120 triangles - 50.0%",
+        }
+        report.end_progress()
+        passed.append("running_job_draws_persistent_panel_progress_and_cancel_hint")
 
         _set_report(open_mesh=False, primitive="FUSE")
         settings.mesh_type = "OPEN"
@@ -199,7 +231,7 @@ def main() -> None:
         if registered:
             addon.unregister()
 
-    assert len(passed) == 10
+    assert len(passed) == 11
     print(json.dumps({"status": "passed", "tests": len(passed), "cases": passed}, indent=2))
 
 

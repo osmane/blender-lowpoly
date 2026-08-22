@@ -12,6 +12,7 @@ OptimizationMode = Literal["TARGET_RATIO", "VOLUME_LIMIT"]
 SimplifyPrimitive = Literal["REMOVAL", "FUSE", "BOTH"]
 OpenGoal = Literal["TARGET_RATIO", "DISPLACEMENT_LIMIT"]
 BoundaryMode = Literal["PRESERVE", "SIMPLIFY"]
+ProgressStage = Literal["prepare", "pass_scan", "recovery", "finalize", "texture_transfer"]
 StopReason = Literal[
     "target_reached",
     "total_volume_limit_reached",
@@ -238,3 +239,34 @@ class PreflightIssue:
 
 class OperationCancelled(RuntimeError):
     pass
+
+
+@dataclass(frozen=True)
+class SimplifyProvenance:
+    """Stable source identities aligned with one compact simplification result."""
+
+    source_vertex_ids: object
+    live_face_slots: object
+    face_creation_pass_ids: object
+
+
+@dataclass(frozen=True)
+class SimplifyOutcome:
+    verts: object
+    tris: object
+    report: SimplifyReport
+    provenance: SimplifyProvenance
+
+
+@dataclass(frozen=True)
+class SimplifyProgress:
+    """Immutable, Blender-independent observation of simplifier progress."""
+
+    stage: ProgressStage
+    pass_index: int
+    candidate_index: int
+    candidate_count: int
+    initial_triangles: int
+    current_triangles: int
+    target_triangles: int | None
+    accepted_operations: int

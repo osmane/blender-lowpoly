@@ -31,6 +31,16 @@ def _draw_result(layout, report) -> None:
     method = _METHOD_LABELS.get(report.simplify_primitive, report.simplify_primitive)
     layout.label(text=f"{mesh_type} • {method}", icon="CHECKMARK")
     layout.label(text=f"Triangles: {report.initial_triangles} → {report.final_triangles}")
+    if report.uv_layer_preserved:
+        layout.label(text=f"UV layer preserved: {report.uv_layer_name}", icon="UV")
+        layout.label(
+            text=(
+                "UV charts / seams / guarded vertices: "
+                f"{report.uv_chart_count} / {report.uv_seam_edge_count} / "
+                f"{report.uv_guard_vertex_count}"
+            )
+        )
+        layout.label(text=f"Transferred UV corners: {report.uv_transfer_corner_count}")
     if report.simplify_primitive != "REMOVAL":
         layout.label(
             text=(
@@ -298,14 +308,34 @@ class VOLULITHE_PT_main(bpy.types.Panel):
     def draw(self, context):
         layout = self.layout
         settings = context.scene.volulithe_settings
-        _draw_mesh_type(layout, settings)
-        layout.separator()
+        report = context.scene.volulithe_report
+        if context.scene.get("volulithe_phase10_instruction"):
+            test_box = layout.box()
+            test_box.label(text="Phase 10 test mode is active", icon="EXPERIMENTAL")
+            test_box.label(text="Follow the status-bar instruction")
+        content = layout.column()
+        content.enabled = not report.is_running
+        _draw_mesh_type(content, settings)
+        content.separator()
         if settings.open_mesh_enabled:
-            _draw_open_settings(layout, settings)
+            _draw_open_settings(content, settings)
         else:
-            _draw_closed_settings(layout, settings)
-        layout.separator()
-        layout.operator("object.volulithe_optimize", icon="MOD_DECIM")
+            _draw_closed_settings(content, settings)
+        content.separator()
+        content.operator_context = "INVOKE_DEFAULT"
+        action = content.row()
+        action.enabled = not report.is_running
+        action.operator("object.volulithe_optimize", icon="MOD_DECIM")
+
+        if report.is_running:
+            progress = layout.box()
+            progress.label(text="Optimization in progress", icon="TIME")
+            progress.progress(
+                factor=report.progress_factor,
+                type="BAR",
+                text=report.progress_text,
+            )
+            progress.label(text="Press Esc to cancel safely", icon="EVENT_ESC")
 
 
 class VOLULITHE_PT_result(bpy.types.Panel):

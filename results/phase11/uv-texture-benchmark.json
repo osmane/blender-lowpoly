@@ -1,0 +1,311 @@
+{
+  "benchmark_total_wall_seconds": 39.67763829999603,
+  "blender_process_count": 1,
+  "canonical_object_count": 1,
+  "child_wall_seconds": 38.04698460001964,
+  "command": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python",
+    "G:\\MyProject-G\\blender-lowpoly\\metrics\\phase11_uv_benchmark_blender.py",
+    "--",
+    "--output",
+    "G:\\MyProject-G\\blender-lowpoly\\results\\phase11\\uv-texture-benchmark.runner.json",
+    "--warmups",
+    "1",
+    "--repeats",
+    "2",
+    "--progress",
+    "G:\\MyProject-G\\blender-lowpoly\\results\\phase11\\uv-texture-benchmark.progress.json"
+  ],
+  "cross_chart_face_count": 0,
+  "fixture_sha256": "fee26fe984109f8ae001ad7c831e1c3ef453337946d3d16b4975768ebb31cacb",
+  "geometry_fingerprints": {
+    "BOTH": [
+      "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+      "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19"
+    ],
+    "FUSE": [
+      "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+      "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03"
+    ],
+    "REMOVAL": [
+      "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+      "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19"
+    ]
+  },
+  "hard_timeout_seconds": 60.0,
+  "initial_triangles": 256,
+  "material_identity_preserved": true,
+  "measured_runs_per_primitive": 2,
+  "primitive_matrix": [
+    "REMOVAL",
+    "FUSE",
+    "BOTH"
+  ],
+  "process_manifest": {
+    "blender_pid": 43504,
+    "blender_process_count": 1,
+    "canonical_object_count": 1,
+    "forbidden_50k_command_count": 0
+  },
+  "run_timings_seconds": {
+    "BOTH": [
+      5.076553099905141,
+      5.169501099968329
+    ],
+    "FUSE": [
+      3.6667632999597117,
+      3.7027252999832854
+    ],
+    "REMOVAL": [
+      4.037358300061896,
+      4.0490144999930635
+    ]
+  },
+  "runs": {
+    "BOTH": {
+      "runs": [
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "warmup",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 97, \"removal:surface_distance\": 97, \"removal:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 5.099785000085831,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.001109299948439002
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 97, \"removal:surface_distance\": 97, \"removal:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 5.076553099905141,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.0011997000547125936
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 97, \"removal:surface_distance\": 97, \"removal:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 5.169501099968329,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.0011448001023381948
+        }
+      ]
+    },
+    "FUSE": {
+      "runs": [
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+          "kind": "warmup",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 14,
+            "accepted_passes": 1,
+            "accepted_removals": 0,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 91, \"fuse:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 3.631326299975626,
+          "uv_fingerprint": "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+          "uv_transfer_seconds": 0.001227600034326315
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 14,
+            "accepted_passes": 1,
+            "accepted_removals": 0,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 91, \"fuse:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 3.6667632999597117,
+          "uv_fingerprint": "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+          "uv_transfer_seconds": 0.0011488000163808465
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 14,
+            "accepted_passes": 1,
+            "accepted_removals": 0,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"fuse:normal_flip\": 6, \"fuse:surface_distance\": 91, \"fuse:triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 3.7027252999832854,
+          "uv_fingerprint": "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+          "uv_transfer_seconds": 0.0011425999691709876
+        }
+      ]
+    },
+    "REMOVAL": {
+      "runs": [
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "warmup",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"surface_distance\": 97, \"triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 3.543099100003019,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.0011620000004768372
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"surface_distance\": 97, \"triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 4.037358300061896,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.0012345999712124467
+        },
+        {
+          "cross_chart_face_count": 0,
+          "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+          "kind": "measured",
+          "material_identity_preserved": true,
+          "report_signature": {
+            "accepted_fuses": 0,
+            "accepted_passes": 1,
+            "accepted_removals": 14,
+            "committed_removals": 14,
+            "completed_passes": 2,
+            "final_triangles": 228,
+            "initial_triangles": 256,
+            "recovery_status": "not_needed",
+            "rejected_by_reason_json": "{\"current_pass_patch\": 25, \"surface_distance\": 97, \"triangle_quality\": 6}",
+            "rollback_count": 0,
+            "stop_reason": "no_progress"
+          },
+          "seconds": 4.0490144999930635,
+          "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+          "uv_transfer_seconds": 0.0012258000206202269
+        }
+      ]
+    }
+  },
+  "single_object_id": "phase11_uv_checker_sphere_256",
+  "status": "passed",
+  "total_simplification_runs": 9,
+  "uv_fingerprints": {
+    "BOTH": [
+      "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+      "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a"
+    ],
+    "FUSE": [
+      "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+      "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1"
+    ],
+    "REMOVAL": [
+      "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+      "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a"
+    ]
+  },
+  "uv_transfer_seconds": {
+    "BOTH": [
+      0.0011997000547125936,
+      0.0011448001023381948
+    ],
+    "FUSE": [
+      0.0011488000163808465,
+      0.0011425999691709876
+    ],
+    "REMOVAL": [
+      0.0012345999712124467,
+      0.0012258000206202269
+    ]
+  },
+  "warmups_per_primitive": 1
+}

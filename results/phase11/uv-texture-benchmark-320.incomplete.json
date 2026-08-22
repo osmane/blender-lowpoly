@@ -1,0 +1,26 @@
+{
+  "benchmark_total_wall_seconds": 60.03305269998964,
+  "command": [
+    "C:\\Program Files\\Blender Foundation\\Blender 5.0\\blender.exe",
+    "--background",
+    "--factory-startup",
+    "--python",
+    "G:\\MyProject-G\\blender-lowpoly\\metrics\\phase11_uv_benchmark_blender.py",
+    "--",
+    "--output",
+    "G:\\MyProject-G\\blender-lowpoly\\results\\phase11\\uv-texture-benchmark.runner.json",
+    "--warmups",
+    "1",
+    "--repeats",
+    "2"
+  ],
+  "hard_timeout_seconds": 60.0,
+  "error_code": "benchmark_total_wall_timeout",
+  "primitive": null,
+  "stage": "benchmark_matrix",
+  "progress_instrumentation_gap": "The first runner did not persist per-run progress; exact in-flight primitive is unavailable.",
+  "pid": 5524,
+  "single_object_id": "phase11_uv_checker_sphere_320",
+  "status": "INVALID_TIMEOUT",
+  "timeout": true
+}

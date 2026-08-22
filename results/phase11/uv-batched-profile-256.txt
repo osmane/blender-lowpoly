@@ -1,0 +1,46 @@
+         27274621 function calls (27250757 primitive calls) in 30.005 seconds
+
+   Ordered by: cumulative time
+   List reduced from 380 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000   30.022   30.022 ops.py:92(__call__)
+        1    0.000    0.000   30.021   30.021 {built-in method _bpy.ops.call}
+        1    0.000    0.000   30.021   30.021 operator.py:237(execute)
+        1    0.000    0.000   30.000   30.000 operator.py:227(_consume_steps)
+ 2705/287    0.002    0.000   30.000    0.105 {built-in method builtins.next}
+      285    0.000    0.000   30.000    0.105 operator.py:92(_compute_steps)
+      282    0.001    0.000   29.984    0.106 simplify.py:1417(simplify_outcome_steps)
+      142    0.001    0.000   29.929    0.211 simplify.py:1780(build_operation)
+      117    0.016    0.000   29.927    0.256 simplify.py:1617(build_candidate)
+     1162    0.005    0.000   29.107    0.025 gates.py:446(evaluate_vertex_removal_surface)
+     1162    0.126    0.000   29.102    0.025 gates.py:365(evaluate_surface_patch)
+     1162   16.405    0.014   27.820    0.024 bvh_ref.py:57(nearest_matching_normals)
+  1273540    0.776    0.000    4.051    0.000 fromnumeric.py:2322(any)
+  1281934    1.299    0.000    3.356    0.000 fromnumeric.py:71(_wrapreduction)
+  1270158    0.908    0.000    2.190    0.000 fromnumeric.py:1140(argmax)
+  1293011    1.461    0.000    1.461    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+  1278655    0.597    0.000    1.363    0.000 fromnumeric.py:53(_wrapfunc)
+  1311613    1.239    0.000    1.239    0.000 {built-in method numpy.asarray}
+     1162    0.143    0.000    1.086    0.001 gates.py:297(adaptive_barycentric_samples)
+  1315189    0.891    0.000    0.891    0.000 {method 'find_nearest' of 'BVHTree' objects}
+     3505    0.022    0.000    0.743    0.000 arraysetops.py:138(unique)
+  1270040    0.707    0.000    0.707    0.000 {method 'find_nearest_range' of 'BVHTree' objects}
+     3505    0.123    0.000    0.651    0.000 arraysetops.py:323(_unique1d)
+     1446    0.039    0.000    0.586    0.000 topology.py:849(iter_vertex_removal_plans)
+  1270041    0.563    0.000    0.563    0.000 {built-in method numpy.arange}
+  1270158    0.549    0.000    0.549    0.000 {method 'argmax' of 'numpy.ndarray' objects}
+  1281934    0.520    0.000    0.520    0.000 fromnumeric.py:72(<dictcomp>)
+     2324    0.482    0.000    0.482    0.000 {method 'argsort' of 'numpy.ndarray' objects}
+  1270040    0.451    0.000    0.451    0.000 bvh_ref.py:114(<listcomp>)
+     4996    0.386    0.000    0.386    0.000 gates.py:318(<listcomp>)
+  1282930    0.274    0.000    0.274    0.000 {built-in method builtins.max}
+     1446    0.002    0.000    0.270    0.000 topology.py:129(_bounded_triangulations)
+22862/1488    0.092    0.000    0.268    0.000 topology.py:139(visit)
+  2739667    0.188    0.000    0.188    0.000 {built-in method builtins.len}
+     1356    0.110    0.000    0.159    0.000 topology.py:747(_removal_patch_reason)
+     1180    0.030    0.000    0.154    0.000 volume.py:136(vertex_removal_volume_delta)
+  1283022    0.151    0.000    0.151    0.000 {built-in method builtins.getattr}
+     1162    0.032    0.000    0.147    0.000 gates.py:30(triangle_normals)
+  1273540    0.146    0.000    0.146    0.000 fromnumeric.py:2317(_any_dispatcher)
+  1270158    0.142    0.000    0.142    0.000 fromnumeric.py:1136(_argmax_dispatcher)

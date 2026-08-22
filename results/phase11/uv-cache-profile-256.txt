@@ -1,0 +1,46 @@
+         13079431 function calls (13055567 primitive calls) in 18.313 seconds
+
+   Ordered by: cumulative time
+   List reduced from 367 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000   18.328   18.328 ops.py:92(__call__)
+        1    0.000    0.000   18.328   18.328 {built-in method _bpy.ops.call}
+        1    0.000    0.000   18.328   18.328 operator.py:237(execute)
+        1    0.000    0.000   18.305   18.305 operator.py:227(_consume_steps)
+ 2705/287    0.182    0.000   18.305    0.064 {built-in method builtins.next}
+      285    0.001    0.000   18.124    0.064 operator.py:92(_compute_steps)
+      282    0.001    0.000   18.107    0.064 simplify.py:1417(simplify_outcome_steps)
+      142    0.001    0.000   18.050    0.127 simplify.py:1780(build_operation)
+      117    0.016    0.000   18.048    0.154 simplify.py:1617(build_candidate)
+     1162    0.004    0.000   17.245    0.015 gates.py:446(evaluate_vertex_removal_surface)
+     1162    0.072    0.000   17.241    0.015 gates.py:365(evaluate_surface_patch)
+     1162    8.994    0.008   16.055    0.014 bvh_ref.py:65(nearest_matching_normals)
+   516314    0.351    0.000    2.313    0.000 fromnumeric.py:2692(max)
+   516312    1.255    0.000    2.050    0.000 bvh_ref.py:48(_nearest_one)
+   524720    0.916    0.000    2.000    0.000 fromnumeric.py:71(_wrapreduction)
+  2463456    1.441    0.000    1.441    0.000 {method 'get' of 'dict' objects}
+     1162    0.140    0.000    1.038    0.001 gates.py:297(adaptive_barycentric_samples)
+   535797    0.706    0.000    0.706    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+   959658    0.600    0.000    0.600    0.000 bvh_ref.py:110(<genexpr>)
+     1446    0.038    0.000    0.571    0.000 topology.py:849(iter_vertex_removal_plans)
+   469524    0.482    0.000    0.482    0.000 {method 'find_nearest' of 'BVHTree' objects}
+     4996    0.358    0.000    0.358    0.000 gates.py:318(<listcomp>)
+   459103    0.335    0.000    0.335    0.000 {method 'find_nearest_range' of 'BVHTree' objects}
+   524720    0.304    0.000    0.304    0.000 fromnumeric.py:72(<dictcomp>)
+    41573    0.302    0.000    0.302    0.000 {built-in method numpy.asarray}
+     1446    0.002    0.000    0.262    0.000 topology.py:129(_bounded_triangulations)
+22862/1488    0.089    0.000    0.260    0.000 topology.py:139(visit)
+  1034538    0.191    0.000    0.191    0.000 {built-in method builtins.max}
+        5    0.168    0.034    0.168    0.034 {method 'clear' of 'dict' objects}
+     1356    0.107    0.000    0.156    0.000 topology.py:747(_removal_patch_reason)
+     1180    0.032    0.000    0.154    0.000 volume.py:136(vertex_removal_volume_delta)
+     1162    0.033    0.000    0.147    0.000 gates.py:30(triangle_normals)
+  1621286    0.142    0.000    0.142    0.000 {built-in method builtins.len}
+  1099706    0.108    0.000    0.108    0.000 multiarray.py:741(dot)
+   524984    0.100    0.000    0.100    0.000 {method 'items' of 'dict' objects}
+    30477    0.013    0.000    0.096    0.000 {built-in method builtins.any}
+    81388    0.037    0.000    0.095    0.000 {built-in method builtins.sorted}
+     1403    0.032    0.000    0.089    0.000 numeric.py:1468(cross)
+    16403    0.049    0.000    0.078    0.000 linalg.py:2383(norm)
+    40218    0.020    0.000    0.072    0.000 topology.py:161(<genexpr>)

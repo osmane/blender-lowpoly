@@ -13,11 +13,12 @@ if str(ROOT) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core.contracts import SimplifyOptions
+from core.contracts import OperationCancelled, SimplifyOptions
 from core.hole_fill import (
     HoleFillUnavailable,
     fill_boundary_loops,
     simplify_with_temporary_fill,
+    simplify_with_temporary_fill_steps,
     strip_virtual_geometry,
 )
 from core.mesh_validation import boundary_loops, topology_preflight
@@ -154,6 +155,26 @@ def main() -> None:
     output_points = {tuple(np.round(point, 9)) for point in result_verts}
     assert not (virtual_points & output_points)
     cases.append("fill_simplify_strip_roundtrip_restores_the_open_mesh")
+
+    cancelled_input = (hole_verts.tobytes(), hole_tris.tobytes())
+    cancel_token = {"cancelled": False}
+    fill_steps = simplify_with_temporary_fill_steps(
+        hole_verts,
+        hole_tris,
+        BruteForceReference(hole_verts, hole_tris),
+        options,
+        is_cancelled=lambda: cancel_token["cancelled"],
+    )
+    while next(fill_steps).stage != "pass_scan":
+        pass
+    cancel_token["cancelled"] = True
+    try:
+        next(fill_steps)
+        raise AssertionError("temporary fill cancellation was not observed")
+    except OperationCancelled as exc:
+        assert str(exc) == "cancelled_during_compute"
+    assert (hole_verts.tobytes(), hole_tris.tobytes()) == cancelled_input
+    cases.append("temporary_fill_compute_cancellation_discards_virtual_geometry")
 
     # The capped mesh's own volume drift stayed inside the closed-mode budget.
     filled_state = VolumeState.from_mesh(fill.verts, fill.tris)

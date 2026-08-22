@@ -3,6 +3,7 @@ from __future__ import annotations
 import numpy as np
 
 from addon.bridge import mesh_arrays
+from addon.uv_transfer import capture_uv_layer
 from core.contracts import PreflightIssue
 from core.mesh_validation import boundary_loops, topology_preflight
 from core.volume import OpenVolumeState, VolumeState
@@ -38,7 +39,11 @@ MESSAGES = {
     "non_manifold_vertex": ("Non-manifold vertex fans are unsupported.", "Repair manifold topology."),
     "inconsistent_winding": ("Face winding is inconsistent.", "Recalculate face orientation."),
     "multiple_materials_unsupported": ("Only one material is supported.", "Reduce the mesh to one material."),
-    "uv_unsupported": ("UV layers are unsupported in this version.", "Remove UV layers or use another workflow."),
+    "multiple_uv_layers_unsupported": ("Only one UV layer is supported.", "Keep one active UV layer."),
+    "uv_non_finite": ("The active UV layer contains NaN or infinite values.", "Repair the UV coordinates."),
+    "uv_layout_misaligned": ("The UV corner layout does not match the triangular mesh.", "Rebuild the UV layer."),
+    "uv_boundary_simplify_unsupported": ("UV transfer does not support simplified open boundaries yet.", "Select Preserve Boundary."),
+    "uv_temp_fill_unsupported": ("UV transfer does not support Temporary Hole Fill yet.", "Turn off Temporary Hole Fill."),
     "shape_keys_unsupported": ("Shape keys are unsupported in this version.", "Remove or apply shape keys."),
     "vertex_groups_unsupported": ("Vertex groups are unsupported in this version.", "Remove vertex groups."),
     "custom_attributes_unsupported": ("Custom mesh attributes are unsupported in this version.", "Remove custom attributes."),
@@ -65,7 +70,13 @@ def open_mesh_advisory(verts, tris) -> str | None:
     return None
 
 
-def preflight(context, obj=None, open_mesh: bool = False) -> PreflightIssue | None:
+def preflight(
+    context,
+    obj=None,
+    open_mesh: bool = False,
+    boundary_mode: str = "PRESERVE",
+    temp_hole_fill: bool = False,
+) -> PreflightIssue | None:
     if context.mode != "OBJECT":
         return _issue("object_mode_required")
     obj = obj or context.active_object
@@ -80,8 +91,19 @@ def preflight(context, obj=None, open_mesh: bool = False) -> PreflightIssue | No
         return _issue("mesh_not_triangulated")
     if len(mesh.materials) > 1:
         return _issue("multiple_materials_unsupported")
-    if len(mesh.uv_layers):
-        return _issue("uv_unsupported")
+    if len(mesh.uv_layers) > 1:
+        return _issue("multiple_uv_layers_unsupported")
+    if len(mesh.uv_layers) == 1:
+        if open_mesh and boundary_mode == "SIMPLIFY":
+            return _issue("uv_boundary_simplify_unsupported")
+        if open_mesh and temp_hole_fill:
+            return _issue("uv_temp_fill_unsupported")
+        try:
+            capture_uv_layer(mesh, len(mesh.polygons))
+        except ValueError as exc:
+            if str(exc) in ("uv_non_finite", "uv_layout_misaligned"):
+                return _issue(str(exc))
+            raise
     if mesh.shape_keys is not None:
         return _issue("shape_keys_unsupported")
     if len(obj.vertex_groups):
@@ -91,6 +113,8 @@ def preflight(context, obj=None, open_mesh: bool = False) -> PreflightIssue | No
     # user-authored custom data, and is harmless under the single-material
     # input contract checked above.
     builtin_attributes = {"position", "material_index", "sharp_face"}
+    if len(mesh.uv_layers) == 1:
+        builtin_attributes.add(mesh.uv_layers[0].name)
     custom_attributes = [
         attribute.name for attribute in mesh.attributes
         if attribute.name not in builtin_attributes and not attribute.is_internal

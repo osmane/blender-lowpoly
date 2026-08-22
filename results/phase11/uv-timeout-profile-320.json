@@ -1,0 +1,16 @@
+{
+  "acceptance": false,
+  "accepted_operations": 14,
+  "elapsed_seconds": 19.61739370005671,
+  "final_triangles": 292,
+  "fixture_id": "phase11_uv_checker_sphere_320",
+  "fixture_sha256": "3acd42c866d48277277ca0ec939a6b5fc2ad2c1eb78e208259187ec37004488e",
+  "geometry_fingerprint": "ce1d6288371ca493838a1fcf722958171d616cab4f99079220e2bccaabb7db51",
+  "primitive": "REMOVAL",
+  "profile_text": "G:\\MyProject-G\\blender-lowpoly\\results\\phase11\\uv-timeout-profile-320.txt",
+  "stage": "full_operator_profile",
+  "status": "diagnostic_only",
+  "trigger": "phase11_benchmark_total_wall_timeout",
+  "uv_fingerprint": "ab28cab5cbe73a93bc48b29d85712274fcd3af565cd3a2f16a958161ff10ecf9",
+  "uv_transfer_seconds": 0.0014430000446736813
+}

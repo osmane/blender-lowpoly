@@ -15,7 +15,7 @@ import numpy as np
 
 from addon.bridge import capture_snapshot, mesh_arrays
 from addon.preflight import preflight
-from addon.transaction import run_transaction
+from addon.transaction import OptimizationTransactionSession, run_transaction
 from core.contracts import OperationCancelled, SimplifyOptions
 from spike.phase0a_common import bow_tie_vertex, open_plane, triangulated_cube
 
@@ -90,7 +90,13 @@ def main() -> None:
     _expect_code(material_obj, "multiple_materials_unsupported")
     uv_obj = _fresh_cube("uv")
     uv_obj.data.uv_layers.new(name="UVMap")
-    _expect_code(uv_obj, "uv_unsupported")
+    assert preflight(bpy.context, uv_obj) is None
+    uv_snapshot = capture_snapshot(uv_obj)
+    assert uv_snapshot.uv_layer is not None
+    assert uv_snapshot.uv_layer.name == "UVMap"
+    assert not uv_snapshot.uv_layer.loop_uv.flags.writeable
+    uv_obj.data.uv_layers.new(name="DetailUV")
+    _expect_code(uv_obj, "multiple_uv_layers_unsupported")
     shape_obj = _fresh_cube("shape")
     shape_obj.shape_key_add(name="Basis")
     _expect_code(shape_obj, "shape_keys_unsupported")
@@ -151,6 +157,53 @@ def main() -> None:
         assert str(exc) == "cancelled_before_compute"
     assert not compute_called and _fingerprint(cancel_obj) == before
     passed.append("cancel_no_commit")
+
+    guarded = _fresh_cube("transaction_identity_guard")
+    guarded_pointer = int(guarded.data.as_pointer())
+    guarded_session = OptimizationTransactionSession.begin(guarded)
+    guarded.data.vertices[0].co.x += 0.125
+    guarded.data.update()
+    try:
+        guarded_session.commit(
+            guarded_session.working_verts,
+            guarded_session.working_tris,
+            active_object=guarded,
+        )
+        raise AssertionError("Expected geometry identity guard")
+    except OperationCancelled as exc:
+        assert str(exc) == "mesh_geometry_changed_before_commit"
+    assert int(guarded.data.as_pointer()) == guarded_pointer
+    guarded_session.discard()
+
+    pointer_guarded = _fresh_cube("transaction_pointer_guard")
+    pointer_session = OptimizationTransactionSession.begin(pointer_guarded)
+    replacement_source = _fresh_cube("transaction_pointer_replacement")
+    pointer_guarded.data = replacement_source.data
+    try:
+        pointer_session.commit(
+            pointer_session.working_verts,
+            pointer_session.working_tris,
+            active_object=pointer_guarded,
+        )
+        raise AssertionError("Expected mesh pointer identity guard")
+    except OperationCancelled as exc:
+        assert str(exc) == "mesh_data_changed_before_commit"
+    pointer_session.discard()
+
+    active_guarded = _fresh_cube("transaction_active_guard")
+    active_session = OptimizationTransactionSession.begin(active_guarded)
+    other_active = _fresh_cube("transaction_other_active")
+    try:
+        active_session.commit(
+            active_session.working_verts,
+            active_session.working_tris,
+            active_object=other_active,
+        )
+        raise AssertionError("Expected active object identity guard")
+    except OperationCancelled as exc:
+        assert str(exc) == "active_object_changed_before_commit"
+    active_session.discard()
+    passed.append("precommit_identity_guards_no_commit")
 
     options = SimplifyOptions()
     assert options.optimization_mode == "TARGET_RATIO"

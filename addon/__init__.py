@@ -54,6 +54,7 @@ def register() -> None:
 
 
 def unregister() -> None:
+    VOLULITHE_OT_optimize.shutdown_active_job()
     if hasattr(bpy.types.Scene, "volulithe_report"):
         del bpy.types.Scene.volulithe_report
     if hasattr(bpy.types.Scene, "volulithe_settings"):

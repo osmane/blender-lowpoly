@@ -13,14 +13,15 @@ is an accepted limitation, made visible through the filled/skipped counters.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Generator
 from dataclasses import dataclass, replace
 
 import numpy as np
 
-from core.contracts import SimplifyOptions, SimplifyReport
+from core.contracts import OperationCancelled, SimplifyOptions, SimplifyProgress, SimplifyReport
 from core.mesh_validation import boundary_loops, boundary_vertex_mask
 from core.reference import ReferenceSurface
-from core.simplify import simplify
+from core.simplify import simplify_steps
 from core.volume import VolumeState, bbox_diagonal, triangle_area_sum
 
 
@@ -158,13 +159,18 @@ def strip_virtual_geometry(
     return verts[:boundary_index].copy(), real_tris
 
 
-def simplify_with_temporary_fill(
+def simplify_with_temporary_fill_steps(
     verts: np.ndarray,
     tris: np.ndarray,
     reference: ReferenceSurface | None,
     options: SimplifyOptions,
-) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
-    """Run Mode B end to end, or raise :class:`HoleFillUnavailable`.
+    is_cancelled: Callable[[], bool] | None = None,
+) -> Generator[
+    SimplifyProgress,
+    None,
+    tuple[tuple[np.ndarray, np.ndarray], SimplifyReport],
+]:
+    """Yield Mode B checkpoints, or raise :class:`HoleFillUnavailable`.
 
     ``reference`` must be built from the *real* triangles only (handoff section
     5.3): sampling against the virtual fan would make distances near a capped
@@ -173,6 +179,34 @@ def simplify_with_temporary_fill(
 
     if not options.open_mesh_enabled or not options.temp_hole_fill:
         raise ValueError("simplify_with_temporary_fill requires the Mode B options")
+
+    initial_triangle_count = len(tris)
+    target_triangles = (
+        int(initial_triangle_count * options.target_ratio)
+        if options.open_goal == "TARGET_RATIO"
+        else None
+    )
+
+    def checkpoint(
+        stage: str,
+        *,
+        current_triangles: int = initial_triangle_count,
+        accepted_operations: int = 0,
+    ) -> SimplifyProgress:
+        if is_cancelled is not None and is_cancelled():
+            raise OperationCancelled("cancelled_during_compute")
+        return SimplifyProgress(
+            stage=stage,
+            pass_index=0,
+            candidate_index=0,
+            candidate_count=0,
+            initial_triangles=initial_triangle_count,
+            current_triangles=current_triangles,
+            target_triangles=target_triangles,
+            accepted_operations=accepted_operations,
+        )
+
+    yield checkpoint("prepare")
 
     fill = fill_boundary_loops(verts, tris, options.max_fill_loop_edges)
     try:
@@ -186,6 +220,7 @@ def simplify_with_temporary_fill(
     sheet_scale = triangle_area_sum(verts, tris) * bbox_diagonal(fill.verts)
     if abs(volume_state.initial_closed_volume) <= SHEET_VOLUME_RATIO * sheet_scale:
         raise HoleFillUnavailable("sheet_like_input")
+    yield checkpoint("prepare")
 
     # The closed pipeline never removes the locked cap, so the requested ratio
     # is re-expressed against the filled triangle count before handing it over.
@@ -202,7 +237,7 @@ def simplify_with_temporary_fill(
         ),
         target_ratio=float(min(1.0, max(1e-6, filled_ratio))),
     )
-    (result_verts, result_tris), report = simplify(
+    child = simplify_steps(
         fill.verts,
         fill.tris,
         locked=fill.locked,
@@ -210,6 +245,28 @@ def simplify_with_temporary_fill(
         volume_state=volume_state,
         options=closed_options,
         fuse_endpoint_limit=fill.real_vertex_count,
+        is_cancelled=is_cancelled,
+    )
+    while True:
+        try:
+            child_progress = next(child)
+        except StopIteration as completed:
+            (result_verts, result_tris), report = completed.value
+            break
+        yield replace(
+            child_progress,
+            initial_triangles=fill.real_triangle_count,
+            current_triangles=max(
+                0,
+                child_progress.current_triangles - fill.virtual_triangle_count,
+            ),
+            target_triangles=target_triangles,
+        )
+
+    yield checkpoint(
+        "finalize",
+        current_triangles=max(0, len(result_tris) - fill.virtual_triangle_count),
+        accepted_operations=report.committed_removals,
     )
     stripped_verts, stripped_tris = strip_virtual_geometry(
         result_verts,
@@ -236,4 +293,35 @@ def simplify_with_temporary_fill(
     report.filled_loop_count = fill.filled_loop_count
     report.skipped_loop_count = 0
     report.virtual_triangle_count = fill.virtual_triangle_count
+    yield checkpoint(
+        "finalize",
+        current_triangles=len(stripped_tris),
+        accepted_operations=report.committed_removals,
+    )
     return (stripped_verts, stripped_tris), report
+
+
+def simplify_with_temporary_fill(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    reference: ReferenceSurface | None,
+    options: SimplifyOptions,
+    progress: Callable[[SimplifyProgress], None] | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
+) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
+    """Synchronously consume the resumable Mode B compatibility API."""
+
+    steps = simplify_with_temporary_fill_steps(
+        verts,
+        tris,
+        reference,
+        options,
+        is_cancelled=is_cancelled,
+    )
+    while True:
+        try:
+            update = next(steps)
+        except StopIteration as completed:
+            return completed.value
+        if progress is not None:
+            progress(update)

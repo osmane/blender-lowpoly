@@ -41,11 +41,17 @@ integration applies the result to the active object as a single operation.
   Triangle Target mode and can be enabled in Volume Limit mode.
 - Deterministic traversal prevents newly created patches from being processed
   again during the same pass.
-- *Fuse to Neighbour* and *Automatic* are available only in Closed Mesh mode.
-  Open Mesh is explicitly removal-only; it neither exposes nor silently falls
-  back from those methods.
+- *Remove Vertex*, *Fuse to Neighbour*, and *Automatic* are available for both
+  Closed Mesh and Open Mesh. Open-boundary operations preserve manifold loops
+  and apply the selected boundary policy explicitly.
+- Optimization runs as a responsive modal job with live progress. Press `Esc`
+  to cancel safely before the single final mesh commit.
+- Meshes with one UV layer are supported. VoluLithe preserves UV charts and
+  seams, reconstructs output corner coordinates deterministically, and keeps
+  the existing material datablock unchanged.
 - The result panel reports triangle counts, the achieved ratio, volume drift,
-  the stop reason, and rejected candidate counts.
+  the stop reason, rejected candidate counts, and UV-transfer details when
+  applicable.
 - Failed preflight checks or computation errors leave the source mesh unchanged.
 
 ## Requirements
@@ -57,8 +63,8 @@ integration applies the result to the active object as a single operation.
 - Fully triangulated, oriented 2-manifold geometry with consistent winding.
   Closed/watertight in Closed Mesh mode; boundary edges are accepted in Open
   Mesh mode, where every boundary vertex must touch exactly two boundary edges.
-- At most one material, with no UV layers, shape keys, vertex groups, or custom
-  mesh attributes.
+- At most one material and at most one finite, aligned UV layer. Shape keys,
+  vertex groups, and custom mesh attributes are not supported.
 
 When unsupported input is detected, the add-on cancels without modifying the
 mesh and displays a suggested corrective action.
@@ -87,13 +93,14 @@ Then, in Blender:
 3. Choose **Closed Mesh** or **Open Mesh** at the top of the panel.
 4. Select a goal and set its target or limits. If needed, configure surface-distance
    and normal-deviation protection in the advanced section.
-5. In Closed Mesh mode, pick a **Method**. Selecting anything other than
-   *Remove Vertex* switches
+5. Pick a **Method**. Selecting anything other than *Remove Vertex* switches
    **Preserve Surface Shape** on, because the volume budget alone does not
    protect sharp corners: a merge can shave a cube corner without spending a
    measurable amount of it.
-6. Click the single **Optimize with VoluLithe** button and review the separate,
-   shared **Last Result** panel. In
+6. Click the single **Optimize with VoluLithe** button. The panel shows live
+   progress while the viewport remains responsive; press `Esc` to cancel
+   without changing the mesh. Review the separate, shared **Last Result** panel
+   when the operation finishes. In
    *Fuse* or *Automatic* mode it also reports how many vertices were removed
    and how many were fused.
 
@@ -106,8 +113,8 @@ budget prevents additional progress.
 
 Choose **Open Mesh** in the top-level **Mesh Type** selector for meshes that
 have boundary edges. It is a first-class mode beside Closed Mesh and uses the
-same Optimize button and Last Result panel. Its method is fixed to
-**Remove Vertex**; Fuse and Automatic are not enabled in this phase.
+same Optimize button and Last Result panel. The **Method** selector offers
+**Remove Vertex**, **Fuse to Neighbour**, and **Automatic**.
 
 1. Choose **Triangle Target** or **Displacement Limit**.
 2. `Max Local Displacement` bounds a single removal; `Max Total Displacement`
@@ -121,6 +128,10 @@ same Optimize button and Last Result panel. Its method is fixed to
    enclose no meaningful volume once capped -- sheets -- fall back to the local
    displacement criterion and say so in the report.
 
+For a mesh with a UV layer, Open Mesh currently requires **Boundary: Preserve**
+and cannot use **Temporary Hole Fill**. The preflight report explains these
+combinations without modifying the source mesh.
+
 Mode A also applies to closed meshes; the add-on says so and does not block it.
 
 ## Known limitations
@@ -130,8 +141,10 @@ Mode A also applies to closed meshes; the add-on says so and does not block it.
   is rejected.
 - Temporary Hole Fill uses a centroid fan and does not test it for
   self-intersection; the report shows how many loops were filled or skipped.
-- UV layers, shape keys, vertex groups, multiple materials, and custom mesh
-  attributes are rejected during preflight.
+- More than one UV layer, shape keys, vertex groups, multiple materials, and
+  custom mesh attributes are rejected during preflight. UV transfer does not
+  bake, repack, or rewrite source texture images, and UV coordinates outside
+  the `0..1` range are preserved without a UDIM-specific guarantee.
 - The current version does not guarantee that a patch cannot intersect remote,
   unaffected geometry.
 - Fusing costs more per candidate than removal -- it evaluates every one-ring
@@ -185,4 +198,14 @@ Run the Phase 7 UI contract suite with:
 ```powershell
 & 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
   --background --factory-startup --python .\tests\test_addon_ui_hierarchy.py
+```
+
+Run the modal lifecycle and UV-transfer suites with:
+
+```powershell
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python .\tests\test_addon_modal_operator.py
+
+& 'C:\Program Files\Blender Foundation\Blender 5.0\blender.exe' `
+  --background --factory-startup --python .\tests\test_addon_uv_transfer.py
 ```

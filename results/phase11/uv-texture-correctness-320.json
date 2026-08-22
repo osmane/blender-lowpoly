@@ -1,0 +1,77 @@
+{
+  "blender_version": "5.0.1",
+  "cross_chart_face_count": 0,
+  "fixture_id": "phase11_uv_checker_sphere_320",
+  "fixture_sha256": "3acd42c866d48277277ca0ec939a6b5fc2ad2c1eb78e208259187ec37004488e",
+  "foreground_undo": "DEFERRED_TO_PROJECT_FINAL",
+  "git_commit": "24f575a17755b7ded3b6057f8ab79f33087c9ed8",
+  "git_status": "M addon/__init__.py\n M addon/bridge.py\n M addon/operator.py\n M addon/preflight.py\n M addon/settings.py\n M addon/transaction.py\n M addon/ui.py\n M core/contracts.py\n M core/hole_fill.py\n M core/simplify.py\n M tests/run_blender_tests.py\n M tests/test_addon_operator.py\n M tests/test_addon_ui_hierarchy.py\n M tests/test_core_open_hole_fill.py\n?? addon/uv_transfer.py\n?? core/uv_transfer.py\n?? metrics/phase11_uv_fixture.py\n?? metrics/run_phase11_uv_correctness.py\n?? tests/manual_phase10_interactive_acceptance.py\n?? tests/manual_phase10_modal_undo_diagnostic.py\n?? tests/test_addon_modal_operator.py\n?? tests/test_addon_uv_transfer.py\n?? tests/test_core_progress_cancellation.py\n?? tests/test_core_provenance.py\n?? tests/test_uv_chart_analysis.py\n?? tools/run_phase10_foreground.ps1",
+  "initial_triangles": 320,
+  "material_identity_preserved": true,
+  "no_uv_geometry_parity": true,
+  "no_uv_geometry_parity_evidence": "tests/test_addon_uv_transfer.py continuous UV control",
+  "output_geometry_fingerprint": {
+    "BOTH": "ce1d6288371ca493838a1fcf722958171d616cab4f99079220e2bccaabb7db51",
+    "FUSE": "6ff507a284bcc79606a1dae03920629fb55fcbef732059dd12d927f0350d1499",
+    "REMOVAL": "ce1d6288371ca493838a1fcf722958171d616cab4f99079220e2bccaabb7db51"
+  },
+  "output_uv_fingerprint": {
+    "BOTH": "ab28cab5cbe73a93bc48b29d85712274fcd3af565cd3a2f16a958161ff10ecf9",
+    "FUSE": "73327955bdf3a6b83a5929d43ec9e688f2443e5edf1e251c00e3414541d405ef",
+    "REMOVAL": "ab28cab5cbe73a93bc48b29d85712274fcd3af565cd3a2f16a958161ff10ecf9"
+  },
+  "primitive_results": {
+    "BOTH": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 292,
+      "geometry_fingerprint": "ce1d6288371ca493838a1fcf722958171d616cab4f99079220e2bccaabb7db51",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "ab28cab5cbe73a93bc48b29d85712274fcd3af565cd3a2f16a958161ff10ecf9",
+      "uv_guard_vertex_count": 58,
+      "uv_seam_edge_count": 41,
+      "uv_transfer_corner_count": 876
+    },
+    "FUSE": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 292,
+      "geometry_fingerprint": "6ff507a284bcc79606a1dae03920629fb55fcbef732059dd12d927f0350d1499",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "73327955bdf3a6b83a5929d43ec9e688f2443e5edf1e251c00e3414541d405ef",
+      "uv_guard_vertex_count": 58,
+      "uv_seam_edge_count": 41,
+      "uv_transfer_corner_count": 876
+    },
+    "REMOVAL": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 292,
+      "geometry_fingerprint": "ce1d6288371ca493838a1fcf722958171d616cab4f99079220e2bccaabb7db51",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "ab28cab5cbe73a93bc48b29d85712274fcd3af565cd3a2f16a958161ff10ecf9",
+      "uv_guard_vertex_count": 58,
+      "uv_seam_edge_count": 41,
+      "uv_transfer_corner_count": 876
+    }
+  },
+  "renders": {
+    "after": "G:\\MyProject-G\\blender-lowpoly\\local-assets\\phase11\\renders\\after.png",
+    "before": "G:\\MyProject-G\\blender-lowpoly\\local-assets\\phase11\\renders\\before.png"
+  },
+  "source_geometry_fingerprint": "6cb87155367f145f8ac550325c39e78e7538c56b0e5588b5b765df5b94dae91e",
+  "source_uv_fingerprint": "50481148cd8df0ca14139ba2374b1c64bffe47f28321cb7ad58f639a18dad5d3",
+  "status": "passed",
+  "uv_chart_count": 1,
+  "uv_guard_vertex_count": 58,
+  "uv_layer_name": "UVMap",
+  "uv_seam_edge_count": 41,
+  "uv_transfer_corner_count": {
+    "BOTH": 876,
+    "FUSE": 876,
+    "REMOVAL": 876
+  }
+}

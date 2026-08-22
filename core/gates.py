@@ -387,12 +387,46 @@ def evaluate_surface_patch(
     if distance_limit == 0.0:
         # A finite grid cannot establish exact coincidence over a changed triangle.
         return SurfaceEvaluation("surface_distance", 0, np.inf, 0.0)
+    normal_tie_tolerance = float(
+        8.0 * np.finfo(np.float32).eps * max(diagonal, 1e-3)
+    )
+    surface_triangle_metrics = getattr(reference, "surface_triangle_metrics", None)
+    if callable(surface_triangle_metrics):
+        # Blender's immutable BVH adapter can memoize exact per-triangle sample
+        # metrics. Aggregating maxima is equivalent to evaluating the same
+        # concatenated sample arrays, while the generic path stays unchanged.
+        sample_count = 0
+        max_distance = 0.0
+        max_normal = 0.0
+        for tri in tris:
+            count, triangle_distance, triangle_normal = surface_triangle_metrics(
+                _verts[tri],
+                distance_limit,
+                normal_tie_tolerance,
+            )
+            count = int(count)
+            triangle_distance = float(triangle_distance)
+            triangle_normal = float(triangle_normal)
+            if count < 0 or not np.isfinite(triangle_distance) or triangle_distance < 0.0:
+                raise ValueError("surface triangle distance metrics are invalid")
+            if not np.isfinite(triangle_normal) or triangle_normal < 0.0:
+                raise ValueError("surface triangle normal metrics are invalid")
+            sample_count += count
+            max_distance = max(max_distance, triangle_distance)
+            max_normal = max(max_normal, triangle_normal)
+        distance_tolerance = float(np.finfo(np.float64).eps * 8.0 * max(1.0, diagonal))
+        if max_distance > distance_limit + distance_tolerance:
+            return SurfaceEvaluation("surface_distance", sample_count, max_distance, 0.0)
+        reason = (
+            "normal_deviation"
+            if max_normal > normal_limit + ANGLE_TOLERANCE_DEG
+            else None
+        )
+        return SurfaceEvaluation(reason, sample_count, max_distance, max_normal)
+
     points, candidate_normals = adaptive_barycentric_samples(verts, tris, distance_limit)
     nearest_matching_normals = getattr(reference, "nearest_matching_normals", None)
     if callable(nearest_matching_normals):
-        normal_tie_tolerance = float(
-            8.0 * np.finfo(np.float32).eps * max(diagonal, 1e-3)
-        )
         distances, reference_normals = nearest_matching_normals(
             points,
             candidate_normals,

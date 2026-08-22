@@ -3,12 +3,19 @@ from __future__ import annotations
 import heapq
 import math
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Generator, Iterable
 from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from core.contracts import SimplifyOptions, SimplifyReport
+from core.contracts import (
+    OperationCancelled,
+    SimplifyOutcome,
+    SimplifyOptions,
+    SimplifyProgress,
+    SimplifyProvenance,
+    SimplifyReport,
+)
 from core.gates import (
     boundary_chord_reason,
     boundary_point_chord_reason,
@@ -807,11 +814,32 @@ def select_longest_valid_prefix(
 
 
 def compact_mesh(topo: Topology) -> tuple[np.ndarray, np.ndarray]:
+    outcome = compact_mesh_with_provenance(topo)
+    return outcome[0], outcome[1]
+
+
+def compact_mesh_with_provenance(
+    topo: Topology,
+) -> tuple[np.ndarray, np.ndarray, SimplifyProvenance]:
     live_tris = topo.compact_tris()
+    live_face_slots = np.flatnonzero(topo.t_alive).astype(np.int64, copy=False)
     used_vertices = np.unique(live_tris.ravel())
     remap = np.full(len(topo.verts), -1, dtype=np.int32)
     remap[used_vertices] = np.arange(len(used_vertices), dtype=np.int32)
-    return topo.verts[used_vertices].copy(), remap[live_tris]
+    result_verts = topo.verts[used_vertices].copy()
+    result_tris = remap[live_tris]
+    arrays = (
+        used_vertices.astype(np.int64, copy=False),
+        live_face_slots,
+        topo.creation_pass_id[live_face_slots].astype(np.int64, copy=True),
+    )
+    readonly = []
+    for array in arrays:
+        value = np.ascontiguousarray(array)
+        value.setflags(write=False)
+        readonly.append(value)
+    provenance = SimplifyProvenance(*readonly)
+    return result_verts, result_tris, provenance
 
 
 def _legacy_edge_collapse_simplify(
@@ -1386,7 +1414,7 @@ def select_fuse_candidate(
     )
 
 
-def simplify(
+def simplify_outcome_steps(
     verts: np.ndarray,
     tris: np.ndarray,
     locked: np.ndarray | None,
@@ -1395,8 +1423,13 @@ def simplify(
     options: SimplifyOptions,
     stats: SimplifyStats | None = None,
     fuse_endpoint_limit: int | None = None,
-) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
-    """Run the Phase 3 vertex-removal, pass-based simplifier.
+    is_cancelled: Callable[[], bool] | None = None,
+) -> Generator[
+    SimplifyProgress,
+    None,
+    SimplifyOutcome,
+]:
+    """Yield deterministic checkpoints from the pass-based simplifier.
 
     The open-mesh branch (Phase 4, Mode A) is selected by the volume state, not
     by a flag: an ``OpenVolumeState`` swaps the volume-drift normalisation for
@@ -1405,6 +1438,30 @@ def simplify(
     pass structure, journal, recovery -- is shared, so the closed path stays
     byte-identical.
     """
+
+    def make_checkpoint(
+        stage: str,
+        *,
+        pass_index: int,
+        candidate_index: int,
+        candidate_count: int,
+        initial_triangles: int,
+        current_triangles: int,
+        target_triangles: int | None,
+        accepted_operations: int,
+    ) -> SimplifyProgress:
+        if is_cancelled is not None and is_cancelled():
+            raise OperationCancelled("cancelled_during_compute")
+        return SimplifyProgress(
+            stage=stage,
+            pass_index=pass_index,
+            candidate_index=candidate_index,
+            candidate_count=candidate_count,
+            initial_triangles=initial_triangles,
+            current_triangles=current_triangles,
+            target_triangles=target_triangles,
+            accepted_operations=accepted_operations,
+        )
 
     open_mode = bool(getattr(volume_state, "is_open_mesh", False))
     if open_mode != bool(options.open_mesh_enabled):
@@ -1498,6 +1555,34 @@ def simplify(
     volume_epsilon = float(volume_state.volume_epsilon)
     if fuse_enabled and not volume_epsilon > 0.0:
         raise ValueError("the fuse primitive requires a positive volume epsilon")
+
+    progress_target = target_triangles if target_goal else None
+    progress_accepted_high_watermark = 0
+
+    def progress(
+        stage: str,
+        candidate_index: int = 0,
+        candidate_count: int = initial_live_vertex_count,
+        accepted_operations: int | None = None,
+    ) -> SimplifyProgress:
+        nonlocal progress_accepted_high_watermark
+        progress_accepted_high_watermark = max(
+            progress_accepted_high_watermark,
+            report.committed_removals,
+            0 if accepted_operations is None else int(accepted_operations),
+        )
+        return make_checkpoint(
+            stage,
+            pass_index=current_pass_id,
+            candidate_index=candidate_index,
+            candidate_count=candidate_count,
+            initial_triangles=initial_triangle_count,
+            current_triangles=topo.alive_triangle_count,
+            target_triangles=progress_target,
+            accepted_operations=progress_accepted_high_watermark,
+        )
+
+    yield progress("prepare", candidate_count=initial_live_vertex_count)
 
     def invalidate_candidates(plan: VertexRemovalPlan | FusePlan) -> None:
         for vertex in plan.candidate_refresh_vertices:
@@ -1824,6 +1909,7 @@ def simplify(
         total_volume_rejected = False
 
         for vertex_id in range(len(topo.v_alive)):
+            yield progress("pass_scan", vertex_id + 1)
             if target_goal and topo.alive_triangle_count <= target_triangles:
                 break
             if not topo.v_alive[vertex_id]:
@@ -1866,6 +1952,11 @@ def simplify(
                 max_patch_valence=max_patch_valence,
             )
             journal.append(entry)
+            yield progress(
+                "pass_scan",
+                vertex_id + 1,
+                accepted_operations=report.committed_removals + len(journal),
+            )
 
         report.completed_passes += 1
         report.pass_removed_counts.append(len(journal))
@@ -1873,6 +1964,11 @@ def simplify(
         if stats is not None:
             stats.pass_seconds.append(time.perf_counter() - pass_started)
 
+        yield progress(
+            "pass_scan",
+            len(topo.v_alive),
+            accepted_operations=report.committed_removals + len(journal),
+        )
         if not journal:
             restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
             stop_reason = (
@@ -1882,6 +1978,11 @@ def simplify(
             )
             break
 
+        yield progress(
+            "pass_scan",
+            len(topo.v_alive),
+            accepted_operations=report.committed_removals + len(journal),
+        )
         topo.validate_invariants()
         # Section 4.4 duality: once the boundary itself moves, the full-mesh
         # signed volume stops being origin free, so the journal's capped deltas
@@ -1892,6 +1993,11 @@ def simplify(
             else volume_state.full_mesh_volume(topo.verts, topo.compact_tris())
         )
         full_error = volume_state.full_volume_error(full_volume)
+        yield progress(
+            "pass_scan",
+            len(topo.v_alive),
+            accepted_operations=report.committed_removals + len(journal),
+        )
         if volume_state.full_volume_within_limit(full_volume, total_budget_limit):
             volume_state.resync(full_volume)
             report.committed_removals += len(journal)
@@ -1904,6 +2010,12 @@ def simplify(
 
         report.rollback_count += 1
         report.failed_pass_global_error = full_error
+        yield progress(
+            "recovery",
+            0,
+            len(journal),
+            accepted_operations=report.committed_removals + len(journal),
+        )
         scan_started = time.perf_counter()
         guard_ratio = recovery_guard_ratio(
             checkpoint_volume,
@@ -1926,6 +2038,7 @@ def simplify(
         report.prefix_predicted_global_error = predicted_error
         report.selected_prefix_length = prefix_length
         restore_checkpoint(checkpoint, checkpoint_volume, checkpoint_quadrics)
+        yield progress("recovery", 0, len(journal))
 
         if prefix_length == 0:
             report.recovery_status = "no_valid_prefix"
@@ -1935,7 +2048,8 @@ def simplify(
         replay_started = time.perf_counter()
         replayed: list[RecoveryJournalEntry] = []
         replay_failure: str | None = None
-        for expected in journal[:prefix_length]:
+        for replay_index, expected in enumerate(journal[:prefix_length], start=1):
+            yield progress("recovery", replay_index, prefix_length)
             selection, replay_reason = build_operation(expected.stable_vertex_id, False)
             if selection is None:
                 replay_failure = "replay_validation_failed"
@@ -1959,6 +2073,12 @@ def simplify(
                 break
             report.replayed_removals += 1
             replayed.append(expected)
+            yield progress(
+                "recovery",
+                replay_index,
+                prefix_length,
+                accepted_operations=report.committed_removals + len(replayed),
+            )
         if stats is not None:
             stats.replay_seconds += time.perf_counter() - replay_started
 
@@ -2002,6 +2122,7 @@ def simplify(
         report.warnings.append("Maximum deterministic pass count was reached.")
         stop_reason = "pass_safety_limit"
 
+    yield progress("finalize")
     topo.validate_invariants()
     final_full_volume = (
         volume_state.current_closed_volume
@@ -2024,4 +2145,74 @@ def simplify(
         retained_volume_ratio,
         stop_reason,
     )
-    return compact_mesh(topo), report
+    result_verts, result_tris, provenance = compact_mesh_with_provenance(topo)
+    yield progress(
+        "finalize",
+        accepted_operations=report.committed_removals,
+    )
+    return SimplifyOutcome(result_verts, result_tris, report, provenance)
+
+
+def simplify_steps(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    locked: np.ndarray | None,
+    reference: ReferenceSurface | None,
+    volume_state: VolumeState | OpenVolumeState,
+    options: SimplifyOptions,
+    stats: SimplifyStats | None = None,
+    fuse_endpoint_limit: int | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
+) -> Generator[
+    SimplifyProgress,
+    None,
+    tuple[tuple[np.ndarray, np.ndarray], SimplifyReport],
+]:
+    """Compatibility adapter over the provenance-aware resumable engine."""
+
+    outcome = yield from simplify_outcome_steps(
+        verts,
+        tris,
+        locked,
+        reference,
+        volume_state,
+        options,
+        stats=stats,
+        fuse_endpoint_limit=fuse_endpoint_limit,
+        is_cancelled=is_cancelled,
+    )
+    return (outcome.verts, outcome.tris), outcome.report
+
+
+def simplify(
+    verts: np.ndarray,
+    tris: np.ndarray,
+    locked: np.ndarray | None,
+    reference: ReferenceSurface | None,
+    volume_state: VolumeState | OpenVolumeState,
+    options: SimplifyOptions,
+    stats: SimplifyStats | None = None,
+    fuse_endpoint_limit: int | None = None,
+    progress: Callable[[SimplifyProgress], None] | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
+) -> tuple[tuple[np.ndarray, np.ndarray], SimplifyReport]:
+    """Synchronously consume the resumable simplifier compatibility API."""
+
+    steps = simplify_steps(
+        verts,
+        tris,
+        locked,
+        reference,
+        volume_state,
+        options,
+        stats=stats,
+        fuse_endpoint_limit=fuse_endpoint_limit,
+        is_cancelled=is_cancelled,
+    )
+    while True:
+        try:
+            update = next(steps)
+        except StopIteration as completed:
+            return completed.value
+        if progress is not None:
+            progress(update)

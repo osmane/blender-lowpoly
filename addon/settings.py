@@ -259,6 +259,14 @@ class VOLULITHE_PG_settings(bpy.types.PropertyGroup):
 
 
 class VOLULITHE_PG_report(bpy.types.PropertyGroup):
+    is_running: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
+    progress_factor: bpy.props.FloatProperty(
+        default=0.0,
+        min=0.0,
+        max=1.0,
+        options={"HIDDEN", "SKIP_SAVE"},
+    )
+    progress_text: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
     has_report: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
     initial_triangles: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     final_triangles: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
@@ -366,13 +374,38 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
     accepted_fuses: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     fuse_tie_wins: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
     max_accepted_valence: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_layer_preserved: bpy.props.BoolProperty(default=False, options={"HIDDEN", "SKIP_SAVE"})
+    uv_layer_name: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
+    uv_chart_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_seam_edge_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_guard_vertex_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_transfer_corner_count: bpy.props.IntProperty(default=0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_transfer_seconds: bpy.props.FloatProperty(default=0.0, options={"HIDDEN", "SKIP_SAVE"})
+    uv_output_fingerprint: bpy.props.StringProperty(default="", options={"HIDDEN", "SKIP_SAVE"})
     rejected_by_reason_json: bpy.props.StringProperty(default="{}", options={"HIDDEN", "SKIP_SAVE"})
     warnings_json: bpy.props.StringProperty(default="[]", options={"HIDDEN", "SKIP_SAVE"})
 
     def clear(self) -> None:
         self.has_report = False
+        self.end_progress()
+
+    def begin_progress(self, text: str) -> None:
+        self.is_running = True
+        self.progress_factor = 0.0
+        self.progress_text = text
+
+    def update_progress(self, factor: float, text: str) -> None:
+        self.is_running = True
+        self.progress_factor = max(0.0, min(1.0, float(factor)))
+        self.progress_text = text
+
+    def end_progress(self) -> None:
+        self.is_running = False
+        self.progress_factor = 0.0
+        self.progress_text = ""
 
     def set_report(self, report: SimplifyReport) -> None:
+        self.uv_layer_preserved = False
         self.initial_triangles = report.initial_triangles
         self.final_triangles = report.final_triangles
         self.optimization_mode = report.optimization_mode
@@ -427,3 +460,13 @@ class VOLULITHE_PG_report(bpy.types.PropertyGroup):
         self.rejected_by_reason_json = json.dumps(report.rejected_by_reason, sort_keys=True)
         self.warnings_json = json.dumps(report.warnings)
         self.has_report = True
+
+    def set_uv_transfer(self, transfer) -> None:
+        self.uv_layer_preserved = True
+        self.uv_layer_name = transfer.layer_name
+        self.uv_chart_count = transfer.chart_count
+        self.uv_seam_edge_count = transfer.seam_edge_count
+        self.uv_guard_vertex_count = transfer.guard_vertex_count
+        self.uv_transfer_corner_count = transfer.transfer_corner_count
+        self.uv_transfer_seconds = transfer.transfer_seconds
+        self.uv_output_fingerprint = transfer.output_fingerprint

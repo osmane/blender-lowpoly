@@ -1,0 +1,77 @@
+{
+  "blender_version": "5.0.1",
+  "cross_chart_face_count": 0,
+  "fixture_id": "phase11_uv_checker_sphere_256",
+  "fixture_sha256": "fee26fe984109f8ae001ad7c831e1c3ef453337946d3d16b4975768ebb31cacb",
+  "foreground_undo": "DEFERRED_TO_PROJECT_FINAL",
+  "git_commit": "24f575a17755b7ded3b6057f8ab79f33087c9ed8",
+  "git_status": "M addon/__init__.py\n M addon/bridge.py\n M addon/bvh_ref.py\n M addon/operator.py\n M addon/preflight.py\n M addon/settings.py\n M addon/transaction.py\n M addon/ui.py\n M core/contracts.py\n M core/gates.py\n M core/hole_fill.py\n M core/simplify.py\n M tests/run_blender_tests.py\n M tests/test_addon_operator.py\n M tests/test_addon_ui_hierarchy.py\n M tests/test_blender_geometry.py\n M tests/test_core_open_hole_fill.py\n?? addon/uv_transfer.py\n?? core/uv_transfer.py\n?? metrics/phase11_uv_benchmark_blender.py\n?? metrics/phase11_uv_fixture.py\n?? metrics/profile_phase11_uv_timeout.py\n?? metrics/run_phase11_uv_correctness.py\n?? metrics/run_phase11_uv_stage.py\n?? results/phase11/\n?? tests/manual_phase10_interactive_acceptance.py\n?? tests/manual_phase10_modal_undo_diagnostic.py\n?? tests/test_addon_modal_operator.py\n?? tests/test_addon_uv_transfer.py\n?? tests/test_core_progress_cancellation.py\n?? tests/test_core_provenance.py\n?? tests/test_uv_chart_analysis.py\n?? tools/run_phase10_foreground.ps1",
+  "initial_triangles": 256,
+  "material_identity_preserved": true,
+  "no_uv_geometry_parity": true,
+  "no_uv_geometry_parity_evidence": "tests/test_addon_uv_transfer.py continuous UV control",
+  "output_geometry_fingerprint": {
+    "BOTH": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+    "FUSE": "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+    "REMOVAL": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19"
+  },
+  "output_uv_fingerprint": {
+    "BOTH": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+    "FUSE": "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+    "REMOVAL": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a"
+  },
+  "primitive_results": {
+    "BOTH": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 228,
+      "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+      "uv_guard_vertex_count": 52,
+      "uv_seam_edge_count": 39,
+      "uv_transfer_corner_count": 684
+    },
+    "FUSE": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 228,
+      "geometry_fingerprint": "9b982c9e581ba791cc574ac3ae071bfc00fd863ddc66457e438dbc03a9977d03",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "94706a3d68c11963f38e4c2bd185f90c6456f4f9917d412e0724664fa0cd47a1",
+      "uv_guard_vertex_count": 52,
+      "uv_seam_edge_count": 39,
+      "uv_transfer_corner_count": 684
+    },
+    "REMOVAL": {
+      "accepted_operations": 14,
+      "cross_chart_face_count": 0,
+      "final_triangles": 228,
+      "geometry_fingerprint": "4f0c6a0f7fcfa25438baf1332f6e9ceade7054451ee2a75efe98cea23266df19",
+      "material_identity_preserved": true,
+      "uv_chart_count": 1,
+      "uv_fingerprint": "bdd0fa9a8bc9fcd1d208ff3efe4f97a6b0a009babfc0835934b80facc709d36a",
+      "uv_guard_vertex_count": 52,
+      "uv_seam_edge_count": 39,
+      "uv_transfer_corner_count": 684
+    }
+  },
+  "renders": {
+    "after": "G:\\MyProject-G\\blender-lowpoly\\local-assets\\phase11\\renders\\after.png",
+    "before": "G:\\MyProject-G\\blender-lowpoly\\local-assets\\phase11\\renders\\before.png"
+  },
+  "source_geometry_fingerprint": "2ac9b1ae16a3f631b58e69cf3efc59e9ce19c599927ced85af7bc216815d0c7d",
+  "source_uv_fingerprint": "36280af161d17447da91e4ecdf5f3e67a3d8bb145940124c1cb47aa34fdfe541",
+  "status": "passed",
+  "uv_chart_count": 1,
+  "uv_guard_vertex_count": 52,
+  "uv_layer_name": "UVMap",
+  "uv_seam_edge_count": 39,
+  "uv_transfer_corner_count": {
+    "BOTH": 684,
+    "FUSE": 684,
+    "REMOVAL": 684
+  }
+}
