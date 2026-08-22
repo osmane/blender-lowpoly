@@ -2,8 +2,8 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 2 izole runner kapısı geçti; Dilim 3 FUSE 10K/20K bankı
-çalıştırılmaya hazır, benchmark henüz başlatılmadı
+**Durum:** Dilim 3 FUSE 10K/20K bankı geçti ve iki aile de yeşil; Dilim 4
+Automatic/BOTH 10K/20K bankı çalıştırılmaya hazır
 
 **Çalışma dalı:** `phase8-open-halfedge-collapse`
 
@@ -11,13 +11,13 @@
 
 **Mevcut ürün sürümü:** VoluLithe `0.6.0`
 
-**Belge kapsamı:** Dokümantasyon ve sonraki faz planı; bu hazırlık adımında motor
-veya add-on kodu değişmez
+**Belge kapsamı:** Phase 9 uygulama, kanıt ve sonraki güvenli yeniden başlama
+noktası; benchmark runner değişiklikleri ürün motorunun sonucunu değiştirmez
 
 > Ana karar: 50.000 üçgene dümdüz geçilmez. Aynı gerçek mesh ailesinin 10K ve
 > 20K sürümleriyle doğruluk, süre ve bellek ölçeklemesi ölçülür. Yalnız yeşil
-> kapı 50K FUSE koşusuna izin verir; Automatic/BOTH ancak 50K FUSE geçtikten
-> sonra açılır.
+> kapı 50K FUSE koşusuna izin verir. 10K/20K Automatic/BOTH yalnız aynı ailenin
+> FUSE kapısı yeşilse açılır; 50K BOTH ise 50K FUSE geçtikten sonra çalışır.
 
 ---
 
@@ -730,9 +730,9 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 |---|---|---|---:|---|---|
 | Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
 | 0 — Preflight | Geçti | — (kod değişikliği yok) | 7.000 T otomatik/perf fixture | Core 137/137; Blender ana 37/37; add-on 32/32; Fuse perf 9/9; paket ve clean-start yeşil | Baseline/package SHA eşit; 18 giriş, forbidden 0; 18,05 GiB available RAM; `docs/images/` korundu |
-| 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 7/7 küçük test |
+| 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 8/8 küçük test |
 | 2 — Runner | Geçti | `fcc6bdf`, `281d526`, `536b5ec` | küçük fixture | Supervisor 7/7; asset protokolü 8/8; Blender runner 5/5 | Exact-PID run-başına timeout, retry'lı atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
-| 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
+| 3 — FUSE 10K/20K | Geçti | `f110810` | 20K | İki aile `GREEN`; `GREEN_50K_FUSE_ALLOWED` | Closed: R20 1,104× / T50 44,565 s; Open: R20 0,924× / T50 15,237 s; bütün spread'ler <%5 |
 | 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
 | 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
 | 6 — 50K kabul | Kapalı | — | 50K | — | yalnız önceki kapılar açar |
@@ -854,6 +854,38 @@ python .\metrics\run_high_poly_stage.py `
 Her 10K configuration geçmeden aynı ailenin 20K komutu çalıştırılmaz; 20K için
 yalnız `--lod` ve output segmenti `20k` yapılır. Bir timeout/fail sonrası otomatik
 sonraki configuration'a geçilmez.
+
+### 14.4 Dilim 3 FUSE ölçekleme kaydı — 2026-08-22
+
+Bağlayıcı bank, temiz `8831e88` commit'i üzerinde her configuration için ayrı
+Blender 5.0.1 sürecinde `TARGET_RATIO=0.50`, FUSE ve Open ailede `PRESERVE` ile
+1 warm-up + 3 measured tekrar olarak baştan çalıştırıldı. Küçük tracked özet
+`f110810` commit'inde `results/performance/phase9-fuse-scaling-8831e88.{json,md}`
+olarak kaydedildi.
+
+| Aile | T10 medyan | T20 medyan | Spread 10K / 20K | R20 | p | T50 tahmini | RSS10 / RSS20 | RSS oranı | Karar |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Closed Organic / Mei | 35,392 s | 39,085 s | %0,81 / %3,54 | 1,104× | 0,143 | 44,565 s | 55,95 / 93,73 MiB | 1,675× | GREEN |
+| Open Boundary / chair | 18,298 s | 16,911 s | %4,98 / %0,72 | 0,924× | -0,114 | 15,237 s | 54,42 / 97,84 MiB | 1,798× | GREEN |
+
+- Üç measured tekrarın output fingerprint'i, tam raporu, timing dışı sayaçları
+  ve topolojisi aynıdır. Closed çıktılar tek bileşen ve watertight kaldı; Open
+  çıktılarda tek üç-kenarlı boundary loop fingerprint'i bit düzeyinde korundu.
+- Closed 10K ürünün total-volume kapısında 6.374 üçgende durdu; Closed 20K hedef
+  10.000 üçgene ulaştı. Bu ürün-eşdeğeri davranış normalize edilmeden kaydedildi.
+- En düşük koşu-başı available RAM 18 GiB üzerindeydi. 50K incremental RSS
+  tahminleri Closed için 0,181 GiB, Open için 0,207 GiB kaldı.
+- Bağlayıcı artefact SHA-256 değerleri sırasıyla Closed 10K
+  `8B446305A20C95C74B105DFD8657743B64A9FFA4760E13AE0AE4467C65EEDB82`,
+  Closed 20K `92B010D54F2BE7306D2E438244CC46BFF4C9CB85865E3B70ACDF6D1E3B310323`,
+  Open 10K `2E27ACA74844510618AA7EBC0C6DE2A67FB66B1B719EC7C8121FA7F764FA10C8`
+  ve Open 20K
+  `0FD0193B58667BB0E94C27A5E71B9D98B01A750FBAE25AD02669B0ACE7F47945`.
+
+İlk iki runner kusurundan kalan `6233c70` `INVALID_TIMEOUT` ve `4513266`
+Windows rename-lock teşhis denemeleri bu banka dahil değildir. Sonuç
+`GREEN_50K_FUSE_ALLOWED`; ancak uygulama sırası gereği önce Dilim 4 10K/20K
+Automatic/BOTH bankı tamamlanır.
 
 ---
 
