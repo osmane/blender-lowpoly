@@ -1,0 +1,85 @@
+{
+  "status": "passed",
+  "phase": "phase9-high-poly-scaling",
+  "slice": 4,
+  "commit": "bddbc76",
+  "configuration": {
+    "simplify_primitive": "BOTH",
+    "boundary_mode": "PRESERVE",
+    "target_ratio": 0.5,
+    "warmups": 1,
+    "measured_repeats": 3
+  },
+  "decision": "GREEN_50K_BOTH_ALLOWED_AFTER_FUSE",
+  "families": [
+    {
+      "family": "mei_posed_closed",
+      "mesh_type": "CLOSED",
+      "t10_seconds": 159.28689860005397,
+      "t20_seconds": 118.51373829995319,
+      "spread10": 0.009725399977421419,
+      "spread20": 0.00107356330012048,
+      "r20": 0.7440269058004789,
+      "scaling_exponent": -0.4265733012918813,
+      "t50_estimate_seconds": 80.1711501577247,
+      "incremental_rss10_bytes": 55214080,
+      "incremental_rss20_bytes": 103038976,
+      "incremental_rss_ratio": 1.8661721068249257,
+      "incremental_rss50_estimate_bytes": 235060789.50291467,
+      "minimum_start_available_ram_bytes": 19821973504,
+      "final_triangles_10k": 6144,
+      "final_triangles_20k": 10000,
+      "stop_reason_10k": "total_volume_limit_reached",
+      "stop_reason_20k": "target_reached",
+      "counter_identity_preserved": true,
+      "decision": "GREEN",
+      "artifacts": [
+        {
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/evidence/bddbc76/mei_posed_closed/10k/BOTH-PRESERVE/performance.json",
+          "sha256": "42ED886AFD3FEA9806AB94241982F755DB26EC5891D400450621F19732B2D9E3"
+        },
+        {
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/evidence/bddbc76/mei_posed_closed/20k/BOTH-PRESERVE/performance.json",
+          "sha256": "3209DA254D62E203DEBDFDABA10E98A0C31704FF52E590E9CAF9BFBF4EEFC031"
+        }
+      ]
+    },
+    {
+      "family": "baroque_chair_open",
+      "mesh_type": "OPEN",
+      "t10_seconds": 56.32813449995592,
+      "t20_seconds": 44.68280680000316,
+      "spread10": 0.014230084257566103,
+      "spread20": 0.017957676733045254,
+      "r20": 0.7932591270182784,
+      "scaling_exponent": -0.3341358794021793,
+      "t50_estimate_seconds": 32.8983723136708,
+      "incremental_rss10_bytes": 52137984,
+      "incremental_rss20_bytes": 92311552,
+      "incremental_rss_ratio": 1.7705240003142357,
+      "incremental_rss50_estimate_bytes": 196439498.41506884,
+      "minimum_start_available_ram_bytes": 19870048256,
+      "final_triangles_10k": 4999,
+      "final_triangles_20k": 9999,
+      "stop_reason_10k": "target_reached",
+      "stop_reason_20k": "target_reached",
+      "counter_identity_preserved": true,
+      "boundary_fingerprint_preserved": true,
+      "decision": "GREEN",
+      "artifacts": [
+        {
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/evidence/bddbc76/baroque_chair_open/10k/BOTH-PRESERVE/performance.json",
+          "sha256": "DAFFF5F723DC3238D82725A4B44D94523B37C67DD57A9CE30F65E402F6940059"
+        },
+        {
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/evidence/bddbc76/baroque_chair_open/20k/BOTH-PRESERVE/performance.json",
+          "sha256": "BCF5C994E6CF1FB516F942D0465A093098088E18562245B4983BD29ED619F331"
+        }
+      ]
+    }
+  ]
+}
