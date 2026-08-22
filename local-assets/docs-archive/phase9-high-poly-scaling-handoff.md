@@ -2,8 +2,9 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 3 FUSE ve Dilim 4 Automatic/BOTH 10K/20K bankları iki ailede
-yeşil; Dilim 5 atlandı ve Dilim 6 50K FUSE background canary çalıştırılmaya hazır
+**Durum:** Phase 9 tamamlandı — `SCALING_ACCEPTED_50K_BACKGROUND`; 50K
+interaktif/UI kullanımı progress ve compute-içi cancellation fazı olmadan kabul
+edilmedi
 
 **Çalışma dalı:** `phase8-open-halfedge-collapse`
 
@@ -735,8 +736,8 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | 3 — FUSE 10K/20K | Geçti | `f110810` | 20K | İki aile `GREEN`; `GREEN_50K_FUSE_ALLOWED` | Closed: R20 1,104× / T50 44,565 s; Open: R20 0,924× / T50 15,237 s; bütün spread'ler <%5 |
 | 4 — BOTH 10K/20K | Geçti | `32661e2` | 20K | İki aile `GREEN`; 50K BOTH yalnız 50K FUSE sonrasında açık | Closed: R20 0,744× / T50 80,171 s; Open: R20 0,793× / T50 32,898 s; bütün spread'ler <%2 |
 | 5 — 30K canary | Atlandı | — | — | İki yöntem ve aile de yeşil | 30K yalnız sarı için |
-| 6 — 50K kabul | FUSE açık | — | 50K | `GREEN_50K_FUSE_ALLOWED` | Önce worst-case FUSE canary + üç tekrar; ilk fail/timeout'ta BOTH kapalı kalır |
-| 7 — Final karar | Bekliyor | — | — | — | background scaling ve interactive safety ayrı yazılacak |
+| 6 — 50K kabul | Geçti | `5bf9bed` | 50K | Dört aile/yöntem çifti canary + üç measured tekrar geçti | En kötü medyan 77,233 s; en yüksek spread %0,45; en yüksek incremental RSS 234,816 MiB |
+| 7 — Final karar | Tamamlandı | `5bf9bed` | 50K | `SCALING_ACCEPTED_50K_BACKGROUND` | Background mühendislik kabulü; interactive/UI ayrı progress+cancellation fazı gerektirir |
 
 Her commit sonrası gerçek hash, input SHA, süre medyan/min/max, spread, `R20`,
 `p`, `T50_tahmin`, peak RSS ve karar etiketi bu tabloya yazılır. Tahmin, eski
@@ -918,6 +919,42 @@ Sonuç `GREEN_50K_BOTH_ALLOWED_AFTER_FUSE`. İki aile ve yöntem yeşil olduğu 
 Dilim 5 30K canary atlandı. Dilim 6 sırasına göre önce worst-case Closed/Open
 50K FUSE canary ve kabulü tamamlanır; 50K BOTH bundan önce çalıştırılmaz.
 
+### 14.6 Dilim 6 50K background kabulü ve final karar — 2026-08-22
+
+50K bank temiz `9d6b554` commit'i üzerinde çalıştırıldı. Önce worst-case Closed
+ailede FUSE canary ve kabul, ardından BOTH canary ve kabul tamamlandı; aynı sıra
+Open ailede tekrarlandı. Her canary 1 warm-up + 1 measured, her bağlayıcı kabul
+bankı ayrı süreçte 1 warm-up + 3 measured tekrar kullandı. Küçük tracked özet
+`5bf9bed` commit'inde `results/performance/phase9-50k-acceptance-9d6b554.{json,md}`
+olarak kaydedildi.
+
+| Aile | Yöntem | Canary | Kabul medyanı | Min / max | Spread | Incremental peak RSS | Final üçgen | Sonuç |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Closed Organic / Mei | FUSE | 30,287 s | 30,140 s | 30,135 / 30,174 s | %0,13 | 229,105 MiB | 25.000 | PASS |
+| Closed Organic / Mei | BOTH | 74,930 s | 77,233 s | 77,061 / 77,289 s | %0,30 | 229,801 MiB | 25.000 | PASS |
+| Open Boundary / chair | FUSE | 30,166 s | 30,068 s | 30,060 / 30,115 s | %0,18 | 228,414 MiB | 24.999 | PASS |
+| Open Boundary / chair | BOTH | 75,907 s | 74,580 s | 74,557 / 74,892 s | %0,45 | 234,816 MiB | 24.999 | PASS |
+
+- Sekiz canary/kabul artefact'ının tamamı `passed`; timeout veya crash yok.
+- Üç measured tekrarın fingerprint, tam report, timing dışı sayaç ve topolojisi
+  aynı. Closed tek bileşen/watertight; Open tek bileşen, manifold-with-boundary
+  ve aynı tek üç-kenarlı boundary loop fingerprint'i ile kaldı.
+- BOTH sayaç eşitliği her koşuda korundu. Dört bağlayıcı koşunun tamamı 0,50
+  hedefe ulaştı ve koşu başlangıcında 18 GiB üzerinde available RAM vardı.
+- Open 20K tabanlı süre modeli gerçek 50K sürelerini düşük tahmin etti; gerçek
+  medyanlar yine FUSE 90 s ve BOTH 240 s bağlayıcı hedeflerinin altında kaldı.
+- Bağlayıcı artefact SHA-256 değerleri Closed FUSE
+  `986484EDB85BEA5E894E03EDD68B696DEC0160A49FEEE51A9F623611E4B3784C`,
+  Closed BOTH `0F62EAC6470AE581FA30DC51170B7CA287C8B62D5E59B115D548273557CBA345`,
+  Open FUSE `97BDF7E7816D6C6B155BD88A94BCD29BA50F3346F3FA8A5955CDC1AC749E74CB`
+  ve Open BOTH
+  `EF8018BAB89E3B27F3DA868BE971E253C2F1DBDFDCFF0511868852D874BE4E55`.
+
+Final etiket `SCALING_ACCEPTED_50K_BACKGROUND`. Bu, yalnız background
+mühendislik kabulüdür. Uzun compute sırasında güvenilir progress ve kooperatif
+cancellation bulunmadığından 50K interaktif/UI ürün kullanımı Phase 9 ile kabul
+edilmiş sayılmaz; ayrı ürün-güvenliği sözleşmesi ve fazı gerekir.
+
 ---
 
 ## 15. İlk devralma komutları
@@ -937,9 +974,10 @@ Get-FileHash -Algorithm SHA256 `
   '.\dist\volulithe-0.6.0.zip'
 ```
 
-Slice 2 tamamlanmadan bu belgede örneklenen 10K/20K/50K runner komutu mevcut
-değildir; uydurma komutla doğrudan asset çalıştırılmaz. Runner CLI'sı testlerle
-dondurulduktan sonra exact komutlar buraya eklenir.
+Runner CLI ve kanıt protokolü artık testlerle dondurulmuştur. Yeni bir motor veya
+runner değişikliği yapılırsa mevcut artefact kopyalanmaz; Bölüm 12 same-commit
+kuralına göre gerekli 10K/20K/50K bankları yeni commit/output kimliğiyle baştan
+üretilir.
 
 ---
 
