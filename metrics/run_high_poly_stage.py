@@ -48,7 +48,14 @@ def _empty_output_directory(path: Path) -> None:
         path.mkdir(parents=True)
 
 
-def run_stage(command: list[str], output_dir: Path, timeout_seconds: float) -> dict:
+def run_stage(
+    command: list[str],
+    output_dir: Path,
+    timeout_seconds: float,
+    *,
+    progress_path: Path | None = None,
+    expected_runs: int | None = None,
+) -> dict:
     if timeout_seconds <= 0.0:
         raise ValueError("timeout_seconds must be positive")
     output_dir = output_dir.resolve()
@@ -97,9 +104,31 @@ def run_stage(command: list[str], output_dir: Path, timeout_seconds: float) -> d
         }
         _atomic_json(incomplete_path, stage)
         timed_out = False
+        timeout_scope = None
+        startup_deadline = min(timeout_seconds, 30.0)
+        overall_deadline = (
+            timeout_seconds * expected_runs + 30.0 if expected_runs else timeout_seconds
+        )
         while process.poll() is None:
             elapsed = time.perf_counter() - started
-            if elapsed >= timeout_seconds:
+            timeout_scope = None
+            if progress_path is None:
+                if elapsed >= timeout_seconds:
+                    timeout_scope = "process"
+            elif progress_path.is_file():
+                try:
+                    progress = json.loads(progress_path.read_text(encoding="utf-8"))
+                except (OSError, json.JSONDecodeError):
+                    progress = None
+                if progress and progress.get("state") == "running":
+                    run_elapsed = time.time() - float(progress["epoch_seconds"])
+                    if run_elapsed >= timeout_seconds:
+                        timeout_scope = f"{progress.get('kind')}:{progress.get('index')}"
+                if elapsed >= overall_deadline:
+                    timeout_scope = timeout_scope or "overall_safety"
+            elif elapsed >= startup_deadline:
+                timeout_scope = "startup"
+            if timeout_scope is not None:
                 timed_out = True
                 process.terminate()
                 try:
@@ -138,6 +167,7 @@ def run_stage(command: list[str], output_dir: Path, timeout_seconds: float) -> d
             "peak_pagefile_or_vms_bytes": peak_vms,
             "ended_available_ram_bytes": int(memory_after.available),
             "timeout": timed_out,
+            "timeout_scope": timeout_scope,
         }
     )
     _atomic_json(incomplete_path, stage)
@@ -214,6 +244,7 @@ def main() -> None:
         )
     output_dir = Path(args.output).resolve()
     result_path = output_dir / "runner-result.json"
+    progress_path = output_dir / "progress.json"
     runner_path = ROOT / "metrics" / "run_high_poly_performance.py"
     command = [
         str(Path(args.blender).resolve()),
@@ -242,8 +273,16 @@ def main() -> None:
         str(args.repeats),
         "--result-file",
         str(result_path),
+        "--progress-file",
+        str(progress_path),
     ]
-    result = run_stage(command, output_dir, timeout_seconds)
+    result = run_stage(
+        command,
+        output_dir,
+        timeout_seconds,
+        progress_path=progress_path,
+        expected_runs=args.warmups + args.repeats,
+    )
     print(json.dumps({"status": result["status"], "output": str(output_dir)}, indent=2))
     if result["status"] != "passed":
         raise SystemExit(2)

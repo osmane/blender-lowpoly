@@ -85,6 +85,24 @@ def _after_double_dash() -> list[str]:
     return sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 
 
+def _progress(path: Path, state: str, kind: str, index: int) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(
+            {
+                "state": state,
+                "kind": kind,
+                "index": index,
+                "epoch_seconds": time.time(),
+            },
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, path)
+
+
 def _git(*args: str) -> str | None:
     try:
         result = subprocess.run(
@@ -333,6 +351,7 @@ def main() -> None:
     parser.add_argument("--warmups", type=int, default=1)
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--result-file", required=True)
+    parser.add_argument("--progress-file", required=True)
     args = parser.parse_args(_after_double_dash())
     empty_blender_working_set_bytes = _process_working_set_bytes()
     if args.warmups < 0 or args.repeats < 1:
@@ -342,6 +361,7 @@ def main() -> None:
     if args.mesh_type == "CLOSED" and args.boundary_mode != "PRESERVE":
         raise ValueError("Closed runs require boundary-mode PRESERVE")
     result_file = Path(args.result_file).resolve()
+    progress_file = Path(args.progress_file).resolve()
     if result_file.exists():
         raise FileExistsError(f"Refusing to overwrite {result_file}")
 
@@ -381,9 +401,15 @@ def main() -> None:
         "options": asdict(options),
     }
 
-    for _index in range(args.warmups):
+    for index in range(args.warmups):
+        _progress(progress_file, "running", "warmup", index + 1)
         _run_once(path, args.mesh_type, options)
-    runs = [_run_once(path, args.mesh_type, options) for _index in range(args.repeats)]
+        _progress(progress_file, "completed", "warmup", index + 1)
+    runs = []
+    for index in range(args.repeats):
+        _progress(progress_file, "running", "measured", index + 1)
+        runs.append(_run_once(path, args.mesh_type, options))
+        _progress(progress_file, "completed", "measured", index + 1)
     assert_deterministic(runs)
     first = runs[0]
     payload = {

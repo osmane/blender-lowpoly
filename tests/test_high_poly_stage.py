@@ -13,16 +13,19 @@ if str(ROOT) not in sys.path:
 from metrics.run_high_poly_stage import HARD_TIMEOUTS, run_stage
 
 
-def _worker(result_path: Path, mode: str) -> list[str]:
+def _worker(result_path: Path, mode: str, progress_path: Path | None = None) -> list[str]:
     code = (
         "import json,sys,time; from pathlib import Path; "
         "mode=sys.argv[2]; "
+        "progress=sys.argv[3]; "
+        "Path(progress).write_text(json.dumps({'state':'running','kind':'measured','index':1,'epoch_seconds':time.time()})) "
+        "if progress!='-' else None; "
         "time.sleep(2.0) if mode=='sleep' else None; "
         "Path(sys.argv[1]).write_text(json.dumps({'status':'passed','report':{'ok':True}})) "
         "if mode=='success' else None; "
         "raise SystemExit(3 if mode=='fail' else 0)"
     )
-    return [sys.executable, "-c", code, str(result_path), mode]
+    return [sys.executable, "-c", code, str(result_path), mode, str(progress_path) if progress_path else "-"]
 
 
 def main() -> None:
@@ -66,15 +69,19 @@ def main() -> None:
         cases.append("non_empty_output_directory_is_rejected")
 
         timeout_dir = temp / "timeout"
+        progress_path = timeout_dir / "progress.json"
         timeout = run_stage(
-            _worker(timeout_dir / "runner-result.json", "sleep"),
+            _worker(timeout_dir / "runner-result.json", "sleep", progress_path),
             timeout_dir,
             timeout_seconds=0.2,
+            progress_path=progress_path,
+            expected_runs=1,
         )
         assert timeout["status"] == "INVALID_TIMEOUT" and timeout["timeout"]
+        assert timeout["timeout_scope"] == "measured:1"
         assert (timeout_dir / "performance.incomplete.json").is_file()
         assert not (timeout_dir / "performance.json").exists()
-        cases.append("timeout_stops_the_exact_process_and_keeps_incomplete_evidence")
+        cases.append("per_run_heartbeat_timeout_stops_only_the_exact_process")
 
         failure_dir = temp / "failure"
         failure = run_stage(
