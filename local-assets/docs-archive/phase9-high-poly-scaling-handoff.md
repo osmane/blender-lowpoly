@@ -2,8 +2,8 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 3 FUSE 10K/20K bankı geçti ve iki aile de yeşil; Dilim 4
-Automatic/BOTH 10K/20K bankı çalıştırılmaya hazır
+**Durum:** Dilim 3 FUSE ve Dilim 4 Automatic/BOTH 10K/20K bankları iki ailede
+yeşil; Dilim 5 atlandı ve Dilim 6 50K FUSE background canary çalıştırılmaya hazır
 
 **Çalışma dalı:** `phase8-open-halfedge-collapse`
 
@@ -733,9 +733,9 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 8/8 küçük test |
 | 2 — Runner | Geçti | `fcc6bdf`, `281d526`, `536b5ec` | küçük fixture | Supervisor 7/7; asset protokolü 8/8; Blender runner 5/5 | Exact-PID run-başına timeout, retry'lı atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
 | 3 — FUSE 10K/20K | Geçti | `f110810` | 20K | İki aile `GREEN`; `GREEN_50K_FUSE_ALLOWED` | Closed: R20 1,104× / T50 44,565 s; Open: R20 0,924× / T50 15,237 s; bütün spread'ler <%5 |
-| 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
-| 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
-| 6 — 50K kabul | Kapalı | — | 50K | — | yalnız önceki kapılar açar |
+| 4 — BOTH 10K/20K | Geçti | `32661e2` | 20K | İki aile `GREEN`; 50K BOTH yalnız 50K FUSE sonrasında açık | Closed: R20 0,744× / T50 80,171 s; Open: R20 0,793× / T50 32,898 s; bütün spread'ler <%2 |
+| 5 — 30K canary | Atlandı | — | — | İki yöntem ve aile de yeşil | 30K yalnız sarı için |
+| 6 — 50K kabul | FUSE açık | — | 50K | `GREEN_50K_FUSE_ALLOWED` | Önce worst-case FUSE canary + üç tekrar; ilk fail/timeout'ta BOTH kapalı kalır |
 | 7 — Final karar | Bekliyor | — | — | — | background scaling ve interactive safety ayrı yazılacak |
 
 Her commit sonrası gerçek hash, input SHA, süre medyan/min/max, spread, `R20`,
@@ -886,6 +886,37 @@ olarak kaydedildi.
 Windows rename-lock teşhis denemeleri bu banka dahil değildir. Sonuç
 `GREEN_50K_FUSE_ALLOWED`; ancak uygulama sırası gereği önce Dilim 4 10K/20K
 Automatic/BOTH bankı tamamlanır.
+
+### 14.5 Dilim 4 Automatic/BOTH ölçekleme kaydı — 2026-08-22
+
+Bağlayıcı bank temiz `bddbc76` commit'i üzerinde, Dilim 3 ile aynı Blender,
+ürün seçeneği, süreç izolasyonu ve tekrar protokolüyle çalıştırıldı. Küçük tracked
+özet `32661e2` commit'inde
+`results/performance/phase9-both-scaling-bddbc76.{json,md}` olarak kaydedildi.
+
+| Aile | T10 medyan | T20 medyan | Spread 10K / 20K | R20 | p | T50 tahmini | RSS10 / RSS20 | RSS oranı | Karar |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Closed Organic / Mei | 159,287 s | 118,514 s | %0,97 / %0,11 | 0,744× | -0,427 | 80,171 s | 52,66 / 98,27 MiB | 1,866× | GREEN |
+| Open Boundary / chair | 56,328 s | 44,683 s | %1,42 / %1,80 | 0,793× | -0,334 | 32,898 s | 49,72 / 88,03 MiB | 1,771× | GREEN |
+
+- Her measured tekrarda fingerprint, tam report, timing dışı sayaç ve topoloji
+  aynıydı; `accepted_removals + accepted_fuses == committed_removals` eşitliği
+  korundu. Closed watertight, Open tek üç-kenarlı boundary loop ile kaldı.
+- Closed 10K total-volume kapısında 6.144 üçgende durdu; Closed 20K 10.000
+  hedefe ulaştı. Bu ürün-eşdeğeri sonuç normalize edilmedi.
+- Closed 10K ve Open 10K plan bütçesini, Closed 20K da plan bütçesini aştı.
+  Bölüm 10.4'e göre plan bütçesi tek başına sarı/kırmızı değildir; bağlayıcı
+  R20/T50/RSS ve kalite kapılarının tamamı yeşildir.
+- Bağlayıcı artefact SHA-256 değerleri Closed 10K
+  `42ED886AFD3FEA9806AB94241982F755DB26EC5891D400450621F19732B2D9E3`,
+  Closed 20K `3209DA254D62E203DEBDFDABA10E98A0C31704FF52E590E9CAF9BFBF4EEFC031`,
+  Open 10K `DAFFF5F723DC3238D82725A4B44D94523B37C67DD57A9CE30F65E402F6940059`
+  ve Open 20K
+  `BCF5C994E6CF1FB516F942D0465A093098088E18562245B4983BD29ED619F331`.
+
+Sonuç `GREEN_50K_BOTH_ALLOWED_AFTER_FUSE`. İki aile ve yöntem yeşil olduğu için
+Dilim 5 30K canary atlandı. Dilim 6 sırasına göre önce worst-case Closed/Open
+50K FUSE canary ve kabulü tamamlanır; 50K BOTH bundan önce çalıştırılmaz.
 
 ---
 
