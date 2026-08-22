@@ -1,0 +1,126 @@
+{
+  "status": "passed",
+  "phase": "phase9-high-poly-scaling",
+  "slice": 6,
+  "commit": "9d6b554",
+  "configuration": {
+    "boundary_mode": "PRESERVE",
+    "target_ratio": 0.5,
+    "canary_warmups": 1,
+    "canary_measured_repeats": 1,
+    "acceptance_warmups": 1,
+    "acceptance_measured_repeats": 3
+  },
+  "decision": "SCALING_ACCEPTED_50K_BACKGROUND",
+  "interactive_status": "NOT_ACCEPTED_NEEDS_PROGRESS_AND_COMPUTE_CANCELLATION",
+  "results": [
+    {
+      "family": "mei_posed_closed",
+      "mesh_type": "CLOSED",
+      "simplify_primitive": "FUSE",
+      "canary_seconds": 30.286755900015123,
+      "median_seconds": 30.14025609998498,
+      "min_seconds": 30.135133400093764,
+      "max_seconds": 30.173869700054638,
+      "spread": 0.00128520142073024,
+      "incremental_peak_rss_bytes": 240234496,
+      "start_available_ram_bytes": 19863986176,
+      "final_triangles": 25000,
+      "stop_reason": "target_reached",
+      "accepted_removals": 0,
+      "accepted_fuses": 12500,
+      "committed_removals": 12500,
+      "topology_preserved": true,
+      "acceptance_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/mei_posed_closed/50k/FUSE-PRESERVE/performance.json",
+        "sha256": "986484EDB85BEA5E894E03EDD68B696DEC0160A49FEEE51A9F623611E4B3784C"
+      },
+      "canary_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/mei_posed_closed/50k/FUSE-PRESERVE-canary/performance.json",
+        "sha256": "9F4AFE65F7F858A82D49BC7EC59E44D289E56D66CCE2DA3BF2FB85D68E4BDA65"
+      }
+    },
+    {
+      "family": "mei_posed_closed",
+      "mesh_type": "CLOSED",
+      "simplify_primitive": "BOTH",
+      "canary_seconds": 74.92968900001142,
+      "median_seconds": 77.23304419999477,
+      "min_seconds": 77.06065340002533,
+      "max_seconds": 77.28882020001765,
+      "spread": 0.00295426397283377,
+      "incremental_peak_rss_bytes": 240963584,
+      "start_available_ram_bytes": 19914547200,
+      "final_triangles": 25000,
+      "stop_reason": "target_reached",
+      "accepted_removals": 1620,
+      "accepted_fuses": 10880,
+      "committed_removals": 12500,
+      "fuse_tie_wins": 4248,
+      "topology_preserved": true,
+      "acceptance_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/mei_posed_closed/50k/BOTH-PRESERVE/performance.json",
+        "sha256": "0F62EAC6470AE581FA30DC51170B7CA287C8B62D5E59B115D548273557CBA345"
+      },
+      "canary_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/mei_posed_closed/50k/BOTH-PRESERVE-canary/performance.json",
+        "sha256": "4B99A407E2426976E08A7308FE76A1F5DDC8299A40C6F8DA2E8D2015F8492E16"
+      }
+    },
+    {
+      "family": "baroque_chair_open",
+      "mesh_type": "OPEN",
+      "simplify_primitive": "FUSE",
+      "canary_seconds": 30.166025700047612,
+      "median_seconds": 30.06771660002414,
+      "min_seconds": 30.06033219990786,
+      "max_seconds": 30.115329800057225,
+      "spread": 0.00182912460167724,
+      "incremental_peak_rss_bytes": 239509504,
+      "start_available_ram_bytes": 19989770240,
+      "final_triangles": 24999,
+      "stop_reason": "target_reached",
+      "accepted_removals": 0,
+      "accepted_fuses": 12500,
+      "committed_removals": 12500,
+      "topology_preserved": true,
+      "boundary_fingerprint_preserved": true,
+      "acceptance_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/baroque_chair_open/50k/FUSE-PRESERVE/performance.json",
+        "sha256": "97BDF7E7816D6C6B155BD88A94BCD29BA50F3346F3FA8A5955CDC1AC749E74CB"
+      },
+      "canary_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/baroque_chair_open/50k/FUSE-PRESERVE-canary/performance.json",
+        "sha256": "E065AA21F9B9DD653EAD9C598C6C399DC85C379708D1119B18B6C96CA959833F"
+      }
+    },
+    {
+      "family": "baroque_chair_open",
+      "mesh_type": "OPEN",
+      "simplify_primitive": "BOTH",
+      "canary_seconds": 75.90655940002762,
+      "median_seconds": 74.58027859998401,
+      "min_seconds": 74.55695300002117,
+      "max_seconds": 74.89195020007901,
+      "spread": 0.00449176654132147,
+      "incremental_peak_rss_bytes": 246222848,
+      "start_available_ram_bytes": 19979321344,
+      "final_triangles": 24999,
+      "stop_reason": "target_reached",
+      "accepted_removals": 1284,
+      "accepted_fuses": 11216,
+      "committed_removals": 12500,
+      "fuse_tie_wins": 2845,
+      "topology_preserved": true,
+      "boundary_fingerprint_preserved": true,
+      "acceptance_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/baroque_chair_open/50k/BOTH-PRESERVE/performance.json",
+        "sha256": "EF8018BAB89E3B27F3DA868BE971E253C2F1DBDFDCFF0511868852D874BE4E55"
+      },
+      "canary_artifact": {
+        "path": "local-assets/phase9-high-poly/evidence/9d6b554/baroque_chair_open/50k/BOTH-PRESERVE-canary/performance.json",
+        "sha256": "64E9C712716C6EAD895F714B87A1F138B098D265AC35CB90F413442F426BAECC"
+      }
+    }
+  ]
+}
