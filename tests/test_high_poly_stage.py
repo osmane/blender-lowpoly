@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import metrics.run_high_poly_stage as stage_module
 from metrics.run_high_poly_stage import HARD_TIMEOUTS, run_stage
 
 
@@ -37,6 +38,27 @@ def main() -> None:
     cases.append("binding_lod_and_primitive_hard_timeouts_are_frozen")
     with tempfile.TemporaryDirectory(prefix="phase9-stage-") as raw_temp:
         temp = Path(raw_temp)
+
+        retry_source = temp / "retry.tmp"
+        retry_destination = temp / "retry.json"
+        retry_source.write_text("ok", encoding="utf-8")
+        original_replace = stage_module.os.replace
+        calls = 0
+
+        def flaky_replace(source, destination):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise PermissionError("simulated transient reader lock")
+            return original_replace(source, destination)
+
+        stage_module.os.replace = flaky_replace
+        try:
+            stage_module._replace_with_retry(retry_source, retry_destination)
+        finally:
+            stage_module.os.replace = original_replace
+        assert calls == 2 and retry_destination.read_text(encoding="utf-8") == "ok"
+        cases.append("atomic_replace_retries_transient_windows_reader_locks")
 
         success_dir = temp / "success"
         success = run_stage(

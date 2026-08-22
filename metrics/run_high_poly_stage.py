@@ -29,13 +29,36 @@ def _atomic_json(path: Path, payload: dict) -> None:
     temporary.write_text(
         json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
-    os.replace(temporary, path)
+    _replace_with_retry(temporary, path)
 
 
 def _atomic_text(path: Path, value: str) -> None:
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text(value, encoding="utf-8")
-    os.replace(temporary, path)
+    _replace_with_retry(temporary, path)
+
+
+def _replace_with_retry(source: Path, destination: Path) -> None:
+    deadline = time.perf_counter() + 2.0
+    while True:
+        try:
+            os.replace(source, destination)
+            return
+        except PermissionError:
+            if time.perf_counter() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
+def _stop_exact_process(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    process.terminate()
+    try:
+        process.wait(timeout=5.0)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5.0)
 
 
 def _empty_output_directory(path: Path) -> None:
@@ -102,57 +125,56 @@ def run_stage(
             "stdout": str(stdout_path),
             "stderr": str(stderr_path),
         }
-        _atomic_json(incomplete_path, stage)
         timed_out = False
         timeout_scope = None
         startup_deadline = min(timeout_seconds, 30.0)
         overall_deadline = (
             timeout_seconds * expected_runs + 30.0 if expected_runs else timeout_seconds
         )
-        while process.poll() is None:
-            elapsed = time.perf_counter() - started
-            timeout_scope = None
-            if progress_path is None:
-                if elapsed >= timeout_seconds:
-                    timeout_scope = "process"
-            elif progress_path.is_file():
-                try:
-                    progress = json.loads(progress_path.read_text(encoding="utf-8"))
-                except (OSError, json.JSONDecodeError):
-                    progress = None
-                if progress and progress.get("state") == "running":
-                    run_elapsed = time.time() - float(progress["epoch_seconds"])
-                    if run_elapsed >= timeout_seconds:
-                        timeout_scope = f"{progress.get('kind')}:{progress.get('index')}"
-                if elapsed >= overall_deadline:
-                    timeout_scope = timeout_scope or "overall_safety"
-            elif elapsed >= startup_deadline:
-                timeout_scope = "startup"
-            if timeout_scope is not None:
-                timed_out = True
-                process.terminate()
-                try:
-                    process.wait(timeout=5.0)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    process.wait(timeout=5.0)
-                break
-            try:
-                memory = tracked.memory_info()
-                peak_rss = max(peak_rss, int(memory.rss))
-                peak_vms = max(peak_vms, int(memory.vms))
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-            stage.update(
-                {
-                    "peak_working_set_bytes": peak_rss,
-                    "incremental_peak_rss_bytes": max(0, peak_rss - baseline_rss),
-                    "peak_pagefile_or_vms_bytes": peak_vms,
-                    "elapsed_seconds": elapsed,
-                }
-            )
+        try:
             _atomic_json(incomplete_path, stage)
-            time.sleep(0.1)
+            while process.poll() is None:
+                elapsed = time.perf_counter() - started
+                timeout_scope = None
+                if progress_path is None:
+                    if elapsed >= timeout_seconds:
+                        timeout_scope = "process"
+                elif progress_path.is_file():
+                    try:
+                        progress = json.loads(progress_path.read_text(encoding="utf-8"))
+                    except (OSError, json.JSONDecodeError):
+                        progress = None
+                    if progress and progress.get("state") == "running":
+                        run_elapsed = time.time() - float(progress["epoch_seconds"])
+                        if run_elapsed >= timeout_seconds:
+                            timeout_scope = f"{progress.get('kind')}:{progress.get('index')}"
+                    if elapsed >= overall_deadline:
+                        timeout_scope = timeout_scope or "overall_safety"
+                elif elapsed >= startup_deadline:
+                    timeout_scope = "startup"
+                if timeout_scope is not None:
+                    timed_out = True
+                    _stop_exact_process(process)
+                    break
+                try:
+                    memory = tracked.memory_info()
+                    peak_rss = max(peak_rss, int(memory.rss))
+                    peak_vms = max(peak_vms, int(memory.vms))
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+                stage.update(
+                    {
+                        "peak_working_set_bytes": peak_rss,
+                        "incremental_peak_rss_bytes": max(0, peak_rss - baseline_rss),
+                        "peak_pagefile_or_vms_bytes": peak_vms,
+                        "elapsed_seconds": elapsed,
+                    }
+                )
+                _atomic_json(incomplete_path, stage)
+                time.sleep(0.1)
+        except BaseException:
+            _stop_exact_process(process)
+            raise
 
     elapsed = time.perf_counter() - started
     memory_after = psutil.virtual_memory()
