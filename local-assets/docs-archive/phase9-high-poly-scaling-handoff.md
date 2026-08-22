@@ -2,8 +2,8 @@
 
 **Hazırlanma tarihi:** 2026-08-22
 
-**Durum:** Dilim 1 asset/LOD kapısı geçti; Dilim 2 izole runner bekliyor,
-benchmark henüz başlatılmadı
+**Durum:** Dilim 2 izole runner kapısı geçti; Dilim 3 FUSE 10K/20K bankı
+çalıştırılmaya hazır, benchmark henüz başlatılmadı
 
 **Çalışma dalı:** `phase8-open-halfedge-collapse`
 
@@ -731,7 +731,7 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
 | 0 — Preflight | Geçti | — (kod değişikliği yok) | 7.000 T otomatik/perf fixture | Core 137/137; Blender ana 37/37; add-on 32/32; Fuse perf 9/9; paket ve clean-start yeşil | Baseline/package SHA eşit; 18 giriş, forbidden 0; 18,05 GiB available RAM; `docs/images/` korundu |
 | 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 7/7 küçük test |
-| 2 — Runner | Bekliyor | — | küçük fixture | — | timeout/RSS/Open/artefact testleri |
+| 2 — Runner | Geçti | `fcc6bdf` | küçük fixture | Supervisor 6/6; asset protokolü 8/8; Blender runner 5/5 | Exact-PID timeout, atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
 | 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
 | 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
 | 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
@@ -788,8 +788,51 @@ kimliğini taşır. Büyük OBJ dosyaları yalnız ignored
 - küçük fixture runner testi 7/7; bağımsız altı-asset manifest doğrulaması
   geçti; hash/count/topology/bbox/volume ve aile scale/axis kapıları eşleşti.
 
-10K/20K performans bankı hâlâ kapalıdır; önce Dilim 2 timeout/RSS/atomik
-artefact runner sözleşmesi tamamlanır.
+Bu kayıt anında 10K/20K performans bankı kapalı tutuldu; Dilim 2
+timeout/RSS/atomik artefact runner sözleşmesi tamamlanmadan açılmadı.
+
+### 14.3 Dilim 2 izole runner kaydı — 2026-08-22
+
+`fcc6bdf`, her Blender sürecinde tek input/aile/LOD/yöntem/boundary
+configuration çalıştıran `metrics/run_high_poly_performance.py` ile onu exact
+PID üzerinden yöneten `metrics/run_high_poly_stage.py` supervisor'ını ekledi.
+
+- ürün-eşdeğeri `TARGET_RATIO=0.50` Closed/Open seçenekleri ve FUSE/BOTH aktarımı;
+- manifest hash/count/topology fail-fast ve non-empty output reddi;
+- fingerprint, tam report, timing dışı sayaç ve topology determinism kapıları;
+- import/preflight/snapshot/setup/simplify/commit/operator/total ile
+  `pass_seconds`, `prefix_scan_seconds`, `replay_seconds` kaydı;
+- empty-Blender working-set baseline, peak working set, incremental peak RSS,
+  pagefile/VMS ve başlangıç/bitiş available RAM kaydı;
+- timeout/nonzero/missing-result durumunda yalnız `performance.incomplete.json`;
+  başarıda atomik `performance.json`, `performance.md`, `environment.json`;
+- 10K/20K/50K FUSE/BOTH hard timeout tablosu supervisor'da donduruldu;
+- küçük worker supervisor testleri 6/6, asset protokolü 8/8, gerçek Blender
+  küçük Closed FUSE + Open BOTH dahil runner testi 5/5 geçti.
+
+Dilim 3 için exact ilk komutlar:
+
+```powershell
+$commit = git rev-parse --short HEAD
+
+python .\metrics\run_high_poly_stage.py `
+  --manifest .\benchmarks\phase9\asset-manifest.json `
+  --family mei_posed_closed --lod 10k --mesh-type CLOSED `
+  --simplify-primitive FUSE --boundary-mode PRESERVE `
+  --target-ratio 0.50 --warmups 1 --repeats 3 `
+  --output ".\local-assets\phase9-high-poly\evidence\$commit\mei_posed_closed\10k\FUSE-PRESERVE"
+
+python .\metrics\run_high_poly_stage.py `
+  --manifest .\benchmarks\phase9\asset-manifest.json `
+  --family baroque_chair_open --lod 10k --mesh-type OPEN `
+  --simplify-primitive FUSE --boundary-mode PRESERVE `
+  --target-ratio 0.50 --warmups 1 --repeats 3 `
+  --output ".\local-assets\phase9-high-poly\evidence\$commit\baroque_chair_open\10k\FUSE-PRESERVE"
+```
+
+Her 10K configuration geçmeden aynı ailenin 20K komutu çalıştırılmaz; 20K için
+yalnız `--lod` ve output segmenti `20k` yapılır. Bir timeout/fail sonrası otomatik
+sonraki configuration'a geçilmez.
 
 ---
 
