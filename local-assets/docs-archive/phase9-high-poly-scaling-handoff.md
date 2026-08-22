@@ -731,7 +731,7 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
 | 0 — Preflight | Geçti | — (kod değişikliği yok) | 7.000 T otomatik/perf fixture | Core 137/137; Blender ana 37/37; add-on 32/32; Fuse perf 9/9; paket ve clean-start yeşil | Baseline/package SHA eşit; 18 giriş, forbidden 0; 18,05 GiB available RAM; `docs/images/` korundu |
 | 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 7/7 küçük test |
-| 2 — Runner | Geçti | `fcc6bdf`, `281d526` | küçük fixture | Supervisor 6/6; asset protokolü 8/8; Blender runner 5/5 | Exact-PID run-başına heartbeat timeout, atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
+| 2 — Runner | Geçti | `fcc6bdf`, `281d526`, `536b5ec` | küçük fixture | Supervisor 7/7; asset protokolü 8/8; Blender runner 5/5 | Exact-PID run-başına timeout, retry'lı atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
 | 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
 | 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
 | 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
@@ -819,6 +819,17 @@ her warm-up/measured run başında atomik `progress.json` heartbeat yazmasını 
 supervisor'ın hard timeout'u yalnız aktif run'a uygulamasını ekledi. Düzeltilmiş
 supervisor testi 6/6 geçti; binding bank yeni commit/output kimliğiyle sıfırdan
 başlatılır.
+
+`4513266` üzerinde Closed/Open 10K FUSE configuration'ları tamamlandıktan sonra
+ilk Closed 20K sırasında evidence dosyası dışarıdan okunurken Windows atomik
+rename'e geçici `Access denied` verdi. Bu bir algoritma sonucu değildir:
+supervisor exception ile kapandı, incomplete kaydındaki exact background PID
+`29248` command line ile doğrulanıp yalnız o süreç durduruldu ve hiçbir sonraki
+configuration başlamadı. `536b5ec`, atomik replace için 2 saniyelik kontrollü
+retry ve her supervisor exception'ında exact child cleanup ekledi. Kilit
+simülasyonu dahil supervisor kapısı 7/7 geçti. 10K sonuçları teşhis kanıtı olarak
+saklandı fakat same-commit ölçekleme kuralı nedeniyle binding bank yeni temiz
+commit altında 10K'dan yeniden başlatılır.
 
 Dilim 3 için exact ilk komutlar:
 
