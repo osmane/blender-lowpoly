@@ -103,6 +103,19 @@ def main() -> None:
         )
         cases.append("hash_mismatch_fails_fast")
 
+        count_mismatch = deepcopy(entry)
+        count_mismatch["artifact"]["triangles"] += 1
+        _expect_error(
+            "MANIFEST_MISMATCH:fixture_closed:10k:triangles",
+            lambda: validate_entry(
+                temp / "manifest.json",
+                family,
+                count_mismatch,
+                enforce_lod_band=False,
+            ),
+        )
+        cases.append("triangle_count_mismatch_fails_fast")
+
         missing = deepcopy(entry)
         missing["path"] = str(temp / "missing.obj")
         _expect_error(
