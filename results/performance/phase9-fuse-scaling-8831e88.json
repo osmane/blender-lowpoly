@@ -1,0 +1,83 @@
+{
+  "status": "passed",
+  "phase": "phase9-high-poly-scaling",
+  "slice": 3,
+  "commit": "8831e88",
+  "configuration": {
+    "simplify_primitive": "FUSE",
+    "boundary_mode": "PRESERVE",
+    "target_ratio": 0.5,
+    "warmups": 1,
+    "measured_repeats": 3
+  },
+  "decision": "GREEN_50K_FUSE_ALLOWED",
+  "families": [
+    {
+      "family": "mei_posed_closed",
+      "mesh_type": "CLOSED",
+      "t10_seconds": 35.391836300026625,
+      "t20_seconds": 39.08481659996323,
+      "spread10": 0.008071590227140449,
+      "spread20": 0.03544146603374215,
+      "r20": 1.1043455408368803,
+      "scaling_exponent": 0.1431916504256506,
+      "t50_estimate_seconds": 44.56457458040657,
+      "incremental_rss10_bytes": 58667008,
+      "incremental_rss20_bytes": 98287616,
+      "incremental_rss_ratio": 1.6753473434336381,
+      "incremental_rss50_estimate_bytes": 194423339.51574126,
+      "minimum_start_available_ram_bytes": 19720372224,
+      "final_triangles_10k": 6374,
+      "final_triangles_20k": 10000,
+      "stop_reason_10k": "total_volume_limit_reached",
+      "stop_reason_20k": "target_reached",
+      "decision": "GREEN",
+      "artifacts": [
+        {
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/evidence/8831e88/mei_posed_closed/10k/FUSE-PRESERVE/performance.json",
+          "sha256": "8B446305A20C95C74B105DFD8657743B64A9FFA4760E13AE0AE4467C65EEDB82"
+        },
+        {
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/evidence/8831e88/mei_posed_closed/20k/FUSE-PRESERVE/performance.json",
+          "sha256": "92B010D54F2BE7306D2E438244CC46BFF4C9CB85865E3B70ACDF6D1E3B310323"
+        }
+      ]
+    },
+    {
+      "family": "baroque_chair_open",
+      "mesh_type": "OPEN",
+      "t10_seconds": 18.298342399997637,
+      "t20_seconds": 16.910820899996907,
+      "spread10": 0.04983034965958689,
+      "spread20": 0.007230949971447643,
+      "r20": 0.9241722845889632,
+      "scaling_exponent": -0.11376627035328428,
+      "t50_estimate_seconds": 15.236756931558634,
+      "incremental_rss10_bytes": 57061376,
+      "incremental_rss20_bytes": 102588416,
+      "incremental_rss_ratio": 1.7978608857942717,
+      "incremental_rss50_estimate_bytes": 222775726.52193025,
+      "minimum_start_available_ram_bytes": 19839729664,
+      "final_triangles_10k": 4999,
+      "final_triangles_20k": 9999,
+      "stop_reason_10k": "target_reached",
+      "stop_reason_20k": "target_reached",
+      "boundary_fingerprint_preserved": true,
+      "decision": "GREEN",
+      "artifacts": [
+        {
+          "lod": "10k",
+          "path": "local-assets/phase9-high-poly/evidence/8831e88/baroque_chair_open/10k/FUSE-PRESERVE/performance.json",
+          "sha256": "2E27ACA74844510618AA7EBC0C6DE2A67FB66B1B719EC7C8121FA7F764FA10C8"
+        },
+        {
+          "lod": "20k",
+          "path": "local-assets/phase9-high-poly/evidence/8831e88/baroque_chair_open/20k/FUSE-PRESERVE/performance.json",
+          "sha256": "0FD0193B58667BB0E94C27A5E71B9D98B01A750FBAE25AD02669B0ACE7F47945"
+        }
+      ]
+    }
+  ]
+}
