@@ -731,7 +731,7 @@ Git'e eklenmez; transfer gerekiyorsa hash kontrollü ayrı bundle hazırlanır.
 | Sözleşme | Geçti | `c424a78` | — | 50K doğrudan koşu reddedildi | Phase 8 tamam; mevcut 20K güncel FUSE/BOTH kanıtı yok |
 | 0 — Preflight | Geçti | — (kod değişikliği yok) | 7.000 T otomatik/perf fixture | Core 137/137; Blender ana 37/37; add-on 32/32; Fuse perf 9/9; paket ve clean-start yeşil | Baseline/package SHA eşit; 18 giriş, forbidden 0; 18,05 GiB available RAM; `docs/images/` korundu |
 | 1 — Asset/LOD | Geçti | `abbb967` | 50K dosya preflight | İki aile ve altı LOD deterministik/geçerli | Closed 10.000/20.000/50.000 T; Open 9.999/19.999/49.999 T; 7/7 küçük test |
-| 2 — Runner | Geçti | `fcc6bdf` | küçük fixture | Supervisor 6/6; asset protokolü 8/8; Blender runner 5/5 | Exact-PID timeout, atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
+| 2 — Runner | Geçti | `fcc6bdf`, `281d526` | küçük fixture | Supervisor 6/6; asset protokolü 8/8; Blender runner 5/5 | Exact-PID run-başına heartbeat timeout, atomik final/incomplete, RSS, Closed/Open FUSE/BOTH ve determinism testli |
 | 3 — FUSE 10K/20K | Bekliyor | — | 20K | — | Yeşil/sarı/kırmızı hesaplanacak |
 | 4 — BOTH 10K/20K | Bekliyor | — | 20K | — | FUSE önkoşullu |
 | 5 — 30K canary | Koşullu | — | 30K | — | yalnız sarı için |
@@ -809,6 +809,16 @@ PID üzerinden yöneten `metrics/run_high_poly_stage.py` supervisor'ını ekledi
 - 10K/20K/50K FUSE/BOTH hard timeout tablosu supervisor'da donduruldu;
 - küçük worker supervisor testleri 6/6, asset protokolü 8/8, gerçek Blender
   küçük Closed FUSE + Open BOTH dahil runner testi 5/5 geçti.
+
+İlk gerçek Closed 10K devralma denemesinde `fcc6bdf` supervisor'ının 60 saniyeyi
+tek run yerine bütün 1 warm-up + 3 measured sürece uyguladığı görüldü. Deneme
+`local-assets/phase9-high-poly/evidence/6233c70/mei_posed_closed/10k/FUSE-PRESERVE/`
+altında yalnız `INVALID_TIMEOUT` incomplete artefact bıraktı; performans sonucu
+sayılmadı ve hiçbir sonraki configuration çalıştırılmadı. `281d526`, runner'ın
+her warm-up/measured run başında atomik `progress.json` heartbeat yazmasını ve
+supervisor'ın hard timeout'u yalnız aktif run'a uygulamasını ekledi. Düzeltilmiş
+supervisor testi 6/6 geçti; binding bank yeni commit/output kimliğiyle sıfırdan
+başlatılır.
 
 Dilim 3 için exact ilk komutlar:
 
